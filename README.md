@@ -1,0 +1,1 @@
+# lorn-yapay-zeka-destekli-ogrenme-platformu
