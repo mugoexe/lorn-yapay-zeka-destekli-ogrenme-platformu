@@ -34,3 +34,4 @@ Proje Geliştirme Aşamaları ve Onay Çizelgesi **Aşama E** ve **Aşama F** kr
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-10.md` dosyalarını oku. Diğer faz dosyalarını okuma. Üretim derlemesi, veritabanı geçişi ve SSL'li canlı sunucu hazırlığını **Görev 10.1**'den başlayarak sırayla tamamla.
+

@@ -1,6 +1,6 @@
 # Faz 2 — Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Sınıf / Set Yönetimi
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 1
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 1
 
 ## Hedef
 Güvenli kullanıcı oturumu ve rol tabanlı yetkilendirmeyi (`STUDENT`, `INSTRUCTOR`, `ADMIN`) kurmak; Quizlet *Your Library* referans ekranındaki sekmeli kişisel kütüphaneyi, klasör/sınıf organizasyonunu ve bilgi kartı seti CRUD editörünü tamamlamak.

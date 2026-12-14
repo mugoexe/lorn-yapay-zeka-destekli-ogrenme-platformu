@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #0a092d;
+  --bg-surface: #13142b;
+  --bg-surface-elevated: #1a1d3b;
+  --bg-card: #2e3856;
+  --bg-card-hover: #384468;
+  --bg-studio: #1e1f24;
+  --bg-studio-tile: #282a36;
+  --accent-primary: #4255ff;
+  --accent-hover: #5869ff;
+  --accent-subtle: rgba(66, 85, 255, 0.16);
+  --status-easy: #18ae79;
+  --status-warn: #f59e0b;
+  --status-repeat: #ff725b;
+  --text-primary: #f6f7fb;
+  --text-muted: #939bb4;
+  --border-line: rgba(147, 155, 180, 0.18);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased selection:bg-accent selection:text-ink;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

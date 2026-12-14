@@ -36,3 +36,4 @@ Proje Geliştirme Aşamaları ve Onay Çizelgesi **Aşama D-c** kapsamında çal
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-9.md` dosyalarını oku. Diğer faz dosyalarını okuma. Sistemdeki tüm modüller için birim, uç durum ve E2E testlerini **Görev 9.1**'den başlayarak sırayla uygula ve doğrula.
+
