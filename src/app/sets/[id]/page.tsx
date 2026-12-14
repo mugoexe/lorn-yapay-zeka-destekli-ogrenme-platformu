@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen, FileCheck2, Gamepad2, Layers } from "lucide-react";
+import { ArrowLeft, BookOpen, FileCheck2, Gamepad2, Grid2x2, Layers, Rocket } from "lucide-react";
 import { AppError, getOptionalActor } from "@/server/auth/guards";
 import { getStudySetDetailForActor } from "@/features/sets/service";
 import { SetDetailActions } from "@/features/sets/set-detail-actions";
@@ -56,18 +56,18 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
         <SetDetailActions setId={studySet.id} canEdit={canEdit} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           {
-            label: "Bilgi Kartları (SM-2)",
+            label: "Bilgi Kartları",
             icon: Layers,
-            sub: "3B Kart & Sesli Okuma",
+            sub: "3B Kart & SM-2",
             href: `/sets/${studySet.id}/study`,
           },
           {
             label: "Öğren (Learn)",
             icon: BookOpen,
-            sub: "Adaptif Ustalık Turu",
+            sub: "Adaptif Ustalık",
             href: `/sets/${studySet.id}/learn`,
           },
           {
@@ -76,28 +76,36 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
             sub: "4 Soru Tipi & PDF",
             href: `/sets/${studySet.id}/test`,
           },
-          { label: "Eşleştir / Blast", icon: Gamepad2, sub: "Faz 5", href: null },
+          {
+            label: "Eşleştir (Match)",
+            icon: Gamepad2,
+            sub: "Zamana Karşı",
+            href: `/sets/${studySet.id}/match`,
+          },
+          {
+            label: "Blast",
+            icon: Rocket,
+            sub: "Refleks & Kombo",
+            href: `/sets/${studySet.id}/blast`,
+          },
+          {
+            label: "Bloklar (Blocks)",
+            icon: Grid2x2,
+            sub: "6x6 Bulmaca",
+            href: `/sets/${studySet.id}/blocks`,
+          },
         ].map((mode) => {
           const Icon = mode.icon;
-          const cardInner = (
-            <Card
-              className={`flex items-center gap-3 bg-surface-elevated p-4 ${
-                mode.href ? "border-accent/40 hover:bg-card-hover" : "opacity-75"
-              }`}
-            >
-              <Icon className="h-5 w-5 shrink-0 text-accent" />
-              <div>
-                <p className="text-xs font-bold text-ink">{mode.label}</p>
-                <p className="text-[11px] text-ink-muted">{mode.sub}</p>
-              </div>
-            </Card>
-          );
-          return mode.href ? (
+          return (
             <Link key={mode.label} href={mode.href}>
-              {cardInner}
+              <Card className="flex h-full items-center gap-2.5 border-accent/35 bg-surface-elevated p-3.5 hover:bg-card-hover">
+                <Icon className="h-5 w-5 shrink-0 text-accent" />
+                <div>
+                  <p className="text-xs font-bold text-ink">{mode.label}</p>
+                  <p className="text-[11px] text-ink-muted">{mode.sub}</p>
+                </div>
+              </Card>
             </Link>
-          ) : (
-            <div key={mode.label}>{cardInner}</div>
           );
         })}
       </div>

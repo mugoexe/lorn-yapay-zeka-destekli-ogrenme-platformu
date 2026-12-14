@@ -1,6 +1,6 @@
 # Faz 6 — Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 2
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 2
 
 ## Hedef
 Google NotebookLM referans görselindeki çok kaynaklı çalışma defterini (`AI Notebook`), güvenli PDF metin ayrıştırma/vektörleme hattını, aktif kaynak filtrelemeli ve **satır içi referanslı (`[1]`, `[2]`)** ders özeti + RAG sohbet motorunu geliştirmek.

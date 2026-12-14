@@ -54,9 +54,9 @@ export function StudyHeader({
     { key: "learn" as const, label: tr.study.modes.learn, href: `/sets/${setId}/learn`, icon: BookOpen },
     { key: "flashcards" as const, label: tr.study.modes.flashcards, href: `/sets/${setId}/study`, icon: Layers },
     { key: "test" as const, label: tr.study.modes.test, href: `/sets/${setId}/test`, icon: FileCheck2 },
-    { key: "blocks" as const, label: tr.study.modes.blocks, href: `/sets/${setId}`, icon: Grid2x2 },
-    { key: "blast" as const, label: tr.study.modes.blast, href: `/sets/${setId}`, icon: Rocket },
-    { key: "match" as const, label: tr.study.modes.match, href: `/sets/${setId}`, icon: Gamepad2 },
+    { key: "blocks" as const, label: tr.study.modes.blocks, href: `/sets/${setId}/blocks`, icon: Grid2x2 },
+    { key: "blast" as const, label: tr.study.modes.blast, href: `/sets/${setId}/blast`, icon: Rocket },
+    { key: "match" as const, label: tr.study.modes.match, href: `/sets/${setId}/match`, icon: Gamepad2 },
   ];
 
   const activeItem = modeItems.find((m) => m.key === activeMode) ?? modeItems[1]!;

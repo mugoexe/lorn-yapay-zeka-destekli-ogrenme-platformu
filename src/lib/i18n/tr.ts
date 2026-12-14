@@ -219,6 +219,25 @@ export const tr = {
     emptyAttemptsTitle: "Henüz tamamlanmış deneme testi bulunmuyor",
     emptyAttemptsDesc: "Herhangi bir bilgi kartı setinden 4 soru tipli özelleştirilebilir sınav başlatabilirsiniz.",
   },
+  games: {
+    hubTitle: "Oyunlar ve Liderlik Merkezi",
+    hubSubtitle:
+      "Terimleri zamana, reflekse ve bulmaca ızgarasına karşı pekiştirin; günlük serinizi koruyun ve liderlik tablosuna yükselin.",
+    matchTitle: "Eşleştir (Match)",
+    matchDesc: "Karışık terim ve tanımları kronometreye karşı en kısa sürede eşleştir.",
+    blastTitle: "Blast",
+    blastDesc: "Süre dolmadan hareketli hedefler arasından doğru tanımı yakala, komboyu büyüt.",
+    blocksTitle: "Bloklar (Blocks)",
+    blocksDesc: "Soruları doğru bilerek blok kazan, 6x6 ızgarada satır ve sütunları temizle.",
+    leaderboardTitle: "Liderlik Tablosu (Top 10)",
+    badgesTitle: "Başarı Rozetleri",
+    pauseBtn: "Duraklat (P)",
+    resumeBtn: "Devam Et",
+    soundOn: "Ses Açık",
+    soundOff: "Ses Kapalı",
+    playAgainBtn: "Tekrar Oyna",
+    penaltyNotice: "+1.0 sn ceza!",
+  },
   assistantModal: {
     title: "Ask LORN — Sokratik Öğrenme Asistanı",
     description:

@@ -48,7 +48,7 @@ interface SidebarShellProps {
 const mainNav = [
   { href: "/library", label: tr.sidebar.home, icon: Home },
   { href: "/library?tab=classes", label: tr.sidebar.studyGroups, icon: Users },
-  { href: "/library?tab=activities", label: tr.sidebar.games, icon: Gamepad2 },
+  { href: "/games", label: tr.sidebar.games, icon: Gamepad2 },
   { href: "/library", label: tr.sidebar.notifications, icon: Bell },
 ];
 
