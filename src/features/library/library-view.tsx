@@ -1,0 +1,459 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  BookOpen,
+  FolderClosed,
+  GraduationCap,
+  Layers,
+  Pin,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { tr } from "@/lib/i18n/tr";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/components/ui/toast";
+import {
+  createClassGroupAction,
+  deleteClassGroupAction,
+  deleteFolderAction,
+  toggleFolderPinAction,
+} from "@/features/library/actions";
+
+export type LibraryTabKey =
+  | "flashcards"
+  | "notebooks"
+  | "activities"
+  | "classes"
+  | "folders"
+  | "tests";
+
+export interface LibrarySetSummary {
+  id: string;
+  ownerId: string;
+  title: string;
+  description: string | null;
+  visibility: string;
+  updatedAt: string;
+  ownerName: string;
+  folderName: string | null;
+  cardCount: number;
+}
+
+export interface LibraryFolderSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  isPinned: boolean;
+  setCount: number;
+}
+
+export interface LibraryClassSummary {
+  id: string;
+  ownerId: string;
+  name: string;
+  description: string | null;
+  inviteCode: string;
+  isStudyGroup: boolean;
+  memberCount: number;
+  setCount: number;
+}
+
+export interface LibraryNotebookSummary {
+  id: string;
+  title: string;
+  description: string | null;
+  sourceCount: number;
+}
+
+interface LibraryViewProps {
+  isAuthenticated: boolean;
+  initialTab: LibraryTabKey;
+  initialQuery: string;
+  initialSort: "recent" | "alpha" | "cards";
+  activeFolderId?: string;
+  sets: LibrarySetSummary[];
+  folders: LibraryFolderSummary[];
+  classes: LibraryClassSummary[];
+  notebooks: LibraryNotebookSummary[];
+}
+
+const tabs: Array<{ key: LibraryTabKey; label: string }> = [
+  { key: "flashcards", label: tr.library.tabs.flashcards },
+  { key: "activities", label: tr.library.tabs.activities },
+  { key: "classes", label: tr.library.tabs.classes },
+  { key: "folders", label: tr.library.tabs.folders },
+  { key: "tests", label: tr.library.tabs.practiceTests },
+  { key: "notebooks", label: tr.library.tabs.notebooks },
+];
+
+export function LibraryView({
+  isAuthenticated,
+  initialTab,
+  initialQuery,
+  initialSort,
+  activeFolderId,
+  sets,
+  folders,
+  classes,
+  notebooks,
+}: LibraryViewProps) {
+  const router = useRouter();
+  const { notify } = useToast();
+  const [activeTab, setActiveTab] = React.useState<LibraryTabKey>(initialTab);
+  const [search, setSearch] = React.useState(initialQuery);
+  const [sort, setSort] = React.useState<"recent" | "alpha" | "cards">(initialSort);
+  const [classModalOpen, setClassModalOpen] = React.useState(false);
+  const [className, setClassName] = React.useState("");
+  const [classDesc, setClassDesc] = React.useState("");
+  const [isStudyGroup, setIsStudyGroup] = React.useState(false);
+  const [, startTransition] = React.useTransition();
+
+  const [optimisticFolders, applyOptimisticPin] = React.useOptimistic(
+    folders,
+    (state: LibraryFolderSummary[], update: { id: string; isPinned: boolean }) =>
+      state.map((f) => (f.id === update.id ? { ...f, isPinned: update.isPinned } : f)),
+  );
+
+  React.useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const filteredSets = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const base = q
+      ? sets.filter(
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            (s.description ?? "").toLowerCase().includes(q),
+        )
+      : sets;
+
+    return [...base].sort((a, b) => {
+      if (sort === "alpha") return a.title.localeCompare(b.title, "tr");
+      if (sort === "cards") return b.cardCount - a.cardCount;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+  }, [sets, search, sort]);
+
+  function handlePinToggle(folder: LibraryFolderSummary) {
+    const nextPinned = !folder.isPinned;
+    startTransition(async () => {
+      applyOptimisticPin({ id: folder.id, isPinned: nextPinned });
+      const res = await toggleFolderPinAction({ id: folder.id, isPinned: nextPinned });
+      if (!res.ok) {
+        notify(res.error ?? "Sabitleme güncellenemedi.", "error");
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  async function handleCreateClass(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isAuthenticated) {
+      router.push("/login");
+      return;
+    }
+    const res = await createClassGroupAction({
+      name: className,
+      description: classDesc,
+      isStudyGroup,
+    });
+    if (!res.ok) {
+      notify(res.error ?? "Sınıf oluşturulamadı.", "error");
+      return;
+    }
+    setClassName("");
+    setClassDesc("");
+    setClassModalOpen(false);
+    notify(`Davet kodu: ${res.data?.inviteCode} ile sınıf oluşturuldu.`, "success");
+    router.refresh();
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+            {tr.library.heading}
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted">{tr.library.subtitle}</p>
+        </div>
+        {activeFolderId ? (
+          <Link href="/library?tab=flashcards" className="text-xs font-semibold text-accent hover:underline">
+            Klasör filtresini temizle ✕
+          </Link>
+        ) : null}
+      </div>
+
+      <nav aria-label="Kütüphane sekmeleri" className="flex flex-wrap gap-2">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={
+              activeTab === tab.key
+                ? "min-h-[40px] rounded-full border-2 border-ink bg-surface-elevated px-4 py-1.5 text-sm font-semibold text-ink"
+                : "min-h-[40px] rounded-full border border-line bg-card/70 px-4 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:bg-card hover:text-ink"
+            }
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      <Card className="border-line bg-card/90">
+        <div className="flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-subtle text-accent">
+              <Layers className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-ink">
+                {tr.library.createSetBannerTitle}
+              </h2>
+              <p className="text-xs text-ink-muted">
+                Terimleri elle girin veya CSV / Excel / metin yapıştırarak toplu aktarın.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="secondary" size="md" onClick={() => setClassModalOpen(true)}>
+              <GraduationCap className="h-4 w-4 text-accent" />
+              {tr.library.newClassCta}
+            </Button>
+            <Link href={isAuthenticated ? "/sets/new" : "/login"}>
+              <Button variant="primary" size="md">
+                <Plus className="h-4 w-4" />
+                {tr.library.createSetCta}
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </Card>
+
+      <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as "recent" | "alpha" | "cards")}
+          aria-label="Sıralama ölçütü"
+          className="h-11 rounded-xl border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-ink sm:w-48"
+        >
+          <option value="recent">{tr.library.sortRecent}</option>
+          <option value="alpha">{tr.library.sortAlpha}</option>
+          <option value="cards">{tr.library.sortCards}</option>
+        </select>
+
+        <label className="relative block w-full sm:max-w-md">
+          <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={tr.library.searchSetsPlaceholder}
+            aria-label={tr.library.searchSetsPlaceholder}
+            className="h-11 w-full rounded-xl border border-line bg-card pl-4 pr-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+          />
+        </label>
+      </div>
+
+      {activeTab === "folders" ? (
+        optimisticFolders.length === 0 ? (
+          <Card className="p-10 text-center">
+            <FolderClosed className="mx-auto h-10 w-10 text-accent" />
+            <h3 className="mt-3 text-lg font-bold">{tr.library.emptyFoldersTitle}</h3>
+            <p className="mt-1 text-sm text-ink-muted">{tr.library.emptyFoldersDesc}</p>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {optimisticFolders.map((folder) => (
+              <Card key={folder.id} className="flex items-center justify-between gap-3 p-5">
+                <Link
+                  href={`/library?tab=flashcards&folderId=${folder.id}`}
+                  className="min-w-0 flex-1"
+                >
+                  <div className="flex items-center gap-2">
+                    <FolderClosed className="h-5 w-5 text-accent" />
+                    <h3 className="truncate text-base font-bold text-ink">{folder.name}</h3>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {folder.setCount} set {folder.description ? `• ${folder.description}` : ""}
+                  </p>
+                </Link>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="icon"
+                    variant={folder.isPinned ? "primary" : "ghost"}
+                    aria-label={folder.isPinned ? tr.library.unpinFolder : tr.library.pinFolder}
+                    onClick={() => handlePinToggle(folder)}
+                  >
+                    <Pin className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={tr.library.deleteConfirm}
+                    onClick={async () => {
+                      await deleteFolderAction({ id: folder.id });
+                      router.refresh();
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 text-status-repeat" />
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : activeTab === "classes" ? (
+        classes.length === 0 ? (
+          <Card className="p-10 text-center">
+            <GraduationCap className="mx-auto h-10 w-10 text-accent" />
+            <h3 className="mt-3 text-lg font-bold">{tr.library.emptyClassesTitle}</h3>
+            <p className="mt-1 text-sm text-ink-muted">{tr.library.emptyClassesDesc}</p>
+            <Button variant="primary" className="mt-4" onClick={() => setClassModalOpen(true)}>
+              {tr.library.newClassCta}
+            </Button>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {classes.map((cls) => (
+              <Card key={cls.id} className="flex items-center justify-between gap-3 p-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <GraduationCap className="h-5 w-5 text-accent" />
+                    <h3 className="text-base font-bold">{cls.name}</h3>
+                    <Badge variant="accent">Kod: {cls.inviteCode}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {cls.memberCount} üye • {cls.setCount} set
+                  </p>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={tr.library.deleteConfirm}
+                  onClick={async () => {
+                    await deleteClassGroupAction({ id: cls.id });
+                    router.refresh();
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 text-status-repeat" />
+                </Button>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : activeTab === "notebooks" ? (
+        <div className="grid gap-4">
+          {notebooks.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-ink-muted">
+              Henüz PDF kaynak defteri bulunmuyor (Faz 6 RAG Stüdyosunda aktifleşir).
+            </Card>
+          ) : (
+            notebooks.map((nb) => (
+              <Card key={nb.id} className="flex items-center justify-between p-5">
+                <div className="flex items-center gap-3">
+                  <BookOpen className="h-5 w-5 text-accent" />
+                  <div>
+                    <h3 className="text-base font-bold">{nb.title}</h3>
+                    <p className="text-xs text-ink-muted">{nb.sourceCount} PDF kaynağı</p>
+                  </div>
+                </div>
+                <Badge variant="accent">RAG Defteri</Badge>
+              </Card>
+            ))
+          )}
+        </div>
+      ) : filteredSets.length === 0 ? (
+        <Card className="p-10 text-center">
+          <Layers className="mx-auto h-10 w-10 text-accent" />
+          <h3 className="mt-3 text-lg font-bold">{tr.library.emptySetsTitle}</h3>
+          <p className="mt-1 text-sm text-ink-muted">{tr.library.emptySetsDesc}</p>
+          <Link href={isAuthenticated ? "/sets/new" : "/login"} className="mt-4 inline-block">
+            <Button variant="primary">{tr.library.createSetCta}</Button>
+          </Link>
+        </Card>
+      ) : (
+        <div className="grid gap-3.5">
+          {filteredSets.map((set) => (
+            <Link key={set.id} href={`/sets/${set.id}`}>
+              <Card className="p-5 hover:bg-card-hover">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-accent">
+                      <Layers className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-ink">{set.title}</h3>
+                      <p className="mt-1 text-xs text-ink-muted">
+                        {set.cardCount} {tr.sets.cardsCountSuffix} • {set.ownerName}
+                        {set.folderName ? ` • 📁 ${set.folderName}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-center">
+                    <Badge variant={set.visibility === "PUBLIC" ? "success" : "default"}>
+                      {set.visibility === "PUBLIC"
+                        ? "Açık"
+                        : set.visibility === "CLASS_ONLY"
+                          ? "Sınıf"
+                          : "Özel"}
+                    </Badge>
+                  </div>
+                </div>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <Dialog
+        open={classModalOpen}
+        onOpenChange={setClassModalOpen}
+        title={tr.library.newClassCta}
+        description="Benzersiz davet koduyla sınıf veya çalışma grubu oluşturun."
+      >
+        <form onSubmit={handleCreateClass} className="space-y-4">
+          <Input
+            required
+            value={className}
+            onChange={(e) => setClassName(e.target.value)}
+            placeholder="Örn. Bartın MYO — Yapay Zekâ Operatörlüğü"
+          />
+          <Input
+            value={classDesc}
+            onChange={(e) => setClassDesc(e.target.value)}
+            placeholder="Açıklama (isteğe bağlı)"
+          />
+          <div className="flex items-center justify-between rounded-xl border border-line bg-card px-4 py-3">
+            <span className="text-sm font-medium">Çalışma Grubu olarak işaretle</span>
+            <Switch
+              checked={isStudyGroup}
+              onCheckedChange={setIsStudyGroup}
+              label="Çalışma Grubu"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setClassModalOpen(false)}>
+              {tr.common.cancel}
+            </Button>
+            <Button type="submit" variant="primary" disabled={className.trim().length < 2}>
+              {tr.common.save}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}

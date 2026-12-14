@@ -1,0 +1,143 @@
+import { db } from "@/server/db";
+import { auth, type AuthenticatedActor } from "@/server/auth";
+import type { UserRole } from "@/features/auth/schemas";
+
+export class AppError extends Error {
+  public readonly statusCode: number;
+  public readonly code: string;
+
+  constructor(statusCode: number, code: string, message: string) {
+    super(message);
+    this.name = "AppError";
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+export async function getOptionalActor(
+  override?: AuthenticatedActor | null,
+): Promise<AuthenticatedActor | null> {
+  if (override !== undefined) {
+    return override;
+  }
+  const session = await auth();
+  if (!session?.user?.id) {
+    return null;
+  }
+  return {
+    id: session.user.id,
+    name: session.user.name ?? "Kullanıcı",
+    email: session.user.email ?? "",
+    role: session.user.role ?? "STUDENT",
+  };
+}
+
+export async function requireAuth(override?: AuthenticatedActor | null): Promise<AuthenticatedActor> {
+  const actor = await getOptionalActor(override);
+  if (!actor) {
+    throw new AppError(401, "UNAUTHORIZED", "Bu işlem için oturum açmanız gerekiyor.");
+  }
+  return actor;
+}
+
+export async function requireRole(
+  allowedRoles: readonly UserRole[],
+  override?: AuthenticatedActor | null,
+): Promise<AuthenticatedActor> {
+  const actor = await requireAuth(override);
+  if (!allowedRoles.includes(actor.role)) {
+    throw new AppError(403, "FORBIDDEN", "Bu işlem için yetkiniz bulunmuyor.");
+  }
+  return actor;
+}
+
+export async function assertFolderOwnership(folderId: string, actor: AuthenticatedActor) {
+  const folder = await db.folder.findUnique({
+    where: { id: folderId },
+    select: { id: true, ownerId: true, name: true, isPinned: true },
+  });
+  if (!folder) {
+    throw new AppError(404, "NOT_FOUND", "Klasör bulunamadı.");
+  }
+  if (folder.ownerId !== actor.id && actor.role !== "ADMIN") {
+    throw new AppError(403, "FORBIDDEN", "Bu klasöre erişim veya düzenleme yetkiniz yok.");
+  }
+  return folder;
+}
+
+export async function assertClassOwnership(classId: string, actor: AuthenticatedActor) {
+  const group = await db.classGroup.findUnique({
+    where: { id: classId },
+    select: { id: true, ownerId: true, name: true, inviteCode: true },
+  });
+  if (!group) {
+    throw new AppError(404, "NOT_FOUND", "Sınıf veya çalışma grubu bulunamadı.");
+  }
+  if (group.ownerId !== actor.id && actor.role !== "ADMIN") {
+    throw new AppError(403, "FORBIDDEN", "Bu sınıfı yönetme yetkiniz yok.");
+  }
+  return group;
+}
+
+export async function assertSetReadAccess(
+  setId: string,
+  actor: AuthenticatedActor | null,
+) {
+  const studySet = await db.studySet.findUnique({
+    where: { id: setId },
+    select: {
+      id: true,
+      ownerId: true,
+      classId: true,
+      visibility: true,
+      title: true,
+    },
+  });
+
+  if (!studySet) {
+    throw new AppError(404, "NOT_FOUND", "Bilgi kartı seti bulunamadı.");
+  }
+
+  if (studySet.visibility === "PUBLIC") {
+    return studySet;
+  }
+
+  if (!actor) {
+    throw new AppError(403, "FORBIDDEN", "Bu özel sete erişim yetkiniz bulunmuyor.");
+  }
+
+  if (studySet.ownerId === actor.id || actor.role === "ADMIN") {
+    return studySet;
+  }
+
+  if (studySet.visibility === "CLASS_ONLY" && studySet.classId) {
+    const membership = await db.classMember.findUnique({
+      where: {
+        classId_userId: {
+          classId: studySet.classId,
+          userId: actor.id,
+        },
+      },
+      select: { id: true },
+    });
+    if (membership) {
+      return studySet;
+    }
+  }
+
+  throw new AppError(403, "FORBIDDEN", "Bu bilgi kartı setine erişim yetkiniz bulunmuyor.");
+}
+
+export async function assertSetWriteAccess(setId: string, actor: AuthenticatedActor) {
+  const studySet = await db.studySet.findUnique({
+    where: { id: setId },
+    select: { id: true, ownerId: true, title: true },
+  });
+  if (!studySet) {
+    throw new AppError(404, "NOT_FOUND", "Bilgi kartı seti bulunamadı.");
+  }
+  if (studySet.ownerId !== actor.id && actor.role !== "ADMIN") {
+    throw new AppError(403, "FORBIDDEN", "Bu bilgi kartı setini düzenleme yetkiniz yok.");
+  }
+  return studySet;
+}

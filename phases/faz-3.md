@@ -1,6 +1,6 @@
 # Faz 3 — Bilgi Kartları (`Flashcards`), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve `Learn` Modu
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 2
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 2
 
 ## Hedef
 Quizlet çalışma ekranı referans görselindeki etkileşimli 3B bilgi kartı deneyimini, Web Speech API sesli telaffuz desteğini, 4 kademeli **SM-2 Aralıklı Tekrar** algoritmasını ve zayıf terimlere odaklanan adaptif **`Öğren (Learn)`** modunu geliştirmek.

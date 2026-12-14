@@ -1,6 +1,6 @@
 # LORN — Token-Dostu Faz Bazlı Geliştirme Yol Haritası (Roadmap)
 
-**Aktif Faz:** `🟦 Faz 2 — Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Bilgi Kartı Seti Yönetimi` → [`phases/faz-2.md`](./phases/faz-2.md)
+**Aktif Faz:** `🟦 Faz 3 — Bilgi Kartları (Flashcards), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve Learn Modu` → [`phases/faz-3.md`](./phases/faz-3.md)
 
 > **Token-Dostu Agent Talimatı (Zorunlu):** Bağlam şişmesini (*context bloat*) önlemek için aynı anda **yalnızca bu `ROADMAP.md` dosyasını ve yukarıdaki tek `Aktif Faz` dosyasını (`phases/faz-N.md`)** oku. Tamamlanmış veya gelecekteki diğer `faz-*.md` dosyalarını kesinlikle bağlama yükleme. Her faz **ayrı ve temiz bir yapay zekâ sohbetinde (New Chat)** çalıştırılır.
 
@@ -13,8 +13,8 @@ Durum Göstergeleri: `⬜ Bekliyor` | `🟦 Aktif (Sıradaki)` | `✅ Tamamland�
 | Faz | Faz Başlığı ve Kapsamı | Bağımlılık | Durum | Token-Dostu Görev Dosyası |
 | :---: | :--- | :---: | :---: | :--- |
 | **Faz 1** | Proje İskeleti, Prisma Veri Modeli, Güvenlik Başlıkları ve Koyu Tema Kabuğu | Yok | ✅ Tamamlandı | [`phases/faz-1.md`](./phases/faz-1.md) |
-| **Faz 2** | Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Bilgi Kartı Seti Yönetimi | Faz 1 | 🟦 Aktif | [`phases/faz-2.md`](./phases/faz-2.md) |
-| **Faz 3** | Bilgi Kartları (`Flashcards`), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve `Learn` Modu | Faz 2 | ⬜ Bekliyor | [`phases/faz-3.md`](./phases/faz-3.md) |
+| **Faz 2** | Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Bilgi Kartı Seti Yönetimi | Faz 1 | ✅ Tamamlandı | [`phases/faz-2.md`](./phases/faz-2.md) |
+| **Faz 3** | Bilgi Kartları (`Flashcards`), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve `Learn` Modu | Faz 2 | 🟦 Aktif | [`phases/faz-3.md`](./phases/faz-3.md) |
 | **Faz 4** | Özelleştirilebilir Sınav Motoru (`Test`), Yazılı Değerlendirme ve `Testi Yazdır` | Faz 3 | ⬜ Bekliyor | [`phases/faz-4.md`](./phases/faz-4.md) |
 | **Faz 5** | Oyunlaştırılmış Öğrenme Modları (`Match`, `Blocks`, `Blast`), Seri ve Liderlik Tablosu | Faz 3 | ⬜ Bekliyor | [`phases/faz-5.md`](./phases/faz-5.md) |
 | **Faz 6** | Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri | Faz 2 | ⬜ Bekliyor | [`phases/faz-6.md`](./phases/faz-6.md) |

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   BookOpen,
@@ -13,9 +13,10 @@ import {
   GraduationCap,
   Home,
   Layers,
+  LogOut,
   Menu,
+  Pin,
   Plus,
-  Search,
   Sparkles,
   Users,
   Workflow,
@@ -24,33 +25,87 @@ import { cn } from "@/lib/utils";
 import { tr } from "@/lib/i18n/tr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/components/ui/toast";
+import { GlobalSearchBox } from "@/components/layout/global-search-box";
+import { createFolderAction } from "@/features/library/actions";
+import { logoutUserAction } from "@/features/auth/actions";
+import type { AuthenticatedActor } from "@/server/auth";
 
-interface NavItem {
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
+export interface PinnedFolderLink {
+  id: string;
+  name: string;
 }
 
-const mainNav: NavItem[] = [
-  { href: "/", label: tr.sidebar.home, icon: Home },
-  { href: "/?tab=groups", label: tr.sidebar.studyGroups, icon: Users },
-  { href: "/?tab=games", label: tr.sidebar.games, icon: Gamepad2 },
-  { href: "/?tab=notifications", label: tr.sidebar.notifications, icon: Bell },
+interface SidebarShellProps {
+  actor: AuthenticatedActor | null;
+  pinnedFolders: PinnedFolderLink[];
+  children: React.ReactNode;
+}
+
+const mainNav = [
+  { href: "/library", label: tr.sidebar.home, icon: Home },
+  { href: "/library?tab=classes", label: tr.sidebar.studyGroups, icon: Users },
+  { href: "/library?tab=activities", label: tr.sidebar.games, icon: Gamepad2 },
+  { href: "/library", label: tr.sidebar.notifications, icon: Bell },
 ];
 
-const libraryNav: NavItem[] = [
-  { href: "/?tab=flashcards", label: tr.sidebar.flashcards, icon: Layers },
-  { href: "/?tab=notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
-  { href: "/?tab=activities", label: tr.sidebar.activities, icon: Workflow },
-  { href: "/?tab=classes", label: tr.sidebar.classes, icon: GraduationCap },
-  { href: "/?tab=folders", label: tr.sidebar.folders, icon: FolderClosed },
-  { href: "/?tab=tests", label: tr.sidebar.practiceTests, icon: FileCheck2 },
+const libraryNav = [
+  { href: "/library?tab=flashcards", tab: "flashcards", label: tr.sidebar.flashcards, icon: Layers },
+  { href: "/library?tab=notebooks", tab: "notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
+  { href: "/library?tab=activities", tab: "activities", label: tr.sidebar.activities, icon: Workflow },
+  { href: "/library?tab=classes", tab: "classes", label: tr.sidebar.classes, icon: GraduationCap },
+  { href: "/library?tab=folders", tab: "folders", label: tr.sidebar.folders, icon: FolderClosed },
+  { href: "/library?tab=tests", tab: "tests", label: tr.sidebar.practiceTests, icon: FileCheck2 },
 ];
 
-export function SidebarShell({ children }: { children: React.ReactNode }) {
+export function SidebarShell({ actor, pinnedFolders, children }: SidebarShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { notify } = useToast();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
+  const [folderDialogOpen, setFolderDialogOpen] = React.useState(false);
+  const [folderName, setFolderName] = React.useState("");
+  const [folderDesc, setFolderDesc] = React.useState("");
+  const [pinOnCreate, setPinOnCreate] = React.useState(true);
+  const [savingFolder, setSavingFolder] = React.useState(false);
+
+  const initials = actor
+    ? actor.name
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "";
+
+  async function handleCreateFolder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!actor) {
+      setFolderDialogOpen(false);
+      router.push("/login");
+      return;
+    }
+    setSavingFolder(true);
+    const res = await createFolderAction({
+      name: folderName,
+      description: folderDesc,
+      isPinned: pinOnCreate,
+    });
+    setSavingFolder(false);
+    if (!res.ok) {
+      notify(res.error ?? "Klasör oluşturulamadı.", "error");
+      return;
+    }
+    setFolderName("");
+    setFolderDesc("");
+    setFolderDialogOpen(false);
+    notify(`"${res.data?.name}" klasörü oluşturuldu.`, "success");
+    router.refresh();
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
@@ -67,7 +122,7 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight">
+          <Link href="/library" className="flex items-center gap-2.5 font-bold tracking-tight">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-ink shadow-glow">
               L
             </span>
@@ -76,32 +131,51 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="hidden max-w-xl flex-1 md:block">
-          <label className="relative block">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-            <input
-              type="search"
-              placeholder={tr.topbar.searchPlaceholder}
-              aria-label={tr.topbar.searchPlaceholder}
-              className="h-11 w-full rounded-full border border-line bg-surface-elevated pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-accent"
-            />
-          </label>
+          <GlobalSearchBox />
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Badge variant="accent" className="hidden sm:inline-flex">
+        <div className="flex items-center gap-2">
+          <Badge variant="accent" className="hidden xl:inline-flex">
             <Sparkles className="h-3.5 w-3.5 text-accent" />
             {tr.topbar.studioModeBadge}
           </Badge>
-          <Button size="icon" variant="primary" aria-label={tr.topbar.quickCreate}>
-            <Plus className="h-5 w-5" />
-          </Button>
-          <div
-            role="img"
-            aria-label={tr.topbar.profileLabel}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-xs font-bold text-ink"
+          <Link
+            href={actor ? "/sets/new" : "/login"}
+            aria-label={tr.topbar.quickCreate}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-accent text-ink shadow-glow transition-colors hover:bg-accent-hover"
           >
-            MÜ
-          </div>
+            <Plus className="h-5 w-5" />
+          </Link>
+
+          {actor ? (
+            <div className="flex items-center gap-2">
+              <div
+                title={`${actor.name} (${actor.role})`}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-xs font-bold text-ink"
+              >
+                {initials}
+              </div>
+              <form action={logoutUserAction}>
+                <Button type="submit" variant="ghost" size="sm" aria-label={tr.topbar.logoutBtn}>
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden sm:inline">{tr.topbar.logoutBtn}</span>
+                </Button>
+              </form>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link href="/login">
+                <Button variant="ghost" size="sm">
+                  {tr.topbar.loginBtn}
+                </Button>
+              </Link>
+              <Link href="/register" className="hidden sm:block">
+                <Button variant="secondary" size="sm">
+                  {tr.topbar.registerBtn}
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -118,18 +192,12 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
             <ul className="space-y-1">
               {mainNav.map((item) => {
                 const Icon = item.icon;
-                const active = item.href === pathname;
                 return (
                   <li key={item.label}>
                     <Link
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-surface-elevated text-ink"
-                          : "text-ink-muted hover:bg-surface-elevated/70 hover:text-ink",
-                      )}
+                      className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-elevated/70 hover:text-ink"
                     >
                       <Icon className="h-5 w-5 shrink-0 text-accent" />
                       <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
@@ -151,7 +219,7 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
               <ul className="space-y-1">
                 {libraryNav.map((item, idx) => {
                   const Icon = item.icon;
-                  const active = idx === 0;
+                  const active = pathname === "/library" && idx === 0;
                   return (
                     <li key={item.label}>
                       <Link
@@ -182,9 +250,26 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
               >
                 {tr.sidebar.pinnedSection}
               </p>
+              <ul className="space-y-1">
+                {pinnedFolders.map((folder) => (
+                  <li key={folder.id}>
+                    <Link
+                      href={`/library?tab=flashcards&folderId=${folder.id}`}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-[40px] items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
+                    >
+                      <Pin className="h-4 w-4 shrink-0 text-accent" />
+                      <span className={cn("truncate", collapsed && "lg:hidden")}>
+                        {folder.name}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
               <button
                 type="button"
-                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
+                onClick={() => setFolderDialogOpen(true)}
+                className="mt-1 flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
               >
                 <FolderPlus className="h-5 w-5 shrink-0 text-accent" />
                 <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.newFolder}</span>
@@ -201,9 +286,51 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
           />
         ) : null}
 
-        <main className="flex-1 px-4 pb-24 pt-8 sm:px-8 lg:px-12">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pb-24 pt-8 sm:px-8 lg:px-12">{children}</main>
       </div>
+
+      <Dialog
+        open={folderDialogOpen}
+        onOpenChange={setFolderDialogOpen}
+        title={tr.sidebar.newFolder}
+        description="Bilgi kartı setlerinizi ve PDF kaynak defterlerinizi gruplayın."
+      >
+        <form onSubmit={handleCreateFolder} className="space-y-4">
+          <Input
+            required
+            value={folderName}
+            onChange={(e) => setFolderName(e.target.value)}
+            placeholder="Örn. Yapay Zekâ ve Bulut Teknolojileri"
+            aria-label="Klasör adı"
+          />
+          <Input
+            value={folderDesc}
+            onChange={(e) => setFolderDesc(e.target.value)}
+            placeholder="Kısa açıklama (isteğe bağlı)"
+            aria-label="Klasör açıklaması"
+          />
+          <div className="flex items-center justify-between rounded-xl border border-line bg-card px-4 py-3">
+            <span className="text-sm font-medium text-ink">{tr.library.pinFolder}</span>
+            <Switch
+              checked={pinOnCreate}
+              onCheckedChange={setPinOnCreate}
+              label={tr.library.pinFolder}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setFolderDialogOpen(false)}>
+              {tr.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={savingFolder || folderName.trim().length === 0}
+            >
+              {tr.common.save}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }
-
