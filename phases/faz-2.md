@@ -37,3 +37,4 @@ Güvenli kullanıcı oturumu ve rol tabanlı yetkilendirmeyi (`STUDENT`, `INSTRU
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-2.md` dosyalarını oku. Diğer faz dosyalarını bağlama yükleme. `.cursor/rules/` kurallarına uyarak **Görev 2.1**'den başla ve Faz 2'yi adım adım tamamla.
+

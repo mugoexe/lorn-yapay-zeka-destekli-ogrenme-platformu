@@ -32,3 +32,4 @@ Every task MUST satisfy: **(i) Security**, **(ii) Performance & Speed**, **(iii)
 4. Default to React Server Components; place `"use client"` strictly on interactive leaf components.
 5. Keep source files cohesive and under 250 lines inside `src/features/<module>/` and `src/server/`.
 6. Check off `[x]` in the active `phases/faz-N.md` only after `npm run typecheck`, `npm run lint`, and tests pass.
+

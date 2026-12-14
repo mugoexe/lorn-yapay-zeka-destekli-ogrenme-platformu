@@ -1,37 +1,38 @@
-# Faz 6 — Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet
+# Faz 6 — Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 3, Faz 4, Faz 5
+**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 2
 
 ## Hedef
-NotebookLM ve Quizlet dünyalarını birleştiren 3 sütunlu ekranın **Sağ Sütununu (`Studio`)** geliştirmek; seçili PDF kaynaklarından tek tıkla 8 farklı öğrenme materyali üretip üretilen kart ve testleri doğrudan SM-2 ve Sınav motorlarına bağlamak.
+Google NotebookLM referans görselindeki çok kaynaklı çalışma defterini (`AI Notebook`), güvenli PDF metin ayrıştırma/vektörleme hattını, aktif kaynak filtrelemeli ve **satır içi referanslı (`[1]`, `[2]`)** ders özeti + RAG sohbet motorunu geliştirmek.
 
 ## Bağlam (Sadece Bu Dosyaları Oku)
 - `ROADMAP.md`
 - `phases/faz-6.md`
-- `src/server/ai/`, `src/features/notebook-studio/`, `src/features/sets/`, `src/features/test-engine/`
-- `docs/UI_UX_DESIGN_SPEC.md` (Bölüm 2.4 — Sağ Sütun: `Studio`)
+- `prisma/schema.prisma`
+- `.cursor/rules/01-security.mdc`, `02-performance.mdc`, `05-ai-and-rag.mdc`
+- `docs/UI_UX_DESIGN_SPEC.md` (Bölüm 2.4 — Sol ve Orta Sütun)
 
 ## Görevler (TODO)
-- [ ] **6.1** `src/server/ai/schemas/studio.ts` içinde 8 Studio çıktısının tamamı için `.strict()` Zod JSON doğrulama şemalarını ve versiyonlu sistem istemlerini tanımla.
-- [ ] **6.2** Not defteri ekranının **Sağ Sütununu (`Studio` Paneli)** referans görsele uygun olarak kodla: üstte aralıklı tekrar bilgi kartı tanıtım bandı, 2 sütunlu 8 üretim kutucuğu (*Sesli Özet, Slayt Sunusu, Videolu Özet, Zihin Haritası, Raporlar, Bilgi Kartları, Test, İnfografik*) ve altta üretilen materyal geçmişi listesi.
-- [ ] **6.3** **Studio → `Bilgi Kartları` Köprüsü:** Seçili PDF kaynaklarından otomatik `StudySet` + `Flashcard` listesi (kaynak sayfa referanslı ipuçlarıyla) üretip tek tıkla Faz 3'teki **SM-2 Bilgi Kartları / Learn** ekranında aç.
-- [ ] **6.4** **Studio → `Test` Köprüsü:** Seçili PDF kaynaklarından doğrudan 4 soru tipli sınav seti üretip tek tıkla Faz 4'teki **Özelleştirilebilir Sınav / `Testi Yazdır`** ekranına yönlendir.
-- [ ] **6.5** **Studio → `Zihin Haritası` & `İnfografik`:** Seçili kaynaklardaki ana ve alt kavramlardan Mermaid / etkileşimli SVG hiyerarşik **Zihin Haritası** ile temel metrik/kavram kartlarından oluşan görsel **İnfografik** görünümünü üret (`next/dynamic` ile).
-- [ ] **6.6** **Studio → `Sesli Özet` & `Videolu Özet`:** Seçili kaynaklardan iki konuşmacılı (*Anlatıcı & Soru Soran*) ders özeti diyalog metni üretip yerleşik **Web Speech API** çok sesli oynatıcı (oynat/duraklat, hız `1x/1.25x/1.5x`, aktif cümle vurgulu senaryo akışı ve görsel slayt eşlikli **Videolu Özet** modu) ile sun.
-- [ ] **6.7** **Studio → `Slayt Sunusu` & `Raporlar`:** Tam ekran klavye kontrollü ders **Slayt Sunusu** görüntüleyicisini ve yapılandırılmış çalışma kılavuzu **Rapor** üreticisini (Markdown/PDF indirilebilir) tamamla.
+- [ ] **6.1** `src/server/ai/provider.ts` içinde sağlayıcı soyutlamalı AI katmanını (`gemini-2.5-flash` + `text-embedding-004` ve API anahtarı yokken çevrimdışı çalışan deterministik yerel analiz/mock sağlayıcısını) ve SHA-256 yanıt önbelleğini kur.
+- [ ] **6.2** Güvenli belge yükleme servisini (`src/server/documents/ingest.ts`) yaz: `<= 20 MB` boyut sınırı, uzantı + `%PDF-` magic-byte doğrulaması, web kökü dışı UUID dosya saklama ve `unpdf` ile sayfa numaralı metin ayrıştırma.
+- [ ] **6.3** Sayfa ve paragraf sınırlarını koruyan anlamsal parçalayıcıyı (`chunker.ts`, `~800` karakter, `120` karakter örtüşme) ve vektör benzerlik arama motorunu (`retriever.ts`, yalnızca `isSelected === true` kaynaklarda arama) geliştir.
+- [ ] **6.4** Not defteri ekranının (`/notebooks/[id]`) **Sol Sütununu (`Kaynaklar`)** kodla: `+ Kaynak ekle` (PDF, TXT/MD, yapıştırılan metin/URL), `+ Not oluştur`, kaynak içi arama ve `Tümünü seç` / tekil kaynak seçim onay kutuları.
+- [ ] **6.5** **Orta Sütunu (`Atıflı Özet & RAG Sohbet`)** kodla: seçilen PDF'lerden otomatik yapılandırılmış ders özeti üretimi, tıklanabilir **satır içi kaynak atıf rozetleri (`[1]`, `[2]` → kaynak adı, sayfa no ve orijinal metin önizlemesi)** ve `<source_context>` izolasyonlu soru-cevap akışı.
+- [ ] **6.6** Yanıtların altındaki **`Notlara kaydet`**, `Kopyala`, faydalı/faydasız geri bildirim aksiyonlarını ve alt bardaki aktif kaynak sayacı (`N kaynak`) + istem çubuğunu tamamla.
+- [ ] **6.7** Uygulama genelindeki yüzen **`Ask LORN ✨`** butonunu aktif sayfaya (set veya not defteri) duyarlı Sokratik öğrenme asistanı çekmecesine bağla.
 
 ## 4 Temel İlke Kalite Kontrolü
 ### (i) Güvenlik Kontrolü
-- [ ] Tüm Studio AI çıktıları veritabanına yazılmadan önce `.strict()` Zod şemasından ve `isomorphic-dompurify` temizliğinden geçiyor, kullanıcı günlük üretim kotası denetleniyor mu?
+- [ ] Uzantısı `.pdf` yapılmış sahte dosyalar magic-byte kontrolünde reddediliyor ve PDF metinleri `<source_context>` içinde prompt injection'a karşı izole ediliyor mu?
 ### (ii) Performans ve Hız Kontrolü
-- [ ] Zihin haritası ve slayt görüntüleyicileri `next/dynamic` ile tembel yükleniyor ve aynı kaynak seçimiyle üretilen `StudioArtifact` kayıtları tekrar üretilmeden geçmişten anında açılıyor mu?
+- [ ] Aynı kaynak seçimiyle tekrarlanan özet istekleri SHA-256 önbellekten milisaniyeler içinde dönüyor ve liste sorguları ham `SourceChunk` metinlerini çekmiyor mu?
 ### (iii) Kullanıcı Deneyimi (UX) Kontrolü
-- [ ] PDF'ten üretilen bilgi kartı seti tek tıkla hiçbir kopyala-yapıştır gerektirmeden SM-2 aralıklı tekrar modunda çalışmaya hazır açılıyor mu?
+- [ ] Sol panelde bir kaynağın onay kutusu kaldırıldığında alt bardaki `N kaynak` sayacı anında güncelleniyor ve `[1]` atıf rozetine tıklanınca ilgili PDF sayfası gösteriliyor mu?
 ### (iv) Front-End Tasarım Kalitesi Kontrolü
-- [ ] 3 sütunlu çalışma alanı masaüstünde dengeli oranlarla (`Kaynaklar` | `Özet & Sohbet` | `Studio`) görünüyor, `< 1024px` ekranlarda ise sekmeli geçişle sıfır taşma yapıyor mu?
+- [ ] Sol ve orta sütun tipografisi, madde işaretli ders özeti hiyerarşisi ve kaynak ikonları NotebookLM koyu stüdyo estetiğini birebir yansıtıyor mu?
 
 ## Bitti Tanımı (Definition of Done)
-- [ ] 8 Studio üretim aracının tamamı seçili PDF kaynaklarıyla uçtan uca çalışıyor, kart ve test köprüleri doğrulanmış ve GitHub'a push edildi.
+- [ ] PDF yükleme, magic-byte reddi, seçili kaynak filtreli RAG, satır içi `[1]` sayfa atfı ve `Notlara kaydet` testleri sıfır hatayla geçiyor; GitHub'a push edildi.
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-6.md` dosyalarını oku. Diğer faz dosyalarını okuma. `.cursor/rules/` kurallarına tam uyarak **Görev 6.1**'den başla ve Faz 6'yı sırayla tamamla.

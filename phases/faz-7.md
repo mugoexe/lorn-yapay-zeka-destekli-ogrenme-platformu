@@ -1,38 +1,37 @@
-# Faz 7 — Fonksiyonel Testler, Uç Durum (Edge-Case) Denemeleri, Erişilebilirlik ve Performans Denetimi
+# Faz 7 — Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 6
+**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 3, Faz 4, Faz 6
 
 ## Hedef
-Proje Geliştirme Aşamaları ve Onay Çizelgesi **Aşama D-c** kapsamında çalışan sistem üzerinde tüm fonksiyonel akışları, uç durum (*edge-case*) senaryolarını, güvenlik sınırlarını, erişilebilirliği ve performans bütçesini otomatik testlerle doğrulamak.
+NotebookLM ve Quizlet dünyalarını birleştiren 3 sütunlu ekranın **Sağ Sütununu (`Studio`)** geliştirmek; seçili PDF kaynaklarından tek tıkla 8 farklı öğrenme materyali üretip üretilen kart ve testleri doğrudan SM-2 ve Sınav motorlarına bağlamak.
 
 ## Bağlam (Sadece Bu Dosyaları Oku)
 - `ROADMAP.md`
 - `phases/faz-7.md`
-- `tests/`, `vitest.config.ts`, `playwright.config.ts`
-- `.cursor/rules/01-security.mdc`, `02-performance.mdc`, `03-user-experience.mdc`, `04-frontend-design.mdc`
+- `src/server/ai/`, `src/features/notebook-studio/`, `src/features/sets/`, `src/features/test-engine/`
+- `docs/UI_UX_DESIGN_SPEC.md` (Bölüm 2.4 — Sağ Sütun: `Studio`)
 
 ## Görevler (TODO)
-- [ ] **7.1** **SM-2 & Öğrenme Motoru Birim Testleri (`Vitest`):** İlk tekrar, ardışık `Easy` artışları, `Repeat` sıfırlaması, `easeFactor >= 1.3` alt sınırı ve 1–3 kartlı çok küçük setlerde sınav çeldirici üretimi uç durumlarını test et.
-- [ ] **7.2** **Güvenlik & Uç Durum Testleri (`Vitest`):** Bozuk/sahte PDF (`%PDF-` imzası olmayan dosya), `> 20 MB` dosya reddi, boş/metinsiz PDF uyarısı, `<source_context>` prompt injection girişimi, hız sınırı aşımı (`429`) ve başka kullanıcının setine/defterine yetkisiz erişim (IDOR `403/404`) testlerini yaz.
-- [ ] **7.3** **RAG & Studio Şema Doğrulama Testleri:** Hiçbir kaynak seçili değilken (`0 kaynak`) üretim engeli ve kullanıcı yönlendirmesi, kaynak dışı soruda halüsinasyonsuz uyarı ve 8 Studio Zod şemasının hatalı JSON karşısında güvenli hata yönetimini doğrula.
-- [ ] **7.4** **Uçtan Uca (E2E) Kullanıcı Akışı Testleri (`Playwright`):**
-  1. Kayıt/Giriş → Klasör & Set oluşturma → `Flashcards` klavye ile çalışma & SM-2 puanlama → `Test` çözme ve `Print test`.
-  2. Not Defteri oluşturma → Örnek ders PDF'i yükleme → Atıflı `[1]` özeti görüntüleme → `Studio`'dan tek tıkla Bilgi Kartı ve Zihin Haritası üretip çalışmaya geçme.
-- [ ] **7.5** **Erişilebilirlik (WCAG 2.2 AA) ve Mobil Duyarlılık Denetimi:** `360px` mobil, `768px` tablet ve `1440px` masaüstü görünümlerinde taşma, kontrast (`>= 4.5:1`), `aria-label` ve tam klavye gezintisi kontrollerini tamamla.
-- [ ] **7.6** **Performans ve Paket Boyutu Denetimi:** Prisma sorgularında N+1 kontrolü yap, ilk yükleme JS bütçesini (`< 115 KB`) doğrula ve test sonuç raporunu `docs/TEST_VE_KALITE_RAPORU.md` dosyasına kaydet.
+- [ ] **7.1** `src/server/ai/schemas/studio.ts` içinde 8 Studio çıktısının tamamı için `.strict()` Zod JSON doğrulama şemalarını ve versiyonlu sistem istemlerini tanımla.
+- [ ] **7.2** Not defteri ekranının **Sağ Sütununu (`Studio` Paneli)** referans görsele uygun olarak kodla: üstte aralıklı tekrar tanıtım bandı, 2 sütunlu 8 üretim kutucuğu (*Sesli Özet, Slayt Sunusu, Videolu Özet, Zihin Haritası, Raporlar, Bilgi Kartları, Test, İnfografik*) ve altta üretilen materyal geçmişi listesi.
+- [ ] **7.3** **Studio → `Bilgi Kartları` Köprüsü:** Seçili PDF kaynaklarından otomatik `StudySet` + `Flashcard` listesi (kaynak sayfa referanslı ipuçlarıyla) üretip tek tıkla Faz 3'teki **SM-2 Bilgi Kartları / Learn** ekranında aç.
+- [ ] **7.4** **Studio → `Test` Köprüsü:** Seçili PDF kaynaklarından doğrudan 4 soru tipli sınav seti üretip tek tıkla Faz 4'teki **Özelleştirilebilir Sınav / `Testi Yazdır`** ekranına yönlendir.
+- [ ] **7.5** **Studio → `Zihin Haritası` & `İnfografik`:** Seçili kaynaklardaki ana ve alt kavramlardan Mermaid / etkileşimli SVG hiyerarşik **Zihin Haritası** ile temel metrik/kavram kartlarından oluşan görsel **İnfografik** görünümünü üret (`next/dynamic` ile).
+- [ ] **7.6** **Studio → `Sesli Özet` & `Videolu Özet`:** Seçili kaynaklardan iki konuşmacılı ders özeti diyalog metni üretip yerleşik **Web Speech API** oynatıcı (oynat/duraklat, hız `1x/1.25x/1.5x`, aktif cümle vurgulu akış ve görsel slayt eşlikli **Videolu Özet** modu) ile sun.
+- [ ] **7.7** **Studio → `Slayt Sunusu` & `Raporlar`:** Tam ekran klavye kontrollü ders **Slayt Sunusu** görüntüleyicisini ve yapılandırılmış çalışma kılavuzu **Rapor** üreticisini (Markdown/yazdırılabilir çıktı) tamamla.
 
 ## 4 Temel İlke Kalite Kontrolü
 ### (i) Güvenlik Kontrolü
-- [ ] `npm audit --audit-level=high` çıktısında kritik/yüksek açık yok ve tüm IDOR/dosya yükleme negatif testleri başarılı mı?
+- [ ] Tüm Studio AI çıktıları veritabanına yazılmadan önce `.strict()` Zod şemasından ve `isomorphic-dompurify` temizliğinden geçiyor, kullanıcı günlük üretim kotası denetleniyor mu?
 ### (ii) Performans ve Hız Kontrolü
-- [ ] Üretim derlemesinde ana rotalar `< 115 KB` JS bütçesi altında ve tüm ağır Studio/Oyun bileşenleri tembel yükleniyor mu?
+- [ ] Zihin haritası ve slayt görüntüleyicileri `next/dynamic` ile tembel yükleniyor ve üretilen `StudioArtifact` kayıtları geçmişten anında açılıyor mu?
 ### (iii) Kullanıcı Deneyimi (UX) Kontrolü
-- [ ] Ağ hatası, boş PDF, sıfır seçili kaynak ve tek kartlı set gibi tüm uç durumlarda çökme yerine anlaşılır Türkçe yönlendirme mesajı gösteriliyor mu?
+- [ ] PDF'ten üretilen bilgi kartı seti tek tıkla hiçbir kopyala-yapıştır gerektirmeden SM-2 aralıklı tekrar modunda çalışmaya hazır açılıyor mu?
 ### (iv) Front-End Tasarım Kalitesi Kontrolü
-- [ ] Mobil, tablet, masaüstü ve `@media print` görünümlerinde hizalama veya renk kontrast hatası sıfır mı?
+- [ ] 3 sütunlu çalışma alanı masaüstünde dengeli oranlarla (`Kaynaklar` | `Özet & Sohbet` | `Studio`) görünüyor, `< 1024px` ekranlarda sekmeli çekmeceye dönüşüyor mu?
 
 ## Bitti Tanımı (Definition of Done)
-- [ ] Tüm Vitest birim/entegrasyon ve Playwright E2E testleri `%100` başarıyla geçiyor; `docs/TEST_VE_KALITE_RAPORU.md` oluşturuldu ve GitHub'a push edildi.
+- [ ] 8 Studio üretim aracının tamamı seçili PDF kaynaklarıyla uçtan uca çalışıyor, kart ve test köprüleri doğrulanmış ve GitHub'a push edildi.
 
 ## Yeni Sohbet Başlangıç Promptu
-> `ROADMAP.md` ve `phases/faz-7.md` dosyalarını oku. Diğer faz dosyalarını okuma. Sistemdeki tüm modüller için birim, uç durum ve E2E testlerini **Görev 7.1**'den başlayarak sırayla uygula ve doğrula.
+> `ROADMAP.md` ve `phases/faz-7.md` dosyalarını oku. Diğer faz dosyalarını okuma. `.cursor/rules/` kurallarına tam uyarak **Görev 7.1**'den başla ve Faz 7'yi sırayla tamamla.

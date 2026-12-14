@@ -1,38 +1,36 @@
-# Faz 5 — Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri
+# Faz 5 — Oyunlaştırılmış Öğrenme Modları (`Match`, `Blocks`, `Blast`), Seri Takibi ve Liderlik Tablosu
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 2
+**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 3
 
 ## Hedef
-Google NotebookLM referans görselindeki çok kaynaklı çalışma defterini (`AI Notebook`), güvenli PDF metin ayrıştırma/vektörleme hattını, aktif kaynak filtrelemeli ve **satır içi referanslı (`[1]`, `[2]`)** ders özeti + RAG sohbet motorunu geliştirmek.
+Sol menüdeki **`Oyunlar (Games)`** merkezini ve çalışma modu seçicisindeki **`Eşleştir (Match)`**, **`Bloklar (Blocks)`** ve **`Blast`** oyunlaştırılmış pekiştirme modlarını, kişisel rekor/liderlik tablosunu ve günlük çalışma serisi (*streak*) motivasyon sistemini geliştirmek.
 
 ## Bağlam (Sadece Bu Dosyaları Oku)
 - `ROADMAP.md`
 - `phases/faz-5.md`
-- `prisma/schema.prisma`
-- `.cursor/rules/01-security.mdc`, `02-performance.mdc`, `05-ai-and-rag.mdc`
-- `docs/UI_UX_DESIGN_SPEC.md` (Bölüm 2.4 — Sol ve Orta Sütun)
+- `src/features/sets/`, `prisma/schema.prisma`
+- `docs/UI_UX_DESIGN_SPEC.md` (Bölüm 2.1 & 2.2)
 
 ## Görevler (TODO)
-- [ ] **5.1** `src/server/ai/provider.ts` içinde sağlayıcı soyutlamalı AI katmanını (`gemini-2.5-flash` + `text-embedding-004` ve API anahtarı yokken çevrimdışı çalışan deterministik yerel analiz/mock sağlayıcısını) ve SHA-256 yanıt önbelleğini kur.
-- [ ] **5.2** Güvenli belge yükleme servisini (`src/server/documents/ingest.ts`) yaz: `<= 20 MB` boyut sınırı, uzantı + `%PDF-` magic-byte doğrulaması, web kökü dışı UUID dosya saklama ve `unpdf` ile sayfa numaralı metin ayrıştırma.
-- [ ] **5.3** Sayfa ve paragraf sınırlarını koruyan anlamsal parçalayıcıyı (`chunker.ts`, `~800` karakter, `120` karakter örtüşme) ve vektör benzerlik arama motorunu (`retriever.ts`, yalnızca `isSelected === true` kaynaklarda arama) geliştir.
-- [ ] **5.4** Not defteri ekranının (`/notebooks/[id]`) **Sol Sütununu (`Kaynaklar`)** kodla: `+ Kaynak ekle` (PDF, TXT/MD, yapıştırılan metin/URL), `+ Not oluştur`, kaynak içi arama ve `Tümünü seç` / tekil kaynak seçim onay kutuları.
-- [ ] **5.5** **Orta Sütunu (`Atıflı Özet & RAG Sohbet`)** kodla: yüklenen/seçilen PDF'lerden otomatik yapılandırılmış ders özeti üretimi, tıklanabilir **satır içi kaynak atıf rozetleri (`[1]`, `[2]` → kaynak adı, sayfa no ve orijinal metin önizlemesi)** ve `<source_context>` izolasyonlu soru-cevap akışı.
-- [ ] **5.6** Yanıtların altındaki **`Notlara kaydet`**, `Kopyala`, faydalı/faydasız geri bildirim aksiyonlarını ve alt bardaki aktif kaynak sayacı (`N kaynak`) + istem çubuğunu tamamla.
-- [ ] **5.7** Uygulama genelindeki yüzen **`Ask LORN ✨`** butonunu aktif bağlama duyarlı Sokratik öğrenme asistanı çekmecesine bağla.
+- [ ] **5.1** Oyun skorları ve çalışma serileri için `GameScore` veri modelini/aksiyonlarını (`userId`, `setId`, `mode`, `score`, `durationMs`, `createdAt`) ve anti-hile süre/puan doğrulama şemasını oluştur.
+- [ ] **5.2** **`Eşleştir (Match)`** modunu (`/sets/[id]/match`) kodla: ekrana dağılan terim ve tanım kartlarını milisaniye hassasiyetli kronometreye karşı eşleştirme, doğru eşleşmede yeşil kaybolma, yanlışta kırmızı sarsıntı (`+1 sn` ceza) ve tur sonu rekor sıralaması.
+- [ ] **5.3** **`Blast`** refleks oyununu (`/sets/[id]/blast`) geliştir: üstte sorulan terime karşılık hareket eden hedefler arasından doğru tanımı süre dolmadan vurma, kombo çarpanı, can sistemi ve klavye/dokunmatik kontrolü.
+- [ ] **5.4** **`Bloklar (Blocks)`** bulmaca oyununu (`/sets/[id]/blocks`) geliştir: soruları doğru yanıtlayarak kazanılan blok parçalarını ızgaraya yerleştirip satır/sütun temizleme ve yüksek skor takibi.
+- [ ] **5.5** Sol menüdeki **`Oyunlar (`/games`)`** vitrin ekranını oluştur: son çalışılan setlerle tek tıkla `Match`, `Blocks` veya `Blast` başlatma, set bazlı **Liderlik Tablosu (Top 10)** ve günlük çalışma serisi (*Streak*) + başarı rozetleri özeti.
+- [ ] **5.6** Tüm oyun bileşenlerini `next/dynamic` ile tembel yüklemeli (*lazy-loaded*) yap ve ses efektleri aç/kapat + `prefers-reduced-motion` uyumluluğunu ekle.
 
 ## 4 Temel İlke Kalite Kontrolü
 ### (i) Güvenlik Kontrolü
-- [ ] Uzantısı `.pdf` yapılmış sahte/çalıştırılabilir dosyalar magic-byte kontrolünde reddediliyor ve PDF metinleri `<source_context>` içinde prompt injection'a karşı izole ediliyor mu?
+- [ ] Sunucuya gönderilen oyun skorları ve tamamlama süreleri fiziksel alt sınır (`durationMs >= minPossibleMs`) ve `.strict()` Zod şemasıyla doğrulanıyor mu?
 ### (ii) Performans ve Hız Kontrolü
-- [ ] Aynı kaynak seçimiyle tekrarlanan özet istekleri SHA-256 önbellekten milisaniyeler içinde dönüyor ve liste sorguları ham `SourceChunk` metinlerini çekmiyor mu?
+- [ ] `Blocks` ve `Blast` oyun döngüleri ana paket boyutunu şişirmeden `next/dynamic` ile yükleniyor ve ekrandan çıkıldığında tüm `requestAnimationFrame` / zamanlayıcılar temizleniyor mu?
 ### (iii) Kullanıcı Deneyimi (UX) Kontrolü
-- [ ] Sol panelde bir kaynağın onay kutusu kaldırıldığında alt bardaki `N kaynak` sayacı anında güncelleniyor ve `[1]` atıf rozetine tıklanınca ilgili PDF sayfası gösteriliyor mu?
+- [ ] Oyunlar hem masaüstü klavye/fare hem de mobil dokunmatik (`>= 44x44px` hedef) ekranlarda takılmadan oynanabiliyor ve duraklat (`Esc` / `P`) desteği sunuyor mu?
 ### (iv) Front-End Tasarım Kalitesi Kontrolü
-- [ ] Sol ve orta sütun tipografisi, madde işaretli ders özeti hiyerarşisi ve kaynak ikonları NotebookLM koyu stüdyo estetiğini birebir yansıtıyor mu?
+- [ ] Sayaçlarda `tabular-nums` tipografisi kullanılıyor ve oyun ekranları LORN koyu uzay laciverti (`#0A092D` / `#4255FF`) estetiğiyle bütünlük sağlıyor mu?
 
 ## Bitti Tanımı (Definition of Done)
-- [ ] PDF yükleme, magic-byte reddi, seçili kaynak filtreli RAG, satır içi `[1]` sayfa atfı ve `Notlara kaydet` testleri sıfır hatayla geçiyor; GitHub'a push edildi.
+- [ ] `Match`, `Blocks`, `Blast` oyun modları, `/games` merkezi ve liderlik tablosu sıfır bellek sızıntısı ve hatasız testlerle çalışıyor; GitHub'a push edildi.
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-5.md` dosyalarını oku. Diğer faz dosyalarını okuma. `.cursor/rules/` kurallarına tam uyarak **Görev 5.1**'den başla ve Faz 5'i sırayla tamamla.

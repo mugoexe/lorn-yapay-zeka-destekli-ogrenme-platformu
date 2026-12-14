@@ -17,3 +17,4 @@ alwaysApply: false
 - Apply sliding-window rate limiting per IP and `userId` on auth endpoints, PDF uploads, RAG chat, and Studio AI generation.
 - Set strict HTTP security headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`).
 - Read secrets exclusively from Zod-validated server-only `src/server/env.ts`; never leak stack traces, Prisma error codes, or API keys to clients.
+

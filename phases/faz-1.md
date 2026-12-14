@@ -40,3 +40,4 @@ Next.js 15 + TypeScript strict uygulama iskeletini, Zod doğrulamalı ortam değ
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-1.md` dosyalarını oku. Diğer faz dosyalarını okuma. `.cursor/rules/` altındaki güvenlik, performans, UX ve front-end kurallarına tam uyarak **Görev 1.1**'den başla; her görevi doğrulayarak sırayla tamamla.
+

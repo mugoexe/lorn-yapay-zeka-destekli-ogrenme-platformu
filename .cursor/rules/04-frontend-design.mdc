@@ -21,3 +21,4 @@ alwaysApply: false
   4. **3-Column AI Notebook & Studio:** Resizable/responsive 3-pane workspace on desktop (`Kaynaklar` left | `Atıflı Özet & Sohbet` center | `Studio` 2-column action tile grid right), collapsing cleanly into tabbed drawers on tablet/mobile (`< 1024px`).
 - Craft smooth 60fps micro-interactions (3D `rotateY(180deg)` card flip with `backface-visibility: hidden`, subtle hover elevation, progress bar transitions) while respecting `@media (prefers-reduced-motion: reduce)`.
 - Centralize all Turkish UI copy in `src/lib/i18n/tr.ts` with consistent typography, tabular numbers (`tabular-nums`) for timers/counters, and zero horizontal overflow across `360px` to `1920px` viewports.
+

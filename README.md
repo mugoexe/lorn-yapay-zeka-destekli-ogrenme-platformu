@@ -65,16 +65,18 @@ lorn-yapay-zeka-destekli-ogrenme-platformu/
 ├── docs/                             # Teknik mimari ve arayüz tasarım dokümantasyonu
 │   ├── ARCHITECTURE_OVERVIEW.md      # Katmanlı sistem mimarisi ve RAG + SM-2 entegrasyon özeti
 │   └── UI_UX_DESIGN_SPEC.md          # Koyu tema tasarım tokenları ve ekran spesifikasyonları
-├── phases/                           # Token-dostu modüler TODO faz dosyaları
+├── phases/                           # Token-dostu modüler TODO faz dosyaları (10 Faz)
 │   ├── README.md                     # Fazlar dizin indeksi
 │   ├── faz-1.md                      # Faz 1: Altyapı, Prisma şeması ve koyu tema uygulama kabuğu
-│   ├── faz-2.md                      # Faz 2: Auth/RBAC ve Kütüphane / Klasör / Sınıf / Set CRUD
+│   ├── faz-2.md                      # Faz 2: Auth/RBAC ve Kütüphane / Klasör / Bilgi Kartı Seti CRUD
 │   ├── faz-3.md                      # Faz 3: Bilgi kartları, TTS sesli telaffuz, SM-2 ve Learn modu
-│   ├── faz-4.md                      # Faz 4: Özelleştirilebilir Test, Testi Yazdır ve Match/Blocks/Blast
-│   ├── faz-5.md                      # Faz 5: Çoklu PDF yükleme ve satır içi atıflı RAG Not Defteri
-│   ├── faz-6.md                      # Faz 6: Studio (PDF'ten tek tıkla Kart, Test, Zihin Haritası, Sesli Özet)
-│   ├── faz-7.md                      # Faz 7: Fonksiyonel testler, uç durum denemeleri ve WCAG/performans
-│   └── faz-8.md                      # Faz 8: Production build, veritabanı göçü ve SSL canlı dağıtım
+│   ├── faz-4.md                      # Faz 4: Özelleştirilebilir Test motoru ve Testi Yazdır (Print test)
+│   ├── faz-5.md                      # Faz 5: Oyunlaştırma modları (Match, Blocks, Blast) ve liderlik
+│   ├── faz-6.md                      # Faz 6: Çoklu PDF yükleme ve satır içi atıflı RAG Not Defteri
+│   ├── faz-7.md                      # Faz 7: Studio (PDF'ten tek tıkla Kart, Test, Zihin Haritası, Sesli Özet)
+│   ├── faz-8.md                      # Faz 8: Sınıflar, Çalışma Grupları, Paylaşım, Bildirimler ve Admin/KVKK
+│   ├── faz-9.md                      # Faz 9: Fonksiyonel testler, uç durum denemeleri ve WCAG/performans
+│   └── faz-10.md                     # Faz 10: Production build, veritabanı göçü ve SSL canlı dağıtım
 ├── prisma/                           # Veritabanı şeması ve göç (migration) yönetimi dizini
 ├── src/                              # Uygulama kaynak kodları ana dizini
 │   ├── app/                          # Sayfa rotaları, API uç noktaları ve yerleşimler
@@ -93,7 +95,7 @@ lorn-yapay-zeka-destekli-ogrenme-platformu/
 | :--- | :--- | :--- |
 | **Proje Makalesi** | Problem tanımı, çözüm mimarisi, hedef kitle, kazanımlar ve karşılaştırmalı analiz | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
 | **Ana Yol Haritası** | Sabit teknoloji sürümleri, 4 temel ilke matrisi ve aktif faz takip tablosu | [`ROADMAP.md`](./ROADMAP.md) |
-| **Faz Görev Dosyaları** | Token-dostu modüler TODO faz dosyaları (`faz-1.md` .. `faz-8.md`) | [`phases/README.md`](./phases/README.md) |
+| **Faz Görev Dosyaları** | Token-dostu modüler TODO faz dosyaları (`faz-1.md` .. `faz-10.md`) | [`phases/README.md`](./phases/README.md) |
 | **AI Mühendislik Kuralları** | Güvenlik, performans, UX ve front-end kalitesini koruyan `.mdc` kuralları | [`.cursor/rules/README.md`](./.cursor/rules/README.md) |
 | **Sistem Mimarisi Özeti** | Katmanlı yazılım mimarisi, RAG belge işleme hattı ve SM-2 motoru diyagramı | [`docs/ARCHITECTURE_OVERVIEW.md`](./docs/ARCHITECTURE_OVERVIEW.md) |
 | **UI/UX Tasarım Rehberi** | Koyu tema renk tokenları, kütüphane, bilgi kartı, test ve 3 sütunlu stüdyo düzeni | [`docs/UI_UX_DESIGN_SPEC.md`](./docs/UI_UX_DESIGN_SPEC.md) |
@@ -108,7 +110,7 @@ Proje, Bartın MYO Elektronik ve Otomasyon Bölümü **Proje Geliştirme Aşamal
 | :---: | :--- | :---: | :--- |
 | **A** | Proje dosyası, kapak sayfası, klasör hiyerarşisi ve GitHub bağlantıları | ✅ Hazır | [`README.md`](./README.md), [`docs/`](./docs/) |
 | **B** | Proje kapsam makalesi (`PROJE_MAKALESI.md`) | ✅ Hazır | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
-| **C** | Token-dostu Yol Haritası (`faz-1.md`..`faz-8.md`), teknoloji sürümleri ve AI kuralları | ✅ Hazır | [`ROADMAP.md`](./ROADMAP.md), [`phases/`](./phases/), [`.cursor/rules/`](./.cursor/rules/) |
+| **C** | Token-dostu Yol Haritası (`faz-1.md`..`faz-10.md`), teknoloji sürümleri ve AI kuralları | ✅ Hazır | [`ROADMAP.md`](./ROADMAP.md), [`phases/`](./phases/), [`.cursor/rules/`](./.cursor/rules/) |
 | **D** | Fazların sırayla **ayrı sohbetlerde** kodlanması ve yerel fonksiyonel testler | ⏳ Sıradaki Adım | [`phases/faz-1.md`](./phases/faz-1.md) → [`src/`](./src/), [`tests/`](./tests/) |
 | **E** | Üretim (Production) derlemesi, `.env` ve veritabanı geçiş hazırlığı | ⬜ Bekliyor | Üretim yapılandırması |
 | **F** | Canlı sunucu kurulumu, SSL ve alan adı yönlendirmesi | ⬜ Bekliyor | Canlı dağıtım |

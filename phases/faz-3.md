@@ -35,3 +35,4 @@ Quizlet çalışma ekranı referans görselindeki etkileşimli 3B bilgi kartı d
 
 ## Yeni Sohbet Başlangıç Promptu
 > `ROADMAP.md` ve `phases/faz-3.md` dosyalarını oku. Diğer faz dosyalarını okuma. `.cursor/rules/` kurallarına tam uyarak **Görev 3.1**'den başla ve Faz 3'ü sırayla tamamla.
+

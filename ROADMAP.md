@@ -13,13 +13,15 @@ Durum Göstergeleri: `⬜ Bekliyor` | `🟦 Aktif (Sıradaki)` | `✅ Tamamland�
 | Faz | Faz Başlığı ve Kapsamı | Bağımlılık | Durum | Token-Dostu Görev Dosyası |
 | :---: | :--- | :---: | :---: | :--- |
 | **Faz 1** | Proje İskeleti, Prisma Veri Modeli, Güvenlik Başlıkları ve Koyu Tema Kabuğu | Yok | 🟦 Aktif | [`phases/faz-1.md`](./phases/faz-1.md) |
-| **Faz 2** | Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Sınıf / Set Yönetimi | Faz 1 | ⬜ Bekliyor | [`phases/faz-2.md`](./phases/faz-2.md) |
+| **Faz 2** | Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Bilgi Kartı Seti Yönetimi | Faz 1 | ⬜ Bekliyor | [`phases/faz-2.md`](./phases/faz-2.md) |
 | **Faz 3** | Bilgi Kartları (`Flashcards`), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve `Learn` Modu | Faz 2 | ⬜ Bekliyor | [`phases/faz-3.md`](./phases/faz-3.md) |
-| **Faz 4** | Özelleştirilebilir Sınav Motoru (`Test`), `Testi Yazdır` ve Oyunlar (`Match`, `Blocks`, `Blast`) | Faz 3 | ⬜ Bekliyor | [`phases/faz-4.md`](./phases/faz-4.md) |
-| **Faz 5** | Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri | Faz 2 | ⬜ Bekliyor | [`phases/faz-5.md`](./phases/faz-5.md) |
-| **Faz 6** | Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet | Faz 3, 4, 5 | ⬜ Bekliyor | [`phases/faz-6.md`](./phases/faz-6.md) |
-| **Faz 7** | Fonksiyonel Testler, Uç Durum (Edge-Case) Denemeleri, Erişilebilirlik ve Performans Denetimi | Faz 6 | ⬜ Bekliyor | [`phases/faz-7.md`](./phases/faz-7.md) |
-| **Faz 8** | Üretim Derlemesi (Production Build), Veritabanı Göçü, Konteyner ve SSL Canlı Sunucu Dağıtımı | Faz 7 | ⬜ Bekliyor | [`phases/faz-8.md`](./phases/faz-8.md) |
+| **Faz 4** | Özelleştirilebilir Sınav Motoru (`Test`), Yazılı Değerlendirme ve `Testi Yazdır` | Faz 3 | ⬜ Bekliyor | [`phases/faz-4.md`](./phases/faz-4.md) |
+| **Faz 5** | Oyunlaştırılmış Öğrenme Modları (`Match`, `Blocks`, `Blast`), Seri ve Liderlik Tablosu | Faz 3 | ⬜ Bekliyor | [`phases/faz-5.md`](./phases/faz-5.md) |
+| **Faz 6** | Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri | Faz 2 | ⬜ Bekliyor | [`phases/faz-6.md`](./phases/faz-6.md) |
+| **Faz 7** | Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet | Faz 3, 4, 6 | ⬜ Bekliyor | [`phases/faz-7.md`](./phases/faz-7.md) |
+| **Faz 8** | Sınıflar (`Classes`), Çalışma Grupları, Paylaşım/Klonlama, Bildirimler ve Admin/KVKK | Faz 2, 6 | ⬜ Bekliyor | [`phases/faz-8.md`](./phases/faz-8.md) |
+| **Faz 9** | Fonksiyonel Testler, Uç Durum (Edge-Case) Denemeleri, Erişilebilirlik ve Performans Denetimi | Faz 4, 5, 7, 8 | ⬜ Bekliyor | [`phases/faz-9.md`](./phases/faz-9.md) |
+| **Faz 10** | Üretim Derlemesi (Production Build), Veritabanı Göçü, Konteyner ve SSL Canlı Sunucu Dağıtımı | Faz 9 | ⬜ Bekliyor | [`phases/faz-10.md`](./phases/faz-10.md) |
 
 ---
 
@@ -74,3 +76,4 @@ flowchart LR
 
 1. **Bağlam İzolasyonu:** `.cursorignore` kilit dosyalarını ve derleme çıktılarını filtreler; glob tabanlı `.cursor/rules/*.mdc` kuralları yalnızca ilgili dosya türü açıldığında devreye girer.
 2. **Faz Başına Ayrı Sohbet:** Bir faz tamamlandığında sohbet kapatılır; ilerleme durumu sohbet geçmişinde değil, doğrudan `phases/faz-N.md` ve `ROADMAP.md` üzerindeki `[x]` işaretleriyle diskte ve Git geçmişinde tutulur.
+

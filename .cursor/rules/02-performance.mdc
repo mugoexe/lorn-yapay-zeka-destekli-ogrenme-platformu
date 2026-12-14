@@ -16,3 +16,4 @@ alwaysApply: false
 - Default to React Server Components (RSC) with `<Suspense>` streaming boundaries; dynamically lazy-load (`next/dynamic`) heavy leaf modules (Mind Map graph, Test print preview, Blast/Blocks game loops).
 - Keep Prisma client cached on `globalThis` in development to prevent connection exhaustion during HMR.
 - Target initial route First Load JS under `115 KB` gzipped and sub-50ms server query execution for SM-2 card transitions.
+

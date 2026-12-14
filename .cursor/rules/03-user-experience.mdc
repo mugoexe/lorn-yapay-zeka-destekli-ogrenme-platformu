@@ -20,3 +20,4 @@ alwaysApply: false
 - Preserve user form inputs on validation errors, disable submit buttons with loading indicators during mutations, and confirm destructive deletions via accessible dialogs.
 - Support clickable inline RAG citations (`[1]`, `[2]`): clicking a badge highlights/opens the exact source PDF title, page number, and excerpt.
 - Enforce WCAG 2.2 AA accessibility: visible `:focus-visible` rings, `>= 44x44px` mobile touch targets, semantic HTML landmarks, `aria-live="polite"` for study feedback, and graceful fallback when `Web Speech API` is unavailable.
+

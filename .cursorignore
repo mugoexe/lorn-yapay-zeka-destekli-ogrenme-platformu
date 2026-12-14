@@ -27,3 +27,4 @@ public/assets/
 .env
 .env.*
 !.env.example
+

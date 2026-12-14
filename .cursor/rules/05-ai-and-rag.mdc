@@ -12,3 +12,4 @@ alwaysApply: false
 - Validate all 8 `Studio` outputs (`Flashcards`, `Test`, `AudioOverview`, `SlideDeck`, `VideoOverview`, `MindMap`, `StudyReport`, `Infographic`) and `Written` test evaluations with `.strict()` Zod JSON schemas before saving to the database.
 - Provide a deterministic local heuristic/mock provider fallback when `GEMINI_API_KEY` is absent in local development or automated tests so every phase runs offline with zero external crashes.
 - Enforce a 20-second timeout, exponential backoff on transient `429`/`503` errors, and per-user daily quota tracking (`AiUsageLog`).
+
