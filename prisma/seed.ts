@@ -165,16 +165,79 @@ async function main() {
     })),
   });
 
-  await prisma.notebook.upsert({
+  const mlNotebook = await prisma.notebook.upsert({
     where: { id: "seed-notebook-ml" },
-    update: {},
+    update: { visibility: "PUBLIC" },
     create: {
       id: "seed-notebook-ml",
       ownerId: student.id,
       folderId: aiFolder.id,
+      visibility: "PUBLIC",
       title: "Machine Learning and AI Operator Course Syllabus",
       description: "Kümeleme, Regresyon ve Model Başarı Metrikleri PDF kaynak defteri",
     },
+  });
+
+  const src1 = await prisma.notebookSource.upsert({
+    where: { id: "seed-src-classification-pdf" },
+    update: {},
+    create: {
+      id: "seed-src-classification-pdf",
+      notebookId: mlNotebook.id,
+      title: "07_Siniflandirma_Basari_Metrikleri.pdf",
+      sourceType: "PDF",
+      mimeType: "application/pdf",
+      byteSize: 245_000,
+      pageCount: 4,
+      contentHash: "seed-hash-classification-v1",
+      isSelected: true,
+    },
+  });
+
+  const src2 = await prisma.notebookSource.upsert({
+    where: { id: "seed-src-regression-pdf" },
+    update: {},
+    create: {
+      id: "seed-src-regression-pdf",
+      notebookId: mlNotebook.id,
+      title: "08_Regresyon_RMSE_MAE_RKare.pdf",
+      sourceType: "PDF",
+      mimeType: "application/pdf",
+      byteSize: 198_000,
+      pageCount: 3,
+      contentHash: "seed-hash-regression-v1",
+      isSelected: true,
+    },
+  });
+
+  await prisma.sourceChunk.deleteMany({ where: { notebookId: mlNotebook.id } });
+  await prisma.sourceChunk.createMany({
+    data: [
+      {
+        sourceId: src1.id,
+        notebookId: mlNotebook.id,
+        chunkIndex: 0,
+        pageNumber: 2,
+        content:
+          "Doğruluk (Accuracy) = (TP + TN) / Toplam Veri formülüyle hesaplanır ancak dengesiz veri setlerinde yanıltıcıdır. Kesinlik (Precision) = TP / (TP + FP) yanlış alarmın maliyetli olduğu spam filtrelemede kritiktir.",
+      },
+      {
+        sourceId: src1.id,
+        notebookId: mlNotebook.id,
+        chunkIndex: 1,
+        pageNumber: 3,
+        content:
+          "Duyarlılık (Recall) = TP / (TP + FN) kaçırılan vakaların hayati olduğu kanser teşhisinde önceliklidir. F1-Skoru kesinlik ve duyarlılığın harmonik ortalamasıdır. ROC-AUC 1.0 değerine yaklaştıkça mükemmel sınıf ayrımı sağlar.",
+      },
+      {
+        sourceId: src2.id,
+        notebookId: mlNotebook.id,
+        chunkIndex: 0,
+        pageNumber: 1,
+        content:
+          "Regresyon metriklerinde RMSE (Kök Ortalama Kare Hata) hataların karesini aldığı için büyük hatalara daha ağır ceza verir. MAE (Ortalama Mutlak Hata) aykırı değerlere daha dayanıklıdır. R-Kare (R²) bağımlı değişkendeki varyans açıklama yüzdesidir.",
+      },
+    ],
   });
 }
 

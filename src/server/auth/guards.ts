@@ -142,3 +142,61 @@ export async function assertSetWriteAccess(setId: string, actor: AuthenticatedAc
   return studySet;
 }
 
+export async function assertNotebookReadAccess(
+  notebookId: string,
+  actor: AuthenticatedActor | null,
+) {
+  const notebook = await db.notebook.findUnique({
+    where: { id: notebookId },
+    select: {
+      id: true,
+      ownerId: true,
+      classId: true,
+      visibility: true,
+      title: true,
+    },
+  });
+
+  if (!notebook) {
+    throw new AppError(404, "NOT_FOUND", "AI Kaynak Defteri bulunamadı.");
+  }
+
+  if (notebook.visibility === "PUBLIC") {
+    return notebook;
+  }
+
+  if (!actor) {
+    throw new AppError(403, "FORBIDDEN", "Bu kaynak defterine erişim yetkiniz bulunmuyor.");
+  }
+
+  if (notebook.ownerId === actor.id || actor.role === "ADMIN") {
+    return notebook;
+  }
+
+  if (notebook.visibility === "CLASS_ONLY" && notebook.classId) {
+    const member = await db.classMember.findUnique({
+      where: { classId_userId: { classId: notebook.classId, userId: actor.id } },
+      select: { id: true },
+    });
+    if (member) {
+      return notebook;
+    }
+  }
+
+  throw new AppError(403, "FORBIDDEN", "Bu kaynak defterine erişim yetkiniz bulunmuyor.");
+}
+
+export async function assertNotebookWriteAccess(notebookId: string, actor: AuthenticatedActor) {
+  const notebook = await db.notebook.findUnique({
+    where: { id: notebookId },
+    select: { id: true, ownerId: true, title: true },
+  });
+  if (!notebook) {
+    throw new AppError(404, "NOT_FOUND", "AI Kaynak Defteri bulunamadı.");
+  }
+  if (notebook.ownerId !== actor.id && actor.role !== "ADMIN") {
+    throw new AppError(403, "FORBIDDEN", "Bu kaynak defterini düzenleme yetkiniz yok.");
+  }
+  return notebook;
+}
+

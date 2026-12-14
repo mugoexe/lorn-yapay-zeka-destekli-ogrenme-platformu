@@ -1,6 +1,6 @@
 # Faz 7 — Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 3, Faz 4, Faz 6
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 3, Faz 4, Faz 6
 
 ## Hedef
 NotebookLM ve Quizlet dünyalarını birleştiren 3 sütunlu ekranın **Sağ Sütununu (`Studio`)** geliştirmek; seçili PDF kaynaklarından tek tıkla 8 farklı öğrenme materyali üretip üretilen kart ve testleri doğrudan SM-2 ve Sınav motorlarına bağlamak.

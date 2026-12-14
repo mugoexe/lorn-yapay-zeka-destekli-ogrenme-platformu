@@ -238,6 +238,27 @@ export const tr = {
     playAgainBtn: "Tekrar Oyna",
     penaltyNotice: "+1.0 sn ceza!",
   },
+  notebook: {
+    listHeading: "AI Kaynak Defterleri (PDF & RAG)",
+    listSubtitle:
+      "Birden fazla ders PDF'ini yükleyin, aktif kaynakları seçin ve satır içi referanslı ([1], [2]) ders özetleri çıkarın.",
+    newNotebookBtn: "+ Yeni Not Defteri Oluştur",
+    sourcesHeading: "Kaynaklar",
+    addSourceBtn: "+ Kaynak ekle",
+    addNoteBtn: "+ Not oluştur",
+    selectAllSources: "Tümünü seç",
+    searchSourcesPlaceholder: "Kaynaklarda filtrele...",
+    summarizeSelectedBtn: "Seçili Kaynaklardan Ders Özeti Çıkar",
+    saveToNotesBtn: "Notlara kaydet",
+    savedInNotesBadge: "Notlara kaydedildi",
+    copyBtn: "Kopyala",
+    askPlaceholder: "Seçili kaynaklara soru sorun veya içerik oluşturun...",
+    activeSourcesSuffix: "kaynak",
+    studioHeading: "Studio",
+    savedNotesHeading: "Kaydedilen Ders Notları",
+    citationPreviewTitle: "Kaynak Doğrulama ve Sayfa Kesiti",
+    emptySourcesHint: "Başlamak için sol panelden bir PDF dosyası veya ders metni ekleyin.",
+  },
   assistantModal: {
     title: "Ask LORN — Sokratik Öğrenme Asistanı",
     description:

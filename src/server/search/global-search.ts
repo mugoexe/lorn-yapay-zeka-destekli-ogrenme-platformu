@@ -115,7 +115,7 @@ export async function executeGlobalSearch(
       kind: "notebook" as const,
       title: n.title,
       subtitle: "AI Kaynak Defteri",
-      href: `/library?tab=notebooks`,
+      href: `/notebooks/${n.id}`,
     })),
   ];
 

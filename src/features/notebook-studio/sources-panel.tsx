@@ -1,0 +1,254 @@
+"use client";
+
+import * as React from "react";
+import { FileText, FileUp, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { tr } from "@/lib/i18n/tr";
+import type { NotebookSourceMeta } from "@/features/notebook-studio/service";
+import { addPastedSourceAction } from "@/features/notebook-studio/actions";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
+
+interface SourcesPanelProps {
+  notebookId: string;
+  canEdit: boolean;
+  sources: NotebookSourceMeta[];
+  onToggleSource: (sourceId: string, nextSelected: boolean) => void;
+  onToggleAll: (nextSelected: boolean) => void;
+  onDeleteSource: (sourceId: string) => void;
+  onSourceAdded: () => void;
+}
+
+export function SourcesPanel({
+  notebookId,
+  canEdit,
+  sources,
+  onToggleSource,
+  onToggleAll,
+  onDeleteSource,
+  onSourceAdded,
+}: SourcesPanelProps) {
+  const { notify } = useToast();
+  const [filter, setFilter] = React.useState("");
+  const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [noteOpen, setNoteOpen] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
+  const [noteTitle, setNoteTitle] = React.useState("");
+  const [noteBody, setNoteBody] = React.useState("");
+
+  const filtered = React.useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return q ? sources.filter((s) => s.title.toLowerCase().includes(q)) : sources;
+  }, [sources, filter]);
+
+  const allSelected = sources.length > 0 && sources.every((s) => s.isSelected);
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/notebooks/${notebookId}/sources`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !payload.ok) {
+        notify(payload.error ?? "Dosya yüklenemedi.", "error");
+      } else {
+        notify(`"${file.name}" ayrıştırıldı ve kaynaklara eklendi.`, "success");
+        setUploadOpen(false);
+        onSourceAdded();
+      }
+    } catch {
+      notify("Dosya yükleme sırasında bağlantı hatası oluştu.", "error");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleSavePastedNote(e: React.FormEvent) {
+    e.preventDefault();
+    setUploading(true);
+    const res = await addPastedSourceAction({
+      notebookId,
+      title: noteTitle,
+      content: noteBody,
+      sourceType: "TEXT",
+    });
+    setUploading(false);
+    if (!res.ok) {
+      notify(res.error ?? "Not kaynağı eklenemedi.", "error");
+      return;
+    }
+    setNoteTitle("");
+    setNoteBody("");
+    setNoteOpen(false);
+    notify("Metin kaynağı eklendi.", "success");
+    onSourceAdded();
+  }
+
+  return (
+    <section
+      aria-label="Kaynaklar paneli"
+      className="flex h-full flex-col rounded-2xl border border-line bg-studio p-4"
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-sm font-extrabold tracking-wide text-ink">
+          {tr.notebook.sourcesHeading}
+        </h2>
+        <span className="text-xs tabular-nums text-ink-muted">{sources.length} dosya</span>
+      </div>
+
+      {canEdit ? (
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setUploadOpen(true)}>
+            <FileUp className="h-3.5 w-3.5 text-accent" />
+            {tr.notebook.addSourceBtn}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setNoteOpen(true)}>
+            <Plus className="h-3.5 w-3.5 text-accent" />
+            {tr.notebook.addNoteBtn}
+          </Button>
+        </div>
+      ) : null}
+
+      <label className="relative mb-3 block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+        <input
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder={tr.notebook.searchSourcesPlaceholder}
+          aria-label={tr.notebook.searchSourcesPlaceholder}
+          className="h-9 w-full rounded-xl border border-line bg-studio-tile pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
+        />
+      </label>
+
+      {sources.length > 0 ? (
+        <label className="mb-2 flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs font-semibold text-ink-muted hover:bg-studio-tile">
+          <span>{tr.notebook.selectAllSources}</span>
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={(e) => onToggleAll(e.target.checked)}
+            className="h-4 w-4 rounded accent-accent"
+          />
+        </label>
+      ) : null}
+
+      <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+        {filtered.length === 0 ? (
+          <p className="py-8 text-center text-xs text-ink-muted">
+            {tr.notebook.emptySourcesHint}
+          </p>
+        ) : (
+          filtered.map((src) => (
+            <div
+              key={src.id}
+              className="flex items-center justify-between gap-2 rounded-xl border border-line/60 bg-studio-tile px-3 py-2.5"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <FileText
+                  className={`h-4 w-4 shrink-0 ${
+                    src.sourceType === "PDF" ? "text-status-repeat" : "text-accent"
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-ink">{src.title}</p>
+                  <p className="text-[10px] tabular-nums text-ink-muted">
+                    {src.sourceType} • {src.pageCount} sayfa
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {canEdit ? (
+                  <button
+                    type="button"
+                    aria-label={`${src.title} kaynağını sil`}
+                    onClick={() => onDeleteSource(src.id)}
+                    className="rounded p-1 text-ink-muted hover:text-status-repeat"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+                <input
+                  type="checkbox"
+                  checked={src.isSelected}
+                  aria-label={`${src.title} kaynağını aktif bağlama dahil et`}
+                  onChange={(e) => onToggleSource(src.id, e.target.checked)}
+                  className="h-4 w-4 cursor-pointer rounded accent-accent"
+                />
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <Dialog
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        title="PDF veya Ders Belgesi Yükle"
+        description="Maksimum 20 MB boyutunda .pdf, .txt veya .md dosyası yükleyin (%PDF- imza doğrulamalı)."
+      >
+        <div className="space-y-4">
+          <label className="flex min-h-[130px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-card p-6 text-center hover:border-accent">
+            {uploading ? (
+              <Loader2 className="h-7 w-7 animate-spin text-accent" />
+            ) : (
+              <FileUp className="h-7 w-7 text-accent" />
+            )}
+            <span className="mt-2 text-sm font-semibold text-ink">
+              {uploading ? "Belge ayrıştırılıyor..." : "Dosya Seçmek İçin Tıklayın (.pdf, .txt, .md)"}
+            </span>
+            <input
+              type="file"
+              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+              disabled={uploading}
+              onChange={handleFileChange}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={noteOpen}
+        onOpenChange={setNoteOpen}
+        title="Metin veya Ders Notu Kaynağı Ekle"
+        description="Ders notunuzu veya makale metnini doğrudan kaynak havuzuna ekleyin."
+      >
+        <form onSubmit={handleSavePastedNote} className="space-y-3">
+          <Input
+            required
+            value={noteTitle}
+            onChange={(e) => setNoteTitle(e.target.value)}
+            placeholder="Kaynak Başlığı (Örn. 07. Kümeleme Ders Notu)"
+          />
+          <textarea
+            required
+            rows={6}
+            value={noteBody}
+            onChange={(e) => setNoteBody(e.target.value)}
+            placeholder="Ders içeriğini buraya yapıştırın (en az 20 karakter)..."
+            className="w-full rounded-xl border border-line bg-card p-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setNoteOpen(false)}>
+              {tr.common.cancel}
+            </Button>
+            <Button type="submit" variant="primary" disabled={uploading || noteBody.trim().length < 20}>
+              Kaynağı Ekle
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </section>
+  );
+}
+

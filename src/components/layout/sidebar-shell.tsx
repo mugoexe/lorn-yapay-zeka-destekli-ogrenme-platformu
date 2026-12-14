@@ -54,7 +54,7 @@ const mainNav = [
 
 const libraryNav = [
   { href: "/library?tab=flashcards", tab: "flashcards", label: tr.sidebar.flashcards, icon: Layers },
-  { href: "/library?tab=notebooks", tab: "notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
+  { href: "/notebooks", tab: "notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
   { href: "/library?tab=activities", tab: "activities", label: tr.sidebar.activities, icon: Workflow },
   { href: "/library?tab=classes", tab: "classes", label: tr.sidebar.classes, icon: GraduationCap },
   { href: "/library?tab=folders", tab: "folders", label: tr.sidebar.folders, icon: FolderClosed },

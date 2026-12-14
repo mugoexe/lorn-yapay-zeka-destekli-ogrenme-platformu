@@ -372,20 +372,27 @@ export function LibraryView({
         <div className="grid gap-4">
           {notebooks.length === 0 ? (
             <Card className="p-8 text-center text-sm text-ink-muted">
-              Henüz PDF kaynak defteri bulunmuyor (Faz 6 RAG Stüdyosunda aktifleşir).
+              Henüz PDF kaynak defteri bulunmuyor.
+              <div className="mt-4">
+                <Link href="/notebooks">
+                  <Button variant="primary">+ Yeni AI Kaynak Defteri Aç</Button>
+                </Link>
+              </div>
             </Card>
           ) : (
             notebooks.map((nb) => (
-              <Card key={nb.id} className="flex items-center justify-between p-5">
-                <div className="flex items-center gap-3">
-                  <BookOpen className="h-5 w-5 text-accent" />
-                  <div>
-                    <h3 className="text-base font-bold">{nb.title}</h3>
-                    <p className="text-xs text-ink-muted">{nb.sourceCount} PDF kaynağı</p>
+              <Link key={nb.id} href={`/notebooks/${nb.id}`}>
+                <Card className="flex items-center justify-between p-5 hover:bg-card-hover">
+                  <div className="flex items-center gap-3">
+                    <BookOpen className="h-5 w-5 text-accent" />
+                    <div>
+                      <h3 className="text-base font-bold text-ink">{nb.title}</h3>
+                      <p className="text-xs text-ink-muted">{nb.sourceCount} PDF / ders kaynağı</p>
+                    </div>
                   </div>
-                </div>
-                <Badge variant="accent">RAG Defteri</Badge>
-              </Card>
+                  <Badge variant="accent">3 Sütunlu RAG Stüdyo</Badge>
+                </Card>
+              </Link>
             ))
           )}
         </div>
