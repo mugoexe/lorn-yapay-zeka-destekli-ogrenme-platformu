@@ -1,0 +1,22 @@
+---
+description: Pillar (iii) User Experience (UX) — Zero-friction PDF-to-Study flow, keyboard shortcuts, optimistic updates, accessibility, and 4 UI states
+globs: src/app/**/*.tsx,src/components/**/*.tsx,src/features/**/*.tsx
+alwaysApply: false
+---
+
+# Pillar (iii): User Experience Rules (Kullanıcı Deneyimi - UX)
+
+- Implement all 4 data states on every screen and panel: Skeleton loading (`<Skeleton />`), Empty state with actionable CTA, Error state with one-click Retry, and Populated state.
+- Guarantee one-click bridge UX from the 3-column Notebook `Studio` panel directly into interactive `Flashcards` (SM-2) and `Test` modes without copy-pasting or page reloads losing context.
+- Provide full keyboard shortcuts in study & test modes with a visible legend:
+  - `Space`: Flip flashcard
+  - `1`, `2`, `3`, `4`: Rate SM-2 (`Repeat`, `Hard`, `Okay`, `Easy`)
+  - `ArrowLeft` / `ArrowRight`: Navigate cards or questions
+  - `S`: Trigger Web Speech TTS pronunciation (`🔊`)
+  - `Esc`: Exit modal or return to set overview
+- Display exact next review intervals (`≤ 5 dk`, `2 hafta`, `2 ay`, `4 ay` dynamically computed by SM-2) directly underneath the 4 rating buttons so learners understand memory scheduling.
+- Include the `"Bilmiyorum" (Don't know?)` option on every Test question to prevent forced random guessing and preserve diagnostic accuracy.
+- Use `useOptimistic` for instant card transitions, source checkbox toggles, note saving, and folder pinning, rolling back gracefully with a toast if the server action fails.
+- Preserve user form inputs on validation errors, disable submit buttons with loading indicators during mutations, and confirm destructive deletions via accessible dialogs.
+- Support clickable inline RAG citations (`[1]`, `[2]`): clicking a badge highlights/opens the exact source PDF title, page number, and excerpt.
+- Enforce WCAG 2.2 AA accessibility: visible `:focus-visible` rings, `>= 44x44px` mobile touch targets, semantic HTML landmarks, `aria-live="polite"` for study feedback, and graceful fallback when `Web Speech API` is unavailable.

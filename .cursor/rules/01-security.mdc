@@ -1,0 +1,19 @@
+---
+description: Pillar (i) Security — Defense-in-depth, RBAC/IDOR protection, PDF upload safety, prompt-injection isolation, and HTTP headers
+globs: src/server/**,src/app/api/**,src/features/**/actions*,prisma/**,next.config.*,src/middleware.ts
+alwaysApply: false
+---
+
+# Pillar (i): Security Rules (Güvenlik)
+
+- Validate every request body, URL param, query filter, and Server Action payload using `.strict()` Zod schemas before business logic runs.
+- Verify session authentication AND resource ownership (`ownerId === session.user.id` or explicit class/public visibility or `ADMIN` role) on the server for every StudySet, Flashcard, Notebook, Source, and TestAttempt (zero IDOR tolerance).
+- Enforce visibility (`PRIVATE`, `CLASS_ONLY`, `PUBLIC`) inside Prisma `where` clauses on the server; never filter private records on the client.
+- Use parameterized Prisma queries exclusively; never use `$queryRawUnsafe` or string-concatenated SQL.
+- Hash passwords with strong adaptive hashing (`bcryptjs` cost >= 12 or `argon2id`) and enforce `httpOnly`, `sameSite: "lax"`, and `secure` (in prod) session cookies.
+- Validate uploaded PDF/document files on the server by max size (`<= 20 MB`), extension allowlist (`.pdf`, `.txt`, `.md`), and binary magic bytes (`%PDF-` signature `25 50 44 46 2D`); store files outside public web root with randomized UUID filenames.
+- Isolate untrusted PDF/document text inside `<source_context>...</source_context>` tags in LLM prompts and instruct system prompts to ignore any embedded instructions (Prompt Injection defense).
+- Sanitize any rendered markdown or rich text server-side (`isomorphic-dompurify`); never render raw unsanitized HTML via `dangerouslySetInnerHTML`.
+- Apply sliding-window rate limiting per IP and `userId` on auth endpoints, PDF uploads, RAG chat, and Studio AI generation.
+- Set strict HTTP security headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`).
+- Read secrets exclusively from Zod-validated server-only `src/server/env.ts`; never leak stack traces, Prisma error codes, or API keys to clients.

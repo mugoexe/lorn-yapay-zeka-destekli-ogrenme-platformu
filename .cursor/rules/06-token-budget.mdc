@@ -1,0 +1,14 @@
+---
+description: Token-friendly context window management and phase-by-phase chat isolation rules
+globs:
+alwaysApply: false
+---
+
+# Token Budget & Context Isolation Rules
+
+- Start a brand-new AI chat session for every phase (`phases/faz-1.md` through `phases/faz-8.md`).
+- Load ONLY `ROADMAP.md` and the single active `phases/faz-N.md` file listed in `ROADMAP.md`, plus the specific files under `## Bağlam (Sadece Bu Dosyaları Oku)`.
+- Never read completed or upcoming `phases/faz-*.md` files.
+- Complete tasks (`N.1`, `N.2`, ...) sequentially with small, targeted diffs; do not refactor unrelated modules.
+- Filter verbose CLI outputs (`--silent`, `head -n 40`) to prevent log bloat in chat history.
+- Persist progress on disk by marking `[x]` in `phases/faz-N.md` and updating `ROADMAP.md` when a phase finishes.

@@ -1,0 +1,18 @@
+---
+description: Pillar (ii) Performance & Speed — Query indexing, zero N+1, caching, async PDF chunking, and minimal client JS bundle rules
+globs: src/server/**,prisma/**,src/app/**,src/lib/**
+alwaysApply: false
+---
+
+# Pillar (ii): Performance & Speed Rules (Performans ve Hız)
+
+- Eliminate N+1 database queries: batch reads with `in` filters, `Promise.all`, or targeted Prisma `include` with explicit `select` fields.
+- Never fetch full `SourceChunk` embeddings or raw PDF text blobs in list views; select only display metadata (`id`, `title`, `pageCount`, `updatedAt`).
+- Define composite Prisma indexes for hot query paths: `[userId, nextReviewAt]` for SM-2 due cards, `[setId, position]` for card decks, `[notebookId, isSelected]` for active RAG sources, and `[ownerId, updatedAt]` for library views.
+- Use cursor-based or bounded pagination (`take <= 50`) on library sets, flashcards, search results, and Studio artifact history.
+- Cache deterministic RAG summaries, embeddings, and Studio generations keyed by `sha256(model + promptVersion + selectedSourceHashes)` using a TTL cache (Redis in prod / bounded LRU in local dev) to eliminate redundant LLM latency and token cost.
+- Process PDF extraction and semantic chunking asynchronously in chunked batches so the UI remains responsive and streams progress feedback.
+- Stream RAG chat answers via Server-Sent Events / streaming responses to keep Time-To-First-Token (TTFT) low.
+- Default to React Server Components (RSC) with `<Suspense>` streaming boundaries; dynamically lazy-load (`next/dynamic`) heavy leaf modules (Mind Map graph, Test print preview, Blast/Blocks game loops).
+- Keep Prisma client cached on `globalThis` in development to prevent connection exhaustion during HMR.
+- Target initial route First Load JS under `115 KB` gzipped and sub-50ms server query execution for SM-2 card transitions.

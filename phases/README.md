@@ -1,6 +1,16 @@
-# LORN — Faz Bazlı Token-Dostu Yol Haritası Dizini
+# LORN — Token-Dostu Faz Dosyaları Dizini (`phases/`)
 
-Bu dizin, proje geliştirme sürecinin bağlam şişmesini (context bloat) önlemek amacıyla modüler faz dosyalarına (`faz-1.md`, `faz-2.md`, ...) ayrıldığı merkezdir.
+Bu dizin, bağlam şişmesini (*context bloat*) önlemek amacıyla projenin 8 modüler geliştirme fazına ayrılmış TODO görev dosyalarını içerir. Ana takip tablosu ve sabit teknoloji sürümleri için kök dizindeki [`../ROADMAP.md`](../ROADMAP.md) dosyasına bakınız.
 
-> **Not:** Proje Geliştirme Aşamaları ve Onay Çizelgesi kapsamında **Aşama A** (Proje Dosyası ve Klasör Hiyerarşisi) ve **Aşama B** (`PROJE_MAKALESI.md`) tamamlandıktan hemen sonra **Aşama C** adımında tüm faz dosyaları ve teknoloji sürümleri bu dizine eklenecektir.
+## Faz Dosyaları İndeksi
 
+1. [`faz-1.md`](./faz-1.md) — Proje Altyapısı, Veritabanı Şeması, Güvenlik Başlıkları ve Koyu Tema Tasarım Sistemi
+2. [`faz-2.md`](./faz-2.md) — Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Sınıf / Set Yönetimi
+3. [`faz-3.md`](./faz-3.md) — Bilgi Kartları (`Flashcards`), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve `Learn` Modu
+4. [`faz-4.md`](./faz-4.md) — Özelleştirilebilir Sınav Motoru (`Test`), `Testi Yazdır` ve Oyunlar (`Match`, `Blocks`, `Blast`)
+5. [`faz-5.md`](./faz-5.md) — Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri
+6. [`faz-6.md`](./faz-6.md) — Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet
+7. [`faz-7.md`](./faz-7.md) — Fonksiyonel Testler, Uç Durum (Edge-Case) Denemeleri, Erişilebilirlik ve Performans Denetimi
+8. [`faz-8.md`](./faz-8.md) — Üretim Derlemesi (Production Build), Veritabanı Göçü, Konteyner ve SSL Canlı Sunucu Dağıtımı
+
+> **Kullanım Kuralı:** Her bir `faz-N.md` dosyası yapay zekâ asistanında **ayrı bir sohbette (chat)** çalıştırılır. Dosyanın en altındaki **Yapay Zekâ Başlangıç Promptu** yeni sohbete kopyalanarak faz başlatılır.

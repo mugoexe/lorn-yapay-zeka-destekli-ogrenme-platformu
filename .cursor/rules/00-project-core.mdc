@@ -1,0 +1,34 @@
+---
+description: Core architecture, pinned tech stack versions, folder boundaries, and active-phase isolation rules for LORN
+globs:
+alwaysApply: true
+---
+
+# LORN Core Engineering Rules
+
+LORN unifies Google NotebookLM's multi-PDF citation-backed RAG & Studio synthesis with Quizlet's active recall, SM-2 spaced repetition, customizable tests, and study games.
+Roles: `STUDENT`, `INSTRUCTOR`, `ADMIN`. Default UI language: Turkish (`tr`).
+
+## Context & Token Discipline (Mandatory)
+- ALWAYS read `ROADMAP.md` first, then open ONLY the single active phase file (`phases/faz-N.md`).
+- NEVER load completed or future `phases/faz-*.md` files into context.
+- Execute each phase in a separate, fresh AI chat session (`Aşama D-a`).
+
+## Pinned Tech Stack
+- Runtime: Node.js `22.14.x`, npm `10.9.x`, TypeScript `5.8.x` (`strict: true`, `noUncheckedIndexedAccess: true`).
+- Framework: Next.js `15.2.x` (App Router, RSC, Server Actions), React `19.0.x`.
+- UI: Tailwind CSS `3.4.x`, Radix UI (`shadcn/ui`), Lucide `0.475.x`, Framer Motion `12.x`.
+- Data & Auth: Prisma `6.4.x` (SQLite local / PostgreSQL `16.x` prod), Auth.js `5.0.0-beta.25`, Zod `3.24.x`.
+- AI & PDF: Gemini API (`gemini-2.5-flash`, `text-embedding-004`) via `src/server/ai/` abstraction + `unpdf`/`pdf-parse` + browser `Web Speech API`.
+- Testing: Vitest `3.0.x`, Testing Library `16.2.x`, Playwright `1.50.x`.
+
+## 4 Priority Engineering Pillars
+Every task MUST satisfy: **(i) Security**, **(ii) Performance & Speed**, **(iii) User Experience (UX)**, and **(iv) Front-End Design Quality**.
+
+## Non-Negotiable Code Standards
+1. Never use `any`, `@ts-ignore`, or unsafe type assertions.
+2. Validate every input, file upload, env variable, and LLM JSON output with `.strict()` Zod schemas.
+3. Enforce server-side authentication, RBAC, and resource ownership (IDOR check) on every read/mutation.
+4. Default to React Server Components; place `"use client"` strictly on interactive leaf components.
+5. Keep source files cohesive and under 250 lines inside `src/features/<module>/` and `src/server/`.
+6. Check off `[x]` in the active `phases/faz-N.md` only after `npm run typecheck`, `npm run lint`, and tests pass.

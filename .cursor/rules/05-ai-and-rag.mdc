@@ -1,0 +1,14 @@
+---
+description: AI provider abstraction, citation-grounded RAG accuracy, Studio structured JSON schemas, and deterministic fallback rules
+globs: src/server/ai/**,src/features/notebook-studio/**,src/features/test-engine/**
+alwaysApply: false
+---
+
+# AI, Grounded RAG & Studio Synthesis Rules
+
+- Route all LLM and embedding calls exclusively through `src/server/ai/provider.ts`; never import external AI SDKs directly inside UI components or Route Handlers.
+- Ground every Notebook summary and chat response strictly in the user's currently checked sources (`isSelected === true`); if the selected PDFs do not contain the answer, explicitly state that the selected sources do not cover it rather than hallucinating external facts.
+- Require inline source citations (`[1]`, `[2]`) mapped to `SourceChunk` metadata (`sourceId`, `sourceTitle`, `pageNumber`, `excerpt`) in every RAG summary and Q&A response.
+- Validate all 8 `Studio` outputs (`Flashcards`, `Test`, `AudioOverview`, `SlideDeck`, `VideoOverview`, `MindMap`, `StudyReport`, `Infographic`) and `Written` test evaluations with `.strict()` Zod JSON schemas before saving to the database.
+- Provide a deterministic local heuristic/mock provider fallback when `GEMINI_API_KEY` is absent in local development or automated tests so every phase runs offline with zero external crashes.
+- Enforce a 20-second timeout, exponential backoff on transient `429`/`503` errors, and per-user daily quota tracking (`AiUsageLog`).

@@ -1,0 +1,23 @@
+---
+description: Pillar (iv) Front-End Design Quality — Deep-navy dark theme tokens, Quizlet + NotebookLM visual hierarchy, 3-pane studio layout, and motion polish
+globs: src/app/**/*.tsx,src/app/**/*.css,src/components/**/*.tsx,src/features/**/*.tsx,tailwind.config.*
+alwaysApply: false
+---
+
+# Pillar (iv): Front-End Design Quality Rules (Front-End Tasarım Kalitesi)
+
+- Enforce LORN's Deep Space Navy Dark Theme via semantic CSS variables / Tailwind tokens (never scatter raw hex values in components):
+  - `--bg-primary`: `#0A092D` (main canvas, study & test backdrop)
+  - `--bg-surface`: `#13142B` / `#1A1D3B` (left sidebar, top bar, panels)
+  - `--bg-card`: `#2E3856` (3D flashcards, test question cards, modals)
+  - `--bg-studio`: `#1E1F24` / `#282A36` (3-pane Notebook & Studio tiles)
+  - `--accent-primary`: `#4255FF` (primary CTAs, active toggles, focus rings)
+  - `--status-easy`: `#18AE79` | `--status-warn`: `#F59E0B` | `--status-repeat`: `#FF725B`
+  - `--text-primary`: `#F6F7FB` | `--text-muted`: `#939BB4`
+- Match the reference layouts with crisp visual hierarchy and generous spacing:
+  1. **Library Shell:** Collapsible left navigation (`Home`, `Study groups`, `Games`, `Library`, `Pinned`), top global search bar + `+` quick-create, horizontal filter pills, and floating bottom-center `Ask LORN ✨` pill button.
+  2. **Flashcard Study Canvas:** Top mode-switcher dropdown (`Flashcards`, `Learn`, `Test`, `Blocks`, `Blast`, `Match`), center progress counter (`0 / N`), large centered card (`min-h-[360px]`) with top-right `🔊` button, and 4-column segmented SM-2 rating bar below.
+  3. **Test Setup & Exam View:** Centered `Testini Ayarla` modal with toggle switches (`Doğru/Yanlış`, `Çoktan Seçmeli`, `Eşleştirme`, `Yazılı`), collapsible left question-index rail (`1..N`), 2x2 answer option grid, and clean `@media print` stylesheet for `Testi Yazdır` (`Print test`).
+  4. **3-Column AI Notebook & Studio:** Resizable/responsive 3-pane workspace on desktop (`Kaynaklar` left | `Atıflı Özet & Sohbet` center | `Studio` 2-column action tile grid right), collapsing cleanly into tabbed drawers on tablet/mobile (`< 1024px`).
+- Craft smooth 60fps micro-interactions (3D `rotateY(180deg)` card flip with `backface-visibility: hidden`, subtle hover elevation, progress bar transitions) while respecting `@media (prefers-reduced-motion: reduce)`.
+- Centralize all Turkish UI copy in `src/lib/i18n/tr.ts` with consistent typography, tabular numbers (`tabular-nums`) for timers/counters, and zero horizontal overflow across `360px` to `1920px` viewports.
