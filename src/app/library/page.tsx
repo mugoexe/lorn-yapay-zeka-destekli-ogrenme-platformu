@@ -77,6 +77,16 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
         description: n.description,
         sourceCount: n._count.sources,
       }))}
+      testAttempts={data.testAttempts.map((t) => ({
+        id: t.id,
+        setId: t.setId,
+        setTitle: t.studySet.title,
+        totalQuestions: t.totalQuestions,
+        correctCount: t.correctCount,
+        dontKnowCount: t.dontKnowCount,
+        scorePercent: t.scorePercent,
+        createdAt: t.createdAt.toISOString(),
+      }))}
     />
     </div>
   );

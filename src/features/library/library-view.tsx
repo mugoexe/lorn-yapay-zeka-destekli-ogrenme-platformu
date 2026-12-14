@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
+  FileCheck2,
   FolderClosed,
   GraduationCap,
   Layers,
@@ -74,6 +75,17 @@ export interface LibraryNotebookSummary {
   sourceCount: number;
 }
 
+export interface LibraryTestAttemptSummary {
+  id: string;
+  setId: string;
+  setTitle: string;
+  totalQuestions: number;
+  correctCount: number;
+  dontKnowCount: number;
+  scorePercent: number;
+  createdAt: string;
+}
+
 interface LibraryViewProps {
   isAuthenticated: boolean;
   initialTab: LibraryTabKey;
@@ -84,6 +96,7 @@ interface LibraryViewProps {
   folders: LibraryFolderSummary[];
   classes: LibraryClassSummary[];
   notebooks: LibraryNotebookSummary[];
+  testAttempts?: LibraryTestAttemptSummary[];
 }
 
 const tabs: Array<{ key: LibraryTabKey; label: string }> = [
@@ -105,6 +118,7 @@ export function LibraryView({
   folders,
   classes,
   notebooks,
+  testAttempts = [],
 }: LibraryViewProps) {
   const router = useRouter();
   const { notify } = useToast();
@@ -375,6 +389,37 @@ export function LibraryView({
             ))
           )}
         </div>
+      ) : activeTab === "tests" ? (
+        testAttempts.length === 0 ? (
+          <Card className="p-10 text-center">
+            <FileCheck2 className="mx-auto h-10 w-10 text-accent" />
+            <h3 className="mt-3 text-lg font-bold">{tr.testMode.emptyAttemptsTitle}</h3>
+            <p className="mt-1 text-sm text-ink-muted">{tr.testMode.emptyAttemptsDesc}</p>
+          </Card>
+        ) : (
+          <div className="grid gap-3.5">
+            {testAttempts.map((att) => (
+              <Link key={att.id} href={`/sets/${att.setId}/test`}>
+                <Card className="flex items-center justify-between gap-4 p-5 hover:bg-card-hover">
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-elevated text-accent">
+                      <FileCheck2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-ink">{att.setTitle}</h3>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        {att.correctCount} / {att.totalQuestions} doğru • {att.dontKnowCount} boş
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant={att.scorePercent >= 70 ? "success" : "warn"}>
+                    %{att.scorePercent}
+                  </Badge>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        )
       ) : filteredSets.length === 0 ? (
         <Card className="p-10 text-center">
           <Layers className="mx-auto h-10 w-10 text-accent" />

@@ -1,6 +1,6 @@
 # LORN — Token-Dostu Faz Bazlı Geliştirme Yol Haritası (Roadmap)
 
-**Aktif Faz:** `🟦 Faz 4 — Özelleştirilebilir Akıllı Sınav Motoru (Test), Yazılı Değerlendirme ve Testi Yazdır` → [`phases/faz-4.md`](./phases/faz-4.md)
+**Aktif Faz:** `🟦 Faz 5 — Oyunlaştırılmış Öğrenme Modları (Match, Blocks, Blast), Seri Takibi ve Liderlik Tablosu` → [`phases/faz-5.md`](./phases/faz-5.md)
 
 > **Token-Dostu Agent Talimatı (Zorunlu):** Bağlam şişmesini (*context bloat*) önlemek için aynı anda **yalnızca bu `ROADMAP.md` dosyasını ve yukarıdaki tek `Aktif Faz` dosyasını (`phases/faz-N.md`)** oku. Tamamlanmış veya gelecekteki diğer `faz-*.md` dosyalarını kesinlikle bağlama yükleme. Her faz **ayrı ve temiz bir yapay zekâ sohbetinde (New Chat)** çalıştırılır.
 
@@ -15,8 +15,8 @@ Durum Göstergeleri: `⬜ Bekliyor` | `🟦 Aktif (Sıradaki)` | `✅ Tamamland�
 | **Faz 1** | Proje İskeleti, Prisma Veri Modeli, Güvenlik Başlıkları ve Koyu Tema Kabuğu | Yok | ✅ Tamamlandı | [`phases/faz-1.md`](./phases/faz-1.md) |
 | **Faz 2** | Kimlik Doğrulama (Auth/RBAC) ve Kütüphane / Klasör / Bilgi Kartı Seti Yönetimi | Faz 1 | ✅ Tamamlandı | [`phases/faz-2.md`](./phases/faz-2.md) |
 | **Faz 3** | Bilgi Kartları (`Flashcards`), TTS Sesli Telaffuz, SM-2 Aralıklı Tekrar ve `Learn` Modu | Faz 2 | ✅ Tamamlandı | [`phases/faz-3.md`](./phases/faz-3.md) |
-| **Faz 4** | Özelleştirilebilir Sınav Motoru (`Test`), Yazılı Değerlendirme ve `Testi Yazdır` | Faz 3 | 🟦 Aktif | [`phases/faz-4.md`](./phases/faz-4.md) |
-| **Faz 5** | Oyunlaştırılmış Öğrenme Modları (`Match`, `Blocks`, `Blast`), Seri ve Liderlik Tablosu | Faz 3 | ⬜ Bekliyor | [`phases/faz-5.md`](./phases/faz-5.md) |
+| **Faz 4** | Özelleştirilebilir Sınav Motoru (`Test`), Yazılı Değerlendirme ve `Testi Yazdır` | Faz 3 | ✅ Tamamlandı | [`phases/faz-4.md`](./phases/faz-4.md) |
+| **Faz 5** | Oyunlaştırılmış Öğrenme Modları (`Match`, `Blocks`, `Blast`), Seri ve Liderlik Tablosu | Faz 3 | 🟦 Aktif | [`phases/faz-5.md`](./phases/faz-5.md) |
 | **Faz 6** | Çok Kaynaklı PDF Yükleme, Belge Ayrıştırma ve Satır İçi Atıflı RAG Not Defteri | Faz 2 | ⬜ Bekliyor | [`phases/faz-6.md`](./phases/faz-6.md) |
 | **Faz 7** | Dönüşüm Stüdyosu (`Studio`): PDF'ten Tek Tıkla Kart, Test, Zihin Haritası ve Sesli Özet | Faz 3, 4, 6 | ⬜ Bekliyor | [`phases/faz-7.md`](./phases/faz-7.md) |
 | **Faz 8** | Sınıflar (`Classes`), Çalışma Grupları, Paylaşım/Klonlama, Bildirimler ve Admin/KVKK | Faz 2, 6 | ⬜ Bekliyor | [`phases/faz-8.md`](./phases/faz-8.md) |

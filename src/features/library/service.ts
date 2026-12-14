@@ -193,7 +193,7 @@ export async function getLibraryViewData(
         ? ({ cards: { _count: "desc" } } as const)
         : ({ updatedAt: "desc" } as const);
 
-  const [sets, folders, classes, notebooks] = await Promise.all([
+  const [sets, folders, classes, notebooks, testAttempts] = await Promise.all([
     db.studySet.findMany({
       where: setWhere,
       orderBy,
@@ -264,8 +264,25 @@ export async function getLibraryViewData(
           },
         })
       : Promise.resolve([]),
+    actor
+      ? db.testAttempt.findMany({
+          where: { userId: actor.id },
+          orderBy: { createdAt: "desc" },
+          take: 25,
+          select: {
+            id: true,
+            setId: true,
+            totalQuestions: true,
+            correctCount: true,
+            dontKnowCount: true,
+            scorePercent: true,
+            createdAt: true,
+            studySet: { select: { title: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
-  return { filter, sets, folders, classes, notebooks };
+  return { filter, sets, folders, classes, notebooks, testAttempts };
 }
 

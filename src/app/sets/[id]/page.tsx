@@ -70,7 +70,12 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
             sub: "Adaptif Ustalık Turu",
             href: `/sets/${studySet.id}/learn`,
           },
-          { label: "Test Çöz / Yazdır", icon: FileCheck2, sub: "Faz 4", href: null },
+          {
+            label: "Test Çöz / Yazdır",
+            icon: FileCheck2,
+            sub: "4 Soru Tipi & PDF",
+            href: `/sets/${studySet.id}/test`,
+          },
           { label: "Eşleştir / Blast", icon: Gamepad2, sub: "Faz 5", href: null },
         ].map((mode) => {
           const Icon = mode.icon;

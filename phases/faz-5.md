@@ -1,6 +1,6 @@
 # Faz 5 — Oyunlaştırılmış Öğrenme Modları (`Match`, `Blocks`, `Blast`), Seri Takibi ve Liderlik Tablosu
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 3
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 3
 
 ## Hedef
 Sol menüdeki **`Oyunlar (Games)`** merkezini ve çalışma modu seçicisindeki **`Eşleştir (Match)`**, **`Bloklar (Blocks)`** ve **`Blast`** oyunlaştırılmış pekiştirme modlarını, kişisel rekor/liderlik tablosunu ve günlük çalışma serisi (*streak*) motivasyon sistemini geliştirmek.
