@@ -268,3 +268,4 @@ export async function getLibraryViewData(
 
   return { filter, sets, folders, classes, notebooks };
 }
+

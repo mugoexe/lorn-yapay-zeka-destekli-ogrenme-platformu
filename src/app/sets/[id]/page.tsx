@@ -58,20 +58,41 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Bilgi Kartları (SM-2)", icon: Layers, phase: "Faz 3" },
-          { label: "Öğren (Learn)", icon: BookOpen, phase: "Faz 3" },
-          { label: "Test Çöz / Yazdır", icon: FileCheck2, phase: "Faz 4" },
-          { label: "Eşleştir / Blast", icon: Gamepad2, phase: "Faz 5" },
+          {
+            label: "Bilgi Kartları (SM-2)",
+            icon: Layers,
+            sub: "3B Kart & Sesli Okuma",
+            href: `/sets/${studySet.id}/study`,
+          },
+          {
+            label: "Öğren (Learn)",
+            icon: BookOpen,
+            sub: "Adaptif Ustalık Turu",
+            href: `/sets/${studySet.id}/learn`,
+          },
+          { label: "Test Çöz / Yazdır", icon: FileCheck2, sub: "Faz 4", href: null },
+          { label: "Eşleştir / Blast", icon: Gamepad2, sub: "Faz 5", href: null },
         ].map((mode) => {
           const Icon = mode.icon;
-          return (
-            <Card key={mode.label} className="flex items-center gap-3 bg-surface-elevated p-4">
+          const cardInner = (
+            <Card
+              className={`flex items-center gap-3 bg-surface-elevated p-4 ${
+                mode.href ? "border-accent/40 hover:bg-card-hover" : "opacity-75"
+              }`}
+            >
               <Icon className="h-5 w-5 shrink-0 text-accent" />
               <div>
                 <p className="text-xs font-bold text-ink">{mode.label}</p>
-                <p className="text-[11px] text-ink-muted">{mode.phase}</p>
+                <p className="text-[11px] text-ink-muted">{mode.sub}</p>
               </div>
             </Card>
+          );
+          return mode.href ? (
+            <Link key={mode.label} href={mode.href}>
+              {cardInner}
+            </Link>
+          ) : (
+            <div key={mode.label}>{cardInner}</div>
           );
         })}
       </div>
@@ -104,3 +125,4 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
     </div>
   );
 }
+

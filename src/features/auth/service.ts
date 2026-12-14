@@ -66,3 +66,4 @@ export async function registerUser(
     role: created.role as UserRole,
   };
 }
+

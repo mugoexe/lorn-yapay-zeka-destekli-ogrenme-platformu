@@ -120,3 +120,4 @@ export function GlobalSearchBox() {
     </div>
   );
 }
+

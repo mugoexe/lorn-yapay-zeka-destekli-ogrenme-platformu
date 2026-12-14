@@ -1,5 +1,7 @@
 import { getOptionalActor } from "@/server/auth/guards";
 import { getLibraryViewData } from "@/features/library/service";
+import { getStudyDashboardStats } from "@/features/study/service";
+import { StudyStatsBanner } from "@/features/study/study-stats-banner";
 import { LibraryView, type LibraryTabKey } from "@/features/library/library-view";
 
 interface LibraryPageProps {
@@ -15,20 +17,27 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
   const rawSort = typeof params.sort === "string" ? params.sort : "recent";
   const folderId = typeof params.folderId === "string" ? params.folderId : undefined;
 
-  const data = await getLibraryViewData(
-    {
-      tab: ["flashcards", "notebooks", "activities", "classes", "folders", "tests"].includes(rawTab)
-        ? rawTab
-        : "flashcards",
-      q: rawQuery,
-      sort: ["recent", "alpha", "cards"].includes(rawSort) ? rawSort : "recent",
-      folderId,
-    },
-    actor,
-  );
+  const [data, studyStats] = await Promise.all([
+    getLibraryViewData(
+      {
+        tab: ["flashcards", "notebooks", "activities", "classes", "folders", "tests"].includes(
+          rawTab,
+        )
+          ? rawTab
+          : "flashcards",
+        q: rawQuery,
+        sort: ["recent", "alpha", "cards"].includes(rawSort) ? rawSort : "recent",
+        folderId,
+      },
+      actor,
+    ),
+    getStudyDashboardStats(actor),
+  ]);
 
   return (
-    <LibraryView
+    <div className="space-y-6">
+      {actor ? <StudyStatsBanner stats={studyStats} /> : null}
+      <LibraryView
       isAuthenticated={Boolean(actor)}
       initialTab={data.filter.tab as LibraryTabKey}
       initialQuery={data.filter.q}
@@ -69,5 +78,7 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
         sourceCount: n._count.sources,
       }))}
     />
+    </div>
   );
 }
+

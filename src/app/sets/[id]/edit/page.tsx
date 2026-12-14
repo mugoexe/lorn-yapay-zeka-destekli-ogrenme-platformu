@@ -62,3 +62,4 @@ export default async function EditSetPage({ params }: EditSetPageProps) {
     />
   );
 }
+

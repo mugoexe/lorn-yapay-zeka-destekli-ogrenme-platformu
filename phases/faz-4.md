@@ -1,6 +1,6 @@
 # Faz 4 — Özelleştirilebilir Akıllı Sınav Motoru (`Test`), Yazılı Değerlendirme ve `Testi Yazdır`
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 3
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 3
 
 ## Hedef
 Quizlet referans görsellerindeki **`Testini Ayarla` (`Set up your test`)** yapılandırma modalını, 4 soru tipli odaklanmış sınav arayüzünü, anlamsal yazılı yanıt değerlendirmesini ve **`Testi Yazdır` (`Print test`)** kağıt/PDF sınav çıktısını geliştirmek.

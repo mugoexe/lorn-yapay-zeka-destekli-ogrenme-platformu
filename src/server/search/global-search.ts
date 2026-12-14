@@ -121,3 +121,4 @@ export async function executeGlobalSearch(
 
   return hits.slice(0, 15);
 }
+

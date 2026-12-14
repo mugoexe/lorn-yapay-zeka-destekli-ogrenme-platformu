@@ -2,16 +2,22 @@ import { Sparkles, Volume2 } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { getOptionalActor } from "@/server/auth/guards";
 import { getLibraryViewData } from "@/features/library/service";
+import { getStudyDashboardStats } from "@/features/study/service";
+import { StudyStatsBanner } from "@/features/study/study-stats-banner";
 import { LibraryView } from "@/features/library/library-view";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function HomePage() {
   const actor = await getOptionalActor();
-  const data = await getLibraryViewData({}, actor);
+  const [data, studyStats] = await Promise.all([
+    getLibraryViewData({}, actor),
+    getStudyDashboardStats(actor),
+  ]);
 
   return (
     <div className="space-y-10">
+      {actor ? <StudyStatsBanner stats={studyStats} /> : null}
       <LibraryView
         isAuthenticated={Boolean(actor)}
         initialTab="flashcards"

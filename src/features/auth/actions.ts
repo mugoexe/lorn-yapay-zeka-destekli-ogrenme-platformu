@@ -76,3 +76,4 @@ export async function loginUserAction(rawInput: unknown): Promise<ActionResponse
 export async function logoutUserAction(): Promise<void> {
   await signOut({ redirectTo: "/login" });
 }
+

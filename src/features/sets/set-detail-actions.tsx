@@ -64,3 +64,4 @@ export function SetDetailActions({ setId, canEdit }: { setId: string; canEdit: b
     </>
   );
 }
+

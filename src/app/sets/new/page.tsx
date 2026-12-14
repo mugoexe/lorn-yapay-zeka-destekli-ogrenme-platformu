@@ -24,3 +24,4 @@ export default async function NewSetPage() {
 
   return <SetEditor mode="create" folders={folders} classes={classes} />;
 }
+

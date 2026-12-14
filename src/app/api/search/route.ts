@@ -18,3 +18,4 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Arama yapılamadı.", hits: [] }, { status: 500 });
   }
 }
+
