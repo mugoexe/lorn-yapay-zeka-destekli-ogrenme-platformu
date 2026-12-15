@@ -54,6 +54,8 @@ export const tr = {
     pinnedSection: "Sabitlenenler",
     noPinned: "Sabitlenmiş klasör yok",
     newFolder: "Yeni Klasör",
+    settings: "Ayarlar ve KVKK",
+    admin: "Yönetim Paneli",
   },
   library: {
     heading: "Kütüphanem",
@@ -266,6 +268,51 @@ export const tr = {
     inputPlaceholder: "Anlamadığınız bir kavramı veya formülü sorun...",
     close: "Kapat",
     send: "Sor",
+  },
+  social: {
+    classesHeading: "Sınıflar",
+    classesSubtitle:
+      "Ders sınıfları oluşturun, benzersiz davet koduyla öğrencileri ekleyin ve ortak bilgi kartı setleri / AI not defterleri paylaşın.",
+    groupsHeading: "Çalışma Grupları",
+    groupsSubtitle:
+      "Arkadaşlarınızla akran çalışma grupları kurun, kaynak defterlerini birlikte özetleyin ve sınavlara hazırlanın.",
+    createClassBtn: "+ Yeni Sınıf Oluştur",
+    createGroupBtn: "+ Çalışma Grubu Oluştur",
+    joinByCodePlaceholder: "Davet kodu girin (Örn. A1B2C3D4)",
+    joinBtn: "Katıl",
+    copyInviteBtn: "Davet Kodunu Kopyala",
+    leaveBtn: "Ayrıl",
+    assignMaterialBtn: "+ Materyal Ata",
+    shareBtn: "Paylaş",
+    cloneToLibraryBtn: "Kütüphaneme Kopyala",
+    notificationsHeading: "Bildirimler",
+    notificationsSubtitle:
+      "Sınıf paylaşımları, SM-2 günlük tekrar hatırlatıcıları ve oyun liderlik bildirimleriniz.",
+    markAllReadBtn: "Tümünü Okundu İşaretle",
+    emptyNotifications: "Henüz yeni bir bildiriminiz bulunmuyor.",
+  },
+  admin: {
+    heading: "Sistem Yönetim ve Denetim Paneli",
+    subtitle:
+      "Kullanıcı rolleri, günlük AI istek kotaları, açık içerik moderasyonu ve güvenlik denetim kayıtları (Sadece ADMIN).",
+    usersTab: "Kullanıcılar ve Kota",
+    moderationTab: "Açık İçerik Moderasyonu",
+    aiLogsTab: "AI Kullanım Günlüğü",
+    auditTab: "Güvenlik Denetimi (Audit)",
+  },
+  settings: {
+    heading: "Profil Ayarları ve KVKK Veri Hakları",
+    subtitle:
+      "Hesap bilgilerinizi güncelleyin, tüm öğrenme verilerinizi JSON olarak dışa aktarın veya hesabınızı kalıcı olarak silin.",
+    exportTitle: "KVKK Veri Taşınabilirliği (JSON Dışa Aktarım)",
+    exportDesc:
+      "6698 sayılı KVKK kapsamında profiliniz, klasörleriniz, bilgi kartlarınız, SM-2 ilerlemeniz, testleriniz ve AI not defterleriniz tek tıkla indirilir.",
+    exportBtn: "Tüm Verilerimi JSON İndir",
+    deleteTitle: "KVKK Unutulma Hakkı (Kalıcı Hesap Silme)",
+    deleteDesc:
+      "Hesabınız, yüklediğiniz tüm PDF dosyaları, bilgi kartları ve çalışma geçmişiniz geri döndürülemez biçimde silinir.",
+    deleteConfirmHint: "Onaylamak için kutuya tam olarak HESABIMI SIL yazın.",
+    deleteBtn: "Hesabımı Kalıcı Olarak Sil",
   },
   common: {
     loading: "Yükleniyor...",

@@ -75,6 +75,8 @@ export async function createClassGroupAction(
   try {
     const group = await createClassGroupForUser(rawInput);
     revalidatePath("/library");
+    revalidatePath("/classes");
+    revalidatePath("/groups");
     return { ok: true, data: { id: group.id, inviteCode: group.inviteCode } };
   } catch (err) {
     return handleActionError(err);
@@ -85,6 +87,8 @@ export async function deleteClassGroupAction(rawInput: unknown): Promise<ActionR
   try {
     await deleteClassGroupForUser(rawInput);
     revalidatePath("/library");
+    revalidatePath("/classes");
+    revalidatePath("/groups");
     return { ok: true };
   } catch (err) {
     return handleActionError(err);

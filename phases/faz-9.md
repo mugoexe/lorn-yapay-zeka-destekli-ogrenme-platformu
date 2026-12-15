@@ -1,6 +1,6 @@
 # Faz 9 — Fonksiyonel Testler, Uç Durum (Edge-Case) Denemeleri, Erişilebilirlik ve Performans Denetimi
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 4, Faz 5, Faz 7, Faz 8
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 4, Faz 5, Faz 7, Faz 8
 
 ## Hedef
 Proje Geliştirme Aşamaları ve Onay Çizelgesi **Aşama D-c** kapsamında çalışan sistem üzerinde tüm fonksiyonel akışları, uç durum (*edge-case*) senaryolarını, güvenlik sınırlarını, erişilebilirliği ve performans bütçesini otomatik testlerle doğrulamak.

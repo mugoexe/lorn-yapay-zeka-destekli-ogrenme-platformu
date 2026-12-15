@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Edit3, Trash2 } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { deleteStudySetAction } from "@/features/sets/actions";
+import { ShareResourceButton } from "@/features/social/share-resource-button";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
@@ -34,6 +35,7 @@ export function SetDetailActions({ setId, canEdit }: { setId: string; canEdit: b
   return (
     <>
       <div className="flex flex-wrap gap-2">
+        <ShareResourceButton resourceType="SET" resourceId={setId} />
         <Link href={`/sets/${setId}/edit`}>
           <Button variant="secondary" size="sm">
             <Edit3 className="h-4 w-4" />

@@ -17,6 +17,8 @@ import {
   Menu,
   Pin,
   Plus,
+  Settings,
+  ShieldCheck,
   Sparkles,
   Users,
   Workflow,
@@ -42,26 +44,32 @@ export interface PinnedFolderLink {
 interface SidebarShellProps {
   actor: AuthenticatedActor | null;
   pinnedFolders: PinnedFolderLink[];
+  unreadNotificationCount?: number;
   children: React.ReactNode;
 }
 
 const mainNav = [
   { href: "/library", label: tr.sidebar.home, icon: Home },
-  { href: "/library?tab=classes", label: tr.sidebar.studyGroups, icon: Users },
+  { href: "/groups", label: tr.sidebar.studyGroups, icon: Users },
   { href: "/games", label: tr.sidebar.games, icon: Gamepad2 },
-  { href: "/library", label: tr.sidebar.notifications, icon: Bell },
+  { href: "/notifications", label: tr.sidebar.notifications, icon: Bell, badgeKey: "notifications" as const },
 ];
 
 const libraryNav = [
-  { href: "/library?tab=flashcards", tab: "flashcards", label: tr.sidebar.flashcards, icon: Layers },
-  { href: "/notebooks", tab: "notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
-  { href: "/library?tab=activities", tab: "activities", label: tr.sidebar.activities, icon: Workflow },
-  { href: "/library?tab=classes", tab: "classes", label: tr.sidebar.classes, icon: GraduationCap },
-  { href: "/library?tab=folders", tab: "folders", label: tr.sidebar.folders, icon: FolderClosed },
-  { href: "/library?tab=tests", tab: "tests", label: tr.sidebar.practiceTests, icon: FileCheck2 },
+  { href: "/library?tab=flashcards", matchPath: "/library", label: tr.sidebar.flashcards, icon: Layers },
+  { href: "/notebooks", matchPath: "/notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
+  { href: "/library?tab=activities", matchPath: "", label: tr.sidebar.activities, icon: Workflow },
+  { href: "/classes", matchPath: "/classes", label: tr.sidebar.classes, icon: GraduationCap },
+  { href: "/library?tab=folders", matchPath: "", label: tr.sidebar.folders, icon: FolderClosed },
+  { href: "/library?tab=tests", matchPath: "", label: tr.sidebar.practiceTests, icon: FileCheck2 },
 ];
 
-export function SidebarShell({ actor, pinnedFolders, children }: SidebarShellProps) {
+export function SidebarShell({
+  actor,
+  pinnedFolders,
+  unreadNotificationCount = 0,
+  children,
+}: SidebarShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { notify } = useToast();
@@ -192,15 +200,36 @@ export function SidebarShell({ actor, pinnedFolders, children }: SidebarShellPro
             <ul className="space-y-1">
               {mainNav.map((item) => {
                 const Icon = item.icon;
+                const active = pathname === item.href;
+                const showUnread =
+                  item.badgeKey === "notifications" && unreadNotificationCount > 0;
                 return (
                   <li key={item.label}>
                     <Link
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-elevated/70 hover:text-ink"
+                      className={cn(
+                        "flex min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-card text-accent"
+                          : "text-ink-muted hover:bg-surface-elevated/70 hover:text-ink",
+                      )}
                     >
-                      <Icon className="h-5 w-5 shrink-0 text-accent" />
-                      <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-5 w-5 shrink-0 text-accent" />
+                        <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
+                      </span>
+                      {showUnread ? (
+                        <span
+                          aria-label={`${unreadNotificationCount} okunmamış bildirim`}
+                          className={cn(
+                            "inline-flex min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-ink",
+                            collapsed && "lg:hidden",
+                          )}
+                        >
+                          {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 );
@@ -217,9 +246,9 @@ export function SidebarShell({ actor, pinnedFolders, children }: SidebarShellPro
                 {tr.sidebar.librarySection}
               </p>
               <ul className="space-y-1">
-                {libraryNav.map((item, idx) => {
+                {libraryNav.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname === "/library" && idx === 0;
+                  const active = item.matchPath !== "" && pathname.startsWith(item.matchPath);
                   return (
                     <li key={item.label}>
                       <Link
@@ -276,6 +305,39 @@ export function SidebarShell({ actor, pinnedFolders, children }: SidebarShellPro
               </button>
             </div>
           </nav>
+
+          {actor ? (
+            <div className="mt-4 space-y-1 border-t border-line pt-3">
+              {actor.role === "ADMIN" ? (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    "flex min-h-[40px] items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors",
+                    pathname.startsWith("/admin")
+                      ? "bg-card text-accent"
+                      : "text-ink-muted hover:bg-surface-elevated hover:text-ink",
+                  )}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
+                  <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.admin}</span>
+                </Link>
+              ) : null}
+              <Link
+                href="/settings"
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex min-h-[40px] items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors",
+                  pathname.startsWith("/settings")
+                    ? "bg-card text-accent"
+                    : "text-ink-muted hover:bg-surface-elevated hover:text-ink",
+                )}
+              >
+                <Settings className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.settings}</span>
+              </Link>
+            </div>
+          ) : null}
         </aside>
 
         {mobileOpen ? (

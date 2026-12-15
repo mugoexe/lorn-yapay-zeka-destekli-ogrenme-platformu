@@ -31,6 +31,7 @@ import {
 import { SourcesPanel } from "@/features/notebook-studio/sources-panel";
 import { CitationRichText } from "@/features/notebook-studio/citation-text";
 import { StudioPanel } from "@/features/notebook-studio/studio-panel";
+import { ShareResourceButton } from "@/features/social/share-resource-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -177,19 +178,24 @@ export function NotebookWorkspace({
           <h1 className="text-xl font-extrabold text-ink sm:text-2xl">{title}</h1>
           {description ? <p className="text-xs text-ink-muted">{description}</p> : null}
         </div>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={busyMode !== null || selectedCount === 0}
-          onClick={handleGenerateSummary}
-        >
-          {busyMode === "SUMMARY" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          {tr.notebook.summarizeSelectedBtn}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? (
+            <ShareResourceButton resourceType="NOTEBOOK" resourceId={notebookId} />
+          ) : null}
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={busyMode !== null || selectedCount === 0}
+            onClick={handleGenerateSummary}
+          >
+            {busyMode === "SUMMARY" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            {tr.notebook.summarizeSelectedBtn}
+          </Button>
+        </div>
       </div>
 
       {/* Mobil / Tablet Sekme Geçişi (< 1024px) */}

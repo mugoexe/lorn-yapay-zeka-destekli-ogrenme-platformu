@@ -38,12 +38,24 @@ export async function saveGameScoreForUser(
   }
 
   const data = parsed.data;
-  await assertSetReadAccess(data.setId, actor);
+  const studySet = await assertSetReadAccess(data.setId, actor);
 
-  const userRecord = await db.user.findUnique({
-    where: { id: actor.id },
-    select: { dailyStreak: true, lastStudyAt: true },
-  });
+  const prevBestOrderBy =
+    data.mode === "MATCH"
+      ? [{ durationMs: "asc" as const }, { score: "desc" as const }]
+      : [{ score: "desc" as const }, { durationMs: "asc" as const }];
+
+  const [userRecord, previousTop] = await Promise.all([
+    db.user.findUnique({
+      where: { id: actor.id },
+      select: { dailyStreak: true, lastStudyAt: true },
+    }),
+    db.gameScore.findFirst({
+      where: { setId: data.setId, mode: data.mode },
+      orderBy: prevBestOrderBy,
+      select: { userId: true, score: true, durationMs: true },
+    }),
+  ]);
 
   const nextStreak = computeNextDailyStreak(
     userRecord?.dailyStreak ?? 0,
@@ -76,7 +88,31 @@ export async function saveGameScoreForUser(
     }),
   ]);
 
-  return { ...saved, dailyStreak: nextStreak };
+  const brokeRecord =
+    !previousTop ||
+    (data.mode === "MATCH"
+      ? data.durationMs < previousTop.durationMs
+      : data.score > previousTop.score);
+
+  if (brokeRecord) {
+    const notifyTargets = new Set<string>([actor.id]);
+    if (previousTop && previousTop.userId !== actor.id) {
+      notifyTargets.add(previousTop.userId);
+    }
+    await db.notification.createMany({
+      data: Array.from(notifyTargets).map((uid) => ({
+        userId: uid,
+        title: uid === actor.id ? "Yeni Oyun Rekoru Kırdınız!" : "Oyun Rekorunuz Geçildi!",
+        body:
+          uid === actor.id
+            ? `"${studySet.title}" setinde ${data.mode} modunda ${data.score} puanla liderliğe yükseldiniz.`
+            : `${actor.name}, "${studySet.title}" setinde ${data.mode} liderliğini ${data.score} puanla devraldı.`,
+        linkUrl: `/games`,
+      })),
+    });
+  }
+
+  return { ...saved, dailyStreak: nextStreak, brokeRecord };
 }
 
 export async function getSetLeaderboard(

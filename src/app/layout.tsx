@@ -3,6 +3,7 @@ import "@/app/globals.css";
 import { tr } from "@/lib/i18n/tr";
 import { getOptionalActor } from "@/server/auth/guards";
 import { getSidebarPinnedFolders } from "@/features/library/service";
+import { getUnreadNotificationCount } from "@/features/social/notifications-service";
 import { ToastProvider } from "@/components/ui/toast";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { AskLornFab } from "@/components/layout/ask-lorn-fab";
@@ -18,13 +19,20 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const actor = await getOptionalActor();
-  const pinnedFolders = await getSidebarPinnedFolders(actor);
+  const [pinnedFolders, unreadCount] = await Promise.all([
+    getSidebarPinnedFolders(actor),
+    getUnreadNotificationCount(actor),
+  ]);
 
   return (
     <html lang="tr" className="dark">
       <body>
         <ToastProvider>
-          <SidebarShell actor={actor} pinnedFolders={pinnedFolders}>
+          <SidebarShell
+            actor={actor}
+            pinnedFolders={pinnedFolders}
+            unreadNotificationCount={unreadCount}
+          >
             {children}
           </SidebarShell>
           <AskLornFab />
