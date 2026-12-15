@@ -19,6 +19,7 @@ import type {
   NotebookMessageItem,
   NotebookSourceMeta,
 } from "@/features/notebook-studio/service";
+import type { StudioArtifactItem } from "@/features/notebook-studio/studio-service";
 import {
   askNotebookQuestionAction,
   deleteNotebookSourceAction,
@@ -29,6 +30,7 @@ import {
 } from "@/features/notebook-studio/actions";
 import { SourcesPanel } from "@/features/notebook-studio/sources-panel";
 import { CitationRichText } from "@/features/notebook-studio/citation-text";
+import { StudioPanel } from "@/features/notebook-studio/studio-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -39,8 +41,10 @@ interface NotebookWorkspaceProps {
   title: string;
   description: string | null;
   canEdit: boolean;
+  isAuthenticated: boolean;
   initialSources: NotebookSourceMeta[];
   initialMessages: NotebookMessageItem[];
+  initialArtifacts: StudioArtifactItem[];
 }
 
 export function NotebookWorkspace({
@@ -48,8 +52,10 @@ export function NotebookWorkspace({
   title,
   description,
   canEdit,
+  isAuthenticated,
   initialSources,
   initialMessages,
+  initialArtifacts,
 }: NotebookWorkspaceProps) {
   const router = useRouter();
   const { notify } = useToast();
@@ -356,53 +362,16 @@ export function NotebookWorkspace({
           </form>
         </section>
 
-        {/* Sağ Sütun: Studio Çerçevesi ve Kaydedilen Notlar */}
-        <aside
-          aria-label="Studio ve kaydedilen notlar"
-          className={cn(
-            "flex flex-col gap-4 rounded-2xl border border-line bg-studio p-4 lg:col-span-3",
-            mobilePane !== "studio" && "hidden lg:flex",
-          )}
-        >
-          <div>
-            <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-ink">{tr.notebook.studioHeading}</h2>
-              <Badge variant="accent">Faz 7 Köprüsü</Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {tr.library.studioTools.map((tool) => (
-                <div
-                  key={tool.id}
-                  className="rounded-xl border border-line bg-studio-tile p-2.5 text-left"
-                >
-                  <p className="text-xs font-bold text-ink">{tool.title}</p>
-                  <p className="mt-0.5 text-[10px] leading-tight text-ink-muted">{tool.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex-1 space-y-2 overflow-y-auto border-t border-line pt-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              {tr.notebook.savedNotesHeading} ({savedNotes.length})
-            </h3>
-            {savedNotes.length === 0 ? (
-              <p className="text-xs text-ink-muted">
-                Özetlerin altındaki &ldquo;Notlara kaydet&rdquo; butonuyla önemli çıkarımları buraya
-                sabitleyin.
-              </p>
-            ) : (
-              savedNotes.map((note) => (
-                <div
-                  key={`saved-${note.id}`}
-                  className="rounded-xl border border-line bg-studio-tile p-3 text-xs text-ink"
-                >
-                  <p className="line-clamp-4 whitespace-pre-line">{note.content}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </aside>
+        {/* Sağ Sütun: 8 Araçlı Studio Dönüşüm Paneli ve Materyal Geçmişi */}
+        <div className={cn("lg:col-span-3", mobilePane !== "studio" && "hidden lg:block")}>
+          <StudioPanel
+            notebookId={notebookId}
+            isAuthenticated={isAuthenticated}
+            selectedSourceCount={selectedCount}
+            initialArtifacts={initialArtifacts}
+            savedNotes={savedNotes}
+          />
+        </div>
       </div>
 
       {/* Tıklanabilir [1] Kaynak Atıf Önizleme Modalı */}

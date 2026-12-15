@@ -1,6 +1,6 @@
 # Faz 8 — Sınıflar (`Classes`), Çalışma Grupları (`Study Groups`), Paylaşım, Bildirimler ve Yönetim/KVKK
 
-**Durum:** `⬜ Bekliyor` | **Bağımlılık:** Faz 2, Faz 6
+**Durum:** `🟦 Aktif` | **Bağımlılık:** Faz 2, Faz 6
 
 ## Hedef
 Quizlet sol menüsündeki **`Sınıflar (Classes)`**, **`Çalışma Grupları (Study Groups)`** ve **`Bildirimler (Notifications)`** işbirliği modüllerini; davet bağlantısıyla set/not defteri paylaşma ve kopyalama (*clone*) akışını; `ADMIN` yönetim panelini ve KVKK veri taşınabilirliği haklarını tamamlamak.

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AppError, getOptionalActor } from "@/server/auth/guards";
 import { getNotebookWorkspaceData } from "@/features/notebook-studio/service";
+import { listNotebookStudioArtifacts } from "@/features/notebook-studio/studio-service";
 import { NotebookWorkspace } from "@/features/notebook-studio/notebook-workspace";
 
 interface NotebookDetailPageProps {
@@ -12,8 +13,12 @@ export default async function NotebookDetailPage({ params }: NotebookDetailPageP
   const actor = await getOptionalActor();
 
   let workspace;
+  let artifacts;
   try {
-    workspace = await getNotebookWorkspaceData(id, actor);
+    [workspace, artifacts] = await Promise.all([
+      getNotebookWorkspaceData(id, actor),
+      listNotebookStudioArtifacts(id, actor),
+    ]);
   } catch (err) {
     if (err instanceof AppError && (err.statusCode === 404 || err.statusCode === 403)) {
       notFound();
@@ -29,9 +34,10 @@ export default async function NotebookDetailPage({ params }: NotebookDetailPageP
       title={workspace.title}
       description={workspace.description}
       canEdit={canEdit}
+      isAuthenticated={Boolean(actor)}
       initialSources={workspace.sources}
       initialMessages={workspace.messages}
+      initialArtifacts={artifacts}
     />
   );
 }
-

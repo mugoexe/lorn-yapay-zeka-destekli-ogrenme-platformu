@@ -13,6 +13,10 @@ import {
   toggleNotebookSourceForUser,
   type NotebookMessageItem,
 } from "@/features/notebook-studio/service";
+import {
+  generateStudioArtifactForUser,
+  type StudioArtifactItem,
+} from "@/features/notebook-studio/studio-service";
 import type { ActionResponse } from "@/features/auth/actions";
 
 function formatError(err: unknown, fallback: string): ActionResponse<never> {
@@ -104,6 +108,19 @@ export async function toggleMessageSavedNoteAction(
     return { ok: true, data: res };
   } catch (err) {
     return formatError(err, "Not kaydı güncellenemedi.");
+  }
+}
+
+export async function generateStudioArtifactAction(
+  rawInput: unknown,
+): Promise<ActionResponse<{ artifact: StudioArtifactItem; reusedFromHistory: boolean }>> {
+  try {
+    const res = await generateStudioArtifactForUser(rawInput);
+    revalidatePath("/library");
+    revalidatePath("/notebooks");
+    return { ok: true, data: res };
+  } catch (err) {
+    return formatError(err, "Studio materyali üretilemedi.");
   }
 }
 
