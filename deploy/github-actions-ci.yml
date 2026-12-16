@@ -1,0 +1,68 @@
+name: LORN CI — Kalite, Güvenlik ve Üretim Derlemesi
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    name: Typecheck, Lint, Vitest & Standalone Build
+    runs-on: ubuntu-latest
+
+    env:
+      NODE_ENV: test
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      DATABASE_URL: file:./ci-test.db
+      AUTH_SECRET: lorn-github-actions-ci-ephemeral-secret-2026-min32
+      AI_PROVIDER: local
+      GEMINI_API_KEY: ""
+      AI_MODEL_FAST: gemini-2.5-flash
+      AI_EMBEDDING_MODEL: text-embedding-004
+      AI_DAILY_QUOTA: "50"
+      MAX_UPLOAD_MB: "20"
+
+    steps:
+      - name: Kaynak kodunu çek
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 LTS kurulumu
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: "npm"
+
+      - name: Bağımlılıkları kur (npm ci)
+        run: npm ci
+
+      - name: SQLite ve PostgreSQL 16 Prisma şemalarını doğrula
+        run: |
+          npm run db:pg:sync
+          npx prisma validate --schema=prisma/schema.prisma
+          DATABASE_URL="postgresql://lorn:ci@localhost:5432/lorn?schema=public" npx prisma validate --schema=prisma/schema.postgresql.prisma
+
+      - name: Test veritabanı göçlerini uygula ve Prisma istemcisini üret
+        run: |
+          npx prisma migrate deploy
+          npx prisma generate
+
+      - name: TypeScript strict tip kontrolü
+        run: npm run typecheck
+
+      - name: ESLint kod kalitesi denetimi
+        run: npm run lint
+
+      - name: Vitest birim, entegrasyon ve güvenlik testleri
+        run: npm test
+
+      - name: Next.js standalone üretim derlemesi (NODE_ENV=production)
+        env:
+          NODE_ENV: production
+        run: |
+          npm run build
+          test -f .next/standalone/server.js
+

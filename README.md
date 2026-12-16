@@ -62,9 +62,17 @@ lorn-yapay-zeka-destekli-ogrenme-platformu/
 │       ├── 04-frontend-design.mdc    # (iv) Front-End Tasarım Kalitesi kuralları
 │       ├── 05-ai-and-rag.mdc         # Kaynak atıflı RAG ve Studio Zod şema kuralları
 │       └── 06-token-budget.mdc       # Bağlam penceresi ve token bütçesi disiplini
-├── docs/                             # Teknik mimari ve arayüz tasarım dokümantasyonu
+├── docs/                             # Teknik mimari, kalite denetimi ve canlı dağıtım dokümanları
 │   ├── ARCHITECTURE_OVERVIEW.md      # Katmanlı sistem mimarisi ve RAG + SM-2 entegrasyon özeti
-│   └── UI_UX_DESIGN_SPEC.md          # Koyu tema tasarım tokenları ve ekran spesifikasyonları
+│   ├── UI_UX_DESIGN_SPEC.md          # Koyu tema tasarım tokenları ve ekran spesifikasyonları
+│   ├── TEST_VE_KALITE_RAPORU.md      # Faz 9 birim, E2E, güvenlik, WCAG 2.2 AA ve performans raporu
+│   └── CANLI_DAGITIM_REHBERI.md      # Faz 10 PostgreSQL 16, Docker/Podman ve Caddy SSL kurulum rehberi
+├── deploy/                           # Üretim sunucusu ters vekil, CI ve konteyner başlangıç betikleri
+│   ├── Caddyfile                     # Otomatik Let's Encrypt SSL/HTTPS ve güvenlik başlıkları
+│   ├── docker-entrypoint.sh          # PostgreSQL 16 şema senkronizasyonu ve standalone başlatıcı
+│   └── github-actions-ci.yml         # GitHub Actions CI iş akışı şablonu (.github/workflows/ci.yml)
+├── Dockerfile                        # Çok aşamalı, non-root (USER nextjs) Node 22 Alpine imajı
+├── docker-compose.prod.yml           # PostgreSQL 16 + Next.js Standalone + Caddy SSL üretim yığını
 ├── phases/                           # Token-dostu modüler TODO faz dosyaları (10 Faz)
 │   ├── README.md                     # Fazlar dizin indeksi
 │   ├── faz-1.md                      # Faz 1: Altyapı, Prisma şeması ve koyu tema uygulama kabuğu
@@ -99,21 +107,47 @@ lorn-yapay-zeka-destekli-ogrenme-platformu/
 | **AI Mühendislik Kuralları** | Güvenlik, performans, UX ve front-end kalitesini koruyan `.mdc` kuralları | [`.cursor/rules/README.md`](./.cursor/rules/README.md) |
 | **Sistem Mimarisi Özeti** | Katmanlı yazılım mimarisi, RAG belge işleme hattı ve SM-2 motoru diyagramı | [`docs/ARCHITECTURE_OVERVIEW.md`](./docs/ARCHITECTURE_OVERVIEW.md) |
 | **UI/UX Tasarım Rehberi** | Koyu tema renk tokenları, kütüphane, bilgi kartı, test ve 3 sütunlu stüdyo düzeni | [`docs/UI_UX_DESIGN_SPEC.md`](./docs/UI_UX_DESIGN_SPEC.md) |
+| **Test ve Kalite Raporu** | Vitest uç durum, Playwright E2E, `npm audit`, WCAG 2.2 AA ve JS bütçesi denetimi | [`docs/TEST_VE_KALITE_RAPORU.md`](./docs/TEST_VE_KALITE_RAPORU.md) |
+| **Canlı Dağıtım ve SSL Rehberi** | PostgreSQL 16 göçü, Docker/Podman + Caddy otomatik SSL kurulumu ve duman testi | [`docs/CANLI_DAGITIM_REHBERI.md`](./docs/CANLI_DAGITIM_REHBERI.md) |
 
 ---
 
-## 5. Proje Geliştirme Aşamaları Takip Çizelgesi (A–F)
+## 5. Yerel Kurulum, Test ve Canlı Sunucu Dağıtımı
 
-Proje, Bartın MYO Elektronik ve Otomasyon Bölümü **Proje Geliştirme Aşamaları ve Onay Çizelgesi** doğrultusunda adım adım ve sırasıyla yürütülmektedir:
+```bash
+# 1. Yerel Geliştirme Ortamı (SQLite sıfır bağımlılıklı mod)
+cp .env.example .env
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
+
+# 2. Kalite Kapıları ve Uçtan Uca Doğrulama
+npm run typecheck
+npm run lint
+npm test
+npm run test:e2e
+
+# 3. Canlı Sunucu Dağıtımı (PostgreSQL 16 + Next.js Standalone + Caddy Otomatik SSL)
+cp .env.production.example .env.production
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+LORN_SMOKE_URL="https://lorn.ornekalanadi.edu.tr" npm run smoke:verify
+```
+
+---
+
+## 6. Proje Geliştirme Aşamaları Takip Çizelgesi (A–F)
+
+Proje, Bartın MYO Elektronik ve Otomasyon Bölümü **Proje Geliştirme Aşamaları ve Onay Çizelgesi** doğrultusunda adım adım ve sırasıyla tamamlanmıştır:
 
 | Kod | Aşama Tanımı | Durum | İlgili Çıktı / Referans |
 | :---: | :--- | :---: | :--- |
-| **A** | Proje dosyası, kapak sayfası, klasör hiyerarşisi ve GitHub bağlantıları | ✅ Hazır | [`README.md`](./README.md), [`docs/`](./docs/) |
-| **B** | Proje kapsam makalesi (`PROJE_MAKALESI.md`) | ✅ Hazır | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
-| **C** | Token-dostu Yol Haritası (`faz-1.md`..`faz-10.md`), teknoloji sürümleri ve AI kuralları | ✅ Hazır | [`ROADMAP.md`](./ROADMAP.md), [`phases/`](./phases/), [`.cursor/rules/`](./.cursor/rules/) |
-| **D** | Fazların sırayla **ayrı sohbetlerde** kodlanması ve yerel fonksiyonel testler | ⏳ Sıradaki Adım | [`phases/faz-1.md`](./phases/faz-1.md) → [`src/`](./src/), [`tests/`](./tests/) |
-| **E** | Üretim (Production) derlemesi, `.env` ve veritabanı geçiş hazırlığı | ⬜ Bekliyor | Üretim yapılandırması |
-| **F** | Canlı sunucu kurulumu, SSL ve alan adı yönlendirmesi | ⬜ Bekliyor | Canlı dağıtım |
+| **A** | Proje dosyası, kapak sayfası, klasör hiyerarşisi ve GitHub bağlantıları | ✅ Tamamlandı | [`README.md`](./README.md), [`docs/`](./docs/) |
+| **B** | Proje kapsam makalesi (`PROJE_MAKALESI.md`) | ✅ Tamamlandı | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
+| **C** | Token-dostu Yol Haritası (`faz-1.md`..`faz-10.md`), teknoloji sürümleri ve AI kuralları | ✅ Tamamlandı | [`ROADMAP.md`](./ROADMAP.md), [`phases/`](./phases/), [`.cursor/rules/`](./.cursor/rules/) |
+| **D** | Fazların sırayla kodlanması, yerel çalıştırma, fonksiyonel ve uç durum testleri | ✅ Tamamlandı | [`src/`](./src/), [`tests/`](./tests/), [`docs/TEST_VE_KALITE_RAPORU.md`](./docs/TEST_VE_KALITE_RAPORU.md) |
+| **E** | Üretim (Production) derlemesi, `.env.production.example` ve PostgreSQL 16 geçişi | ✅ Tamamlandı | [`next.config.mjs`](./next.config.mjs), [`prisma/schema.postgresql.prisma`](./prisma/schema.postgresql.prisma) |
+| **F** | Konteyner, otomatik SSL (`Caddyfile`), duman testi ve canlı sunucu dağıtım paketi | ✅ Tamamlandı | [`Dockerfile`](./Dockerfile), [`docker-compose.prod.yml`](./docker-compose.prod.yml), [`docs/CANLI_DAGITIM_REHBERI.md`](./docs/CANLI_DAGITIM_REHBERI.md) |
 
 ---
 

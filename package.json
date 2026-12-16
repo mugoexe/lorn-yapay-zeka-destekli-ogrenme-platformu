@@ -16,7 +16,12 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "db:pg:sync": "node scripts/sync-postgres-schema.mjs",
+    "db:pg:generate": "prisma generate --schema=prisma/schema.postgresql.prisma",
+    "db:pg:deploy": "prisma migrate deploy --schema=prisma/schema.postgresql.prisma",
+    "db:pg:push": "prisma db push --schema=prisma/schema.postgresql.prisma",
+    "smoke:verify": "node scripts/smoke-verify.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

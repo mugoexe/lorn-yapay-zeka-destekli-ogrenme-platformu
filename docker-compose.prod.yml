@@ -1,0 +1,79 @@
+# ============================================================================
+# LORN — Canlı Sunucu Üretim Yığını (PostgreSQL 16 + Next.js Standalone + Caddy Otomatik SSL)
+# Çalıştırma: docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lorn-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lorn_prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD zorunludur}
+      POSTGRES_DB: ${POSTGRES_DB:-lorn_production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - lorn_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lorn_prod} -d ${POSTGRES_DB:-lorn_production}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lorn-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    volumes:
+      - lorn_uploads:/app/storage/uploads
+    networks:
+      - lorn_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: lorn-caddy-ssl
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      LORN_DOMAIN: ${LORN_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - lorn_internal
+
+networks:
+  lorn_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  lorn_uploads:
+  caddy_data:
+  caddy_config:
+

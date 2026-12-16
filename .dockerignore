@@ -1,0 +1,27 @@
+# ============================================================================
+# LORN — Konteyner Derleme İzolasyonu (.dockerignore)
+# ============================================================================
+node_modules
+.next
+out
+build
+dist
+coverage
+playwright-report
+test-results
+.git
+.github
+.cursor
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+storage/uploads/*
+uploads/*
+*.log
+npm-debug.log*
+
