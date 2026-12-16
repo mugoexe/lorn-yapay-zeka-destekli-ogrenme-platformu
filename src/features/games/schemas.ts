@@ -24,7 +24,7 @@ export const saveGameScoreSchema = z
     const minPossibleMs = Math.max(1200, data.matchedCount * 350);
     if (data.durationMs < minPossibleMs) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["durationMs"],
         message: `Tamamlama süresi fiziksel sınırın altında (en az ${minPossibleMs}ms olmalıdır).`,
       });
@@ -34,7 +34,7 @@ export const saveGameScoreSchema = z
     const maxPossibleScore = data.matchedCount * 1500;
     if (data.score > maxPossibleScore) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["score"],
         message: "Gönderilen puan yapılan eşleşme sayısıyla tutarsız.",
       });

@@ -98,7 +98,9 @@ export async function authenticateCredentials(
   };
 }
 
-const isProd = process.env.NODE_ENV === "production";
+const useSecureCookies =
+  process.env.NODE_ENV === "production" &&
+  getEnv().NEXT_PUBLIC_APP_URL.startsWith("https://");
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: getEnv().AUTH_SECRET,
@@ -112,12 +114,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   cookies: {
     sessionToken: {
-      name: isProd ? "__Secure-lorn.session-token" : "lorn.session-token",
+      name: useSecureCookies ? "__Secure-lorn.session-token" : "lorn.session-token",
       options: {
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        secure: isProd,
+        secure: useSecureCookies,
       },
     },
   },
@@ -130,7 +132,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         try {
-          const actor = await authenticateCredentials(credentials);
+          const picked =
+            credentials && typeof credentials === "object"
+              ? {
+                  email: (credentials as Record<string, unknown>).email,
+                  password: (credentials as Record<string, unknown>).password,
+                }
+              : credentials;
+          const actor = await authenticateCredentials(picked);
           return actor;
         } catch {
           return null;

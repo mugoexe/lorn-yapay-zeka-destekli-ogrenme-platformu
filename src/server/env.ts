@@ -28,7 +28,7 @@ export const serverEnvSchema = z
   .superRefine((data, ctx) => {
     if (data.AI_PROVIDER === "gemini" && data.GEMINI_API_KEY.trim().length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["GEMINI_API_KEY"],
         message: "AI_PROVIDER='gemini' seçildiğinde GEMINI_API_KEY zorunludur",
       });

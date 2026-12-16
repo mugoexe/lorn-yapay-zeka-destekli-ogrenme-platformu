@@ -12,11 +12,11 @@ export const updateProfileSchema = z
 
 export const deleteAccountKvkkSchema = z
   .object({
-    confirmationText: z.literal("HESABIMI SIL", {
-      errorMap: () => ({
+    confirmationText: z
+      .string()
+      .refine((val) => val === "HESABIMI SIL", {
         message: "Hesap silme onayı için tam olarak HESABIMI SIL yazmalısınız.",
       }),
-    }),
   })
   .strict();
 

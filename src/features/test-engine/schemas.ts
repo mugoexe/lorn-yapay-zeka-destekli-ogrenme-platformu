@@ -34,7 +34,7 @@ export const saveTestAttemptSchema = z
   .superRefine((val, ctx) => {
     if (val.correctCount + val.dontKnowCount > val.totalQuestions) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["correctCount"],
         message: "Doğru ve boş sayısı toplam soru adedini aşamaz.",
       });
