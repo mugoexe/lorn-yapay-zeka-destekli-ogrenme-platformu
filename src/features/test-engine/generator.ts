@@ -29,6 +29,7 @@ export interface GeneratedTestQuestion {
   answerLabel: "Terim" | "Tanım";
   correctAnswer: string;
   pairedCandidate?: string; // TRUE_FALSE modunda gösterilen eşleşme adayı
+  truePairAnswer?: string; // TRUE_FALSE modunda kartın gerçek doğru karşılığı (cevap anahtarı için)
   isTruePair?: boolean;
   options: string[]; // MULTIPLE_CHOICE ve MATCHING seçenekleri
 }
@@ -59,10 +60,24 @@ export interface GradedTestSummary {
   details: GradedQuestionDetail[];
 }
 
-function shuffleArray<T>(items: readonly T[]): T[] {
+function createSeededRng(seedText: string): () => number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedText.length; i += 1) {
+    h ^= seedText.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleArray<T>(items: readonly T[], rng: () => number): T[] {
   const arr = [...items];
   for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     const tmp = arr[i]!;
     arr[i] = arr[j]!;
     arr[j] = tmp;
@@ -82,13 +97,17 @@ export function getEnabledQuestionTypes(config: TestSetupConfig): QuestionType[]
 export function generateTestQuestions(
   cards: readonly TestSourceCard[],
   config: TestSetupConfig,
+  seedKey?: string,
 ): GeneratedTestQuestion[] {
   if (cards.length === 0) {
     return [];
   }
 
+  const rng = createSeededRng(
+    seedKey ?? `${config.questionCount}:${config.answerWith}:${cards.map((c) => c.id).join("|")}`,
+  );
   const boundedCount = Math.max(1, Math.min(cards.length, Math.floor(config.questionCount)));
-  const selectedCards = shuffleArray(cards).slice(0, boundedCount);
+  const selectedCards = shuffleArray(cards, rng).slice(0, boundedCount);
   const enabledTypes = getEnabledQuestionTypes(config);
 
   const matchingIndices: number[] = [];
@@ -130,7 +149,7 @@ export function generateTestQuestions(
       const canMakeFalse = otherAnswers.length > 0;
       const shouldBeTrue = !canMakeFalse || idx % 2 === 0;
       const distractor = canMakeFalse
-        ? shuffleArray(otherAnswers)[0] ?? correctAnswer
+        ? shuffleArray(otherAnswers, rng)[0] ?? correctAnswer
         : correctAnswer;
       const pairedCandidate = shouldBeTrue ? correctAnswer : distractor;
       const actualTrue =
@@ -146,14 +165,15 @@ export function generateTestQuestions(
         answerLabel,
         correctAnswer: actualTrue ? "TRUE" : "FALSE",
         pairedCandidate,
+        truePairAnswer: correctAnswer,
         isTruePair: actualTrue,
         options: ["TRUE", "FALSE"],
       };
     }
 
     if (qType === "MULTIPLE_CHOICE") {
-      const distractors = shuffleArray(otherAnswers).slice(0, 3);
-      const options = shuffleArray([correctAnswer, ...distractors]);
+      const distractors = shuffleArray(otherAnswers, rng).slice(0, 3);
+      const options = shuffleArray([correctAnswer, ...distractors], rng);
       return {
         id: `q-${idx + 1}-${card.id}`,
         index: idx + 1,
@@ -172,7 +192,7 @@ export function generateTestQuestions(
         const mCard = selectedCards[mIdx]!;
         return answerWithTerm ? mCard.term : mCard.definition;
       });
-      const extraFromDeck = shuffleArray(otherAnswers).slice(
+      const extraFromDeck = shuffleArray(otherAnswers, rng).slice(
         0,
         Math.max(0, 4 - poolFromMatching.length),
       );
@@ -186,7 +206,7 @@ export function generateTestQuestions(
         promptText,
         answerLabel,
         correctAnswer,
-        options: shuffleArray(uniquePool),
+        options: shuffleArray(uniquePool, rng),
       };
     }
 

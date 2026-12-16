@@ -35,6 +35,8 @@ interface BlocksGameProps {
   initialLeaderboard: LeaderboardEntry[];
 }
 
+const EMPTY_GAME_CARD: GameCardItem = { id: "empty", term: "", definition: "" };
+
 export default function BlocksGame({
   setId,
   setTitle,
@@ -52,10 +54,16 @@ export default function BlocksGame({
   const [leaderboard, setLeaderboard] = React.useState<LeaderboardEntry[]>(initialLeaderboard);
   const startedAtRef = React.useRef<number>(Date.now());
 
-  const currentCard = cards[qIndex % cards.length]!;
+  const currentCard = cards[qIndex % Math.max(1, cards.length)] ?? EMPTY_GAME_CARD;
   const choices = React.useMemo(() => {
+    if (cards.length === 0) return [];
+    const targetNorm = currentCard.term.trim().toLowerCase();
     const distractors = Array.from(
-      new Set(cards.filter((c) => c.id !== currentCard.id).map((c) => c.term)),
+      new Set(
+        cards
+          .filter((c) => c.id !== currentCard.id && c.term.trim().toLowerCase() !== targetNorm)
+          .map((c) => c.term),
+      ),
     ).sort(() => Math.random() - 0.5);
     return [currentCard.term, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
   }, [currentCard, cards]);

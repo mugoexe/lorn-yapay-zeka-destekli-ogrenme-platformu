@@ -22,9 +22,18 @@ interface BlastGameProps {
   initialLeaderboard: LeaderboardEntry[];
 }
 
+const EMPTY_GAME_CARD: GameCardItem = { id: "empty", term: "", definition: "" };
+
 function buildWaveOptions(target: GameCardItem, allCards: readonly GameCardItem[]): string[] {
+  const targetNorm = target.definition.trim().toLowerCase();
   const others = Array.from(
-    new Set(allCards.filter((c) => c.id !== target.id).map((c) => c.definition)),
+    new Set(
+      allCards
+        .filter(
+          (c) => c.id !== target.id && c.definition.trim().toLowerCase() !== targetNorm,
+        )
+        .map((c) => c.definition),
+    ),
   );
   others.sort(() => Math.random() - 0.5);
   const opts = [target.definition, ...others.slice(0, 3)];
@@ -51,9 +60,9 @@ export default function BlastGame({
   const startedAtRef = React.useRef<number>(Date.now());
   const submittedRef = React.useRef(false);
 
-  const currentTarget = cards[waveIndex % cards.length]!;
+  const currentTarget = cards[waveIndex % Math.max(1, cards.length)] ?? EMPTY_GAME_CARD;
   const options = React.useMemo(
-    () => buildWaveOptions(currentTarget, cards),
+    () => (cards.length > 0 ? buildWaveOptions(currentTarget, cards) : []),
     [currentTarget, cards],
   );
 
@@ -82,17 +91,16 @@ export default function BlastGame({
   React.useEffect(() => {
     if (paused || gameOver) return;
     const timer = window.setInterval(() => {
-      setTimeLeftMs((prev) => {
-        if (prev <= 200) {
-          window.clearInterval(timer);
-          void finishGame(score, hitsCount);
-          return 0;
-        }
-        return prev - 200;
-      });
+      setTimeLeftMs((prev) => Math.max(0, prev - 200));
     }, 200);
     return () => window.clearInterval(timer);
-  }, [paused, gameOver, score, hitsCount, finishGame]);
+  }, [paused, gameOver]);
+
+  React.useEffect(() => {
+    if (timeLeftMs <= 0 && !gameOver) {
+      void finishGame(score, hitsCount);
+    }
+  }, [timeLeftMs, gameOver, score, hitsCount, finishGame]);
 
   const handleShoot = React.useCallback(
     (chosenDef: string) => {

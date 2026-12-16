@@ -7,12 +7,15 @@ import {
   BookOpen,
   FileCheck2,
   FolderClosed,
+  Gamepad2,
   GraduationCap,
   Layers,
   Pin,
   Plus,
   Search,
+  Sparkles,
   Trash2,
+  Workflow,
 } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { Badge } from "@/components/ui/badge";
@@ -86,8 +89,19 @@ export interface LibraryTestAttemptSummary {
   createdAt: string;
 }
 
+export interface LibraryActivitySummary {
+  id: string;
+  kind: "TEST" | "GAME" | "STUDIO";
+  title: string;
+  subtitle: string;
+  badge: string;
+  href: string;
+  createdAt: string;
+}
+
 interface LibraryViewProps {
   isAuthenticated: boolean;
+  currentActorId?: string | null;
   initialTab: LibraryTabKey;
   initialQuery: string;
   initialSort: "recent" | "alpha" | "cards";
@@ -97,6 +111,7 @@ interface LibraryViewProps {
   classes: LibraryClassSummary[];
   notebooks: LibraryNotebookSummary[];
   testAttempts?: LibraryTestAttemptSummary[];
+  activities?: LibraryActivitySummary[];
 }
 
 const tabs: Array<{ key: LibraryTabKey; label: string }> = [
@@ -110,6 +125,7 @@ const tabs: Array<{ key: LibraryTabKey; label: string }> = [
 
 export function LibraryView({
   isAuthenticated,
+  currentActorId = null,
   initialTab,
   initialQuery,
   initialSort,
@@ -119,6 +135,7 @@ export function LibraryView({
   classes,
   notebooks,
   testAttempts = [],
+  activities = [],
 }: LibraryViewProps) {
   const router = useRouter();
   const { notify } = useToast();
@@ -141,13 +158,18 @@ export function LibraryView({
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  React.useEffect(() => {
+    setSearch(initialQuery);
+  }, [initialQuery]);
+
+  const qNorm = search.trim().toLocaleLowerCase("tr-TR");
+
   const filteredSets = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const base = q
+    const base = qNorm
       ? sets.filter(
           (s) =>
-            s.title.toLowerCase().includes(q) ||
-            (s.description ?? "").toLowerCase().includes(q),
+            s.title.toLocaleLowerCase("tr-TR").includes(qNorm) ||
+            (s.description ?? "").toLocaleLowerCase("tr-TR").includes(qNorm),
         )
       : sets;
 
@@ -156,7 +178,63 @@ export function LibraryView({
       if (sort === "cards") return b.cardCount - a.cardCount;
       return b.updatedAt.localeCompare(a.updatedAt);
     });
-  }, [sets, search, sort]);
+  }, [sets, qNorm, sort]);
+
+  const filteredFolders = React.useMemo(
+    () =>
+      qNorm
+        ? optimisticFolders.filter(
+            (f) =>
+              f.name.toLocaleLowerCase("tr-TR").includes(qNorm) ||
+              (f.description ?? "").toLocaleLowerCase("tr-TR").includes(qNorm),
+          )
+        : optimisticFolders,
+    [optimisticFolders, qNorm],
+  );
+
+  const filteredClasses = React.useMemo(
+    () =>
+      qNorm
+        ? classes.filter(
+            (c) =>
+              c.name.toLocaleLowerCase("tr-TR").includes(qNorm) ||
+              c.inviteCode.toLocaleLowerCase("tr-TR").includes(qNorm),
+          )
+        : classes,
+    [classes, qNorm],
+  );
+
+  const filteredNotebooks = React.useMemo(
+    () =>
+      qNorm
+        ? notebooks.filter(
+            (n) =>
+              n.title.toLocaleLowerCase("tr-TR").includes(qNorm) ||
+              (n.description ?? "").toLocaleLowerCase("tr-TR").includes(qNorm),
+          )
+        : notebooks,
+    [notebooks, qNorm],
+  );
+
+  const filteredTests = React.useMemo(
+    () =>
+      qNorm
+        ? testAttempts.filter((t) => t.setTitle.toLocaleLowerCase("tr-TR").includes(qNorm))
+        : testAttempts,
+    [testAttempts, qNorm],
+  );
+
+  const filteredActivities = React.useMemo(
+    () =>
+      qNorm
+        ? activities.filter(
+            (a) =>
+              a.title.toLocaleLowerCase("tr-TR").includes(qNorm) ||
+              a.subtitle.toLocaleLowerCase("tr-TR").includes(qNorm),
+          )
+        : activities,
+    [activities, qNorm],
+  );
 
   function handlePinToggle(folder: LibraryFolderSummary) {
     const nextPinned = !folder.isPinned;
@@ -282,7 +360,7 @@ export function LibraryView({
       </div>
 
       {activeTab === "folders" ? (
-        optimisticFolders.length === 0 ? (
+        filteredFolders.length === 0 ? (
           <Card className="p-10 text-center">
             <FolderClosed className="mx-auto h-10 w-10 text-accent" />
             <h3 className="mt-3 text-lg font-bold">{tr.library.emptyFoldersTitle}</h3>
@@ -290,7 +368,7 @@ export function LibraryView({
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            {optimisticFolders.map((folder) => (
+            {filteredFolders.map((folder) => (
               <Card key={folder.id} className="flex items-center justify-between gap-3 p-5">
                 <Link
                   href={`/library?tab=flashcards&folderId=${folder.id}`}
@@ -318,7 +396,12 @@ export function LibraryView({
                     variant="ghost"
                     aria-label={tr.library.deleteConfirm}
                     onClick={async () => {
-                      await deleteFolderAction({ id: folder.id });
+                      const res = await deleteFolderAction({ id: folder.id });
+                      if (!res.ok) {
+                        notify(res.error ?? "Klasör silinemedi.", "error");
+                        return;
+                      }
+                      notify("Klasör silindi.", "info");
                       router.refresh();
                     }}
                   >
@@ -330,7 +413,7 @@ export function LibraryView({
           </div>
         )
       ) : activeTab === "classes" ? (
-        classes.length === 0 ? (
+        filteredClasses.length === 0 ? (
           <Card className="p-10 text-center">
             <GraduationCap className="mx-auto h-10 w-10 text-accent" />
             <h3 className="mt-3 text-lg font-bold">{tr.library.emptyClassesTitle}</h3>
@@ -341,36 +424,49 @@ export function LibraryView({
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            {classes.map((cls) => (
-              <Card key={cls.id} className="flex items-center justify-between gap-3 p-5">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="h-5 w-5 text-accent" />
-                    <h3 className="text-base font-bold">{cls.name}</h3>
-                    <Badge variant="accent">Kod: {cls.inviteCode}</Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    {cls.memberCount} üye • {cls.setCount} set
-                  </p>
-                </div>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={tr.library.deleteConfirm}
-                  onClick={async () => {
-                    await deleteClassGroupAction({ id: cls.id });
-                    router.refresh();
-                  }}
+            {filteredClasses.map((cls) => {
+              const canDeleteClass = Boolean(currentActorId && cls.ownerId === currentActorId);
+              return (
+                <Card
+                  key={cls.id}
+                  className="flex items-center justify-between gap-3 p-5 hover:bg-card-hover"
                 >
-                  <Trash2 className="h-4 w-4 text-status-repeat" />
-                </Button>
-              </Card>
-            ))}
+                  <Link href={`/classes/${cls.id}`} className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <GraduationCap className="h-5 w-5 text-accent" />
+                      <h3 className="truncate text-base font-bold text-ink">{cls.name}</h3>
+                      <Badge variant="accent">Kod: {cls.inviteCode}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      {cls.memberCount} üye • {cls.setCount} set
+                    </p>
+                  </Link>
+                  {canDeleteClass ? (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={tr.library.deleteConfirm}
+                      onClick={async () => {
+                        const res = await deleteClassGroupAction({ id: cls.id });
+                        if (!res.ok) {
+                          notify(res.error ?? "Sınıf silinemedi.", "error");
+                          return;
+                        }
+                        notify("Sınıf silindi.", "info");
+                        router.refresh();
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4 text-status-repeat" />
+                    </Button>
+                  ) : null}
+                </Card>
+              );
+            })}
           </div>
         )
       ) : activeTab === "notebooks" ? (
         <div className="grid gap-4">
-          {notebooks.length === 0 ? (
+          {filteredNotebooks.length === 0 ? (
             <Card className="p-8 text-center text-sm text-ink-muted">
               Henüz PDF kaynak defteri bulunmuyor.
               <div className="mt-4">
@@ -380,7 +476,7 @@ export function LibraryView({
               </div>
             </Card>
           ) : (
-            notebooks.map((nb) => (
+            filteredNotebooks.map((nb) => (
               <Link key={nb.id} href={`/notebooks/${nb.id}`}>
                 <Card className="flex items-center justify-between p-5 hover:bg-card-hover">
                   <div className="flex items-center gap-3">
@@ -396,8 +492,44 @@ export function LibraryView({
             ))
           )}
         </div>
+      ) : activeTab === "activities" ? (
+        filteredActivities.length === 0 ? (
+          <Card className="p-10 text-center">
+            <Workflow className="mx-auto h-10 w-10 text-accent" />
+            <h3 className="mt-3 text-lg font-bold">Henüz Kayıtlı Çalışma Etkinliği Yok</h3>
+            <p className="mt-1 text-sm text-ink-muted">
+              Tamamladığınız deneme sınavları, öğrenme oyunları ve AI Studio üretimleri burada zaman
+              çizelgesi olarak listelenir.
+            </p>
+          </Card>
+        ) : (
+          <div className="grid gap-3.5">
+            {filteredActivities.map((act) => {
+              const ActIcon =
+                act.kind === "GAME" ? Gamepad2 : act.kind === "STUDIO" ? Sparkles : FileCheck2;
+              return (
+                <Link key={act.id} href={act.href}>
+                  <Card className="flex items-center justify-between gap-4 p-5 hover:bg-card-hover">
+                    <div className="flex items-center gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-accent">
+                        <ActIcon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-ink">{act.title}</h3>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          {act.subtitle} • {new Date(act.createdAt).toLocaleString("tr-TR")}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="accent">{act.badge}</Badge>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        )
       ) : activeTab === "tests" ? (
-        testAttempts.length === 0 ? (
+        filteredTests.length === 0 ? (
           <Card className="p-10 text-center">
             <FileCheck2 className="mx-auto h-10 w-10 text-accent" />
             <h3 className="mt-3 text-lg font-bold">{tr.testMode.emptyAttemptsTitle}</h3>
@@ -405,7 +537,7 @@ export function LibraryView({
           </Card>
         ) : (
           <div className="grid gap-3.5">
-            {testAttempts.map((att) => (
+            {filteredTests.map((att) => (
               <Link key={att.id} href={`/sets/${att.setId}/test`}>
                 <Card className="flex items-center justify-between gap-4 p-5 hover:bg-card-hover">
                   <div className="flex items-center gap-3.5">

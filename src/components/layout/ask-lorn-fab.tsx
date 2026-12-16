@@ -1,15 +1,16 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Lock, Sparkles } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-export function AskLornFab() {
+export function AskLornFab({ isAuthenticated = false }: { isAuthenticated?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
   const [question, setQuestion] = React.useState("");
@@ -25,7 +26,7 @@ export function AskLornFab() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!question.trim() || pending) return;
+    if (!isAuthenticated || !question.trim() || pending) return;
 
     setPending(true);
     setError(null);
@@ -37,7 +38,7 @@ export function AskLornFab() {
       });
       const data = (await res.json()) as { ok: boolean; answer?: string; error?: string };
       if (!res.ok || !data.ok) {
-        setError(data.error ?? "Yanıt alınamadı (Oturum açtığınızdan emin olun).");
+        setError(data.error ?? "Yanıt alınamadı.");
       } else {
         setReply(data.answer ?? "");
         setQuestion("");
@@ -68,46 +69,68 @@ export function AskLornFab() {
         title={tr.assistantModal.title}
         description={tr.assistantModal.description}
       >
-        <div className="space-y-4">
-          <Badge variant="accent">
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
-            {contextLabel}
-          </Badge>
-
-          {error ? (
-            <div className="rounded-xl border border-status-repeat/40 bg-status-repeat/15 p-3 text-xs text-status-repeat">
-              {error}
+        {!isAuthenticated ? (
+          <div className="space-y-4 rounded-xl border border-line bg-card p-5 text-center">
+            <Lock className="mx-auto h-7 w-7 text-accent" />
+            <p className="text-sm text-ink">
+              Sokratik yapay zekâ asistanını kullanmak ve kaynaklarınıza bağlı ipuçları almak için
+              oturum açın.
+            </p>
+            <div className="flex justify-center gap-2">
+              <Link href="/login" onClick={() => setOpen(false)}>
+                <Button variant="primary" size="sm">
+                  {tr.topbar.loginBtn}
+                </Button>
+              </Link>
+              <Link href="/register" onClick={() => setOpen(false)}>
+                <Button variant="secondary" size="sm">
+                  {tr.topbar.registerBtn}
+                </Button>
+              </Link>
             </div>
-          ) : null}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <Badge variant="accent">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
+              {contextLabel}
+            </Badge>
 
-          {reply ? (
-            <div className="whitespace-pre-line rounded-xl border border-line bg-card p-4 text-sm leading-relaxed text-ink">
-              {reply}
-            </div>
-          ) : null}
+            {error ? (
+              <div className="rounded-xl border border-status-repeat/40 bg-status-repeat/15 p-3 text-xs text-status-repeat">
+                {error}
+              </div>
+            ) : null}
 
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <Input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder={tr.assistantModal.inputPlaceholder}
-              aria-label={tr.assistantModal.inputPlaceholder}
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setOpen(false)}>
-                {tr.assistantModal.close}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={pending || question.trim().length < 3}
-              >
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {tr.assistantModal.send}
-              </Button>
-            </div>
-          </form>
-        </div>
+            {reply ? (
+              <div className="whitespace-pre-line rounded-xl border border-line bg-card p-4 text-sm leading-relaxed text-ink">
+                {reply}
+              </div>
+            ) : null}
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <Input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder={tr.assistantModal.inputPlaceholder}
+                aria-label={tr.assistantModal.inputPlaceholder}
+              />
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setOpen(false)}>
+                  {tr.assistantModal.close}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={pending || question.trim().length < 3}
+                >
+                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {tr.assistantModal.send}
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
       </Dialog>
     </>
   );

@@ -39,6 +39,7 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
       {actor ? <StudyStatsBanner stats={studyStats} /> : null}
       <LibraryView
       isAuthenticated={Boolean(actor)}
+      currentActorId={actor?.id ?? null}
       initialTab={data.filter.tab as LibraryTabKey}
       initialQuery={data.filter.q}
       initialSort={data.filter.sort}
@@ -86,6 +87,10 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
         dontKnowCount: t.dontKnowCount,
         scorePercent: t.scorePercent,
         createdAt: t.createdAt.toISOString(),
+      }))}
+      activities={data.activities.map((a) => ({
+        ...a,
+        createdAt: a.createdAt.toISOString(),
       }))}
     />
     </div>

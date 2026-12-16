@@ -12,7 +12,16 @@ export default async function NotebooksListPage() {
 
   const notebooks = await db.notebook.findMany({
     where: actor
-      ? { OR: [{ ownerId: actor.id }, { visibility: "PUBLIC" }] }
+      ? {
+          OR: [
+            { ownerId: actor.id },
+            { visibility: "PUBLIC" },
+            {
+              visibility: "CLASS_ONLY",
+              classGroup: { members: { some: { userId: actor.id } } },
+            },
+          ],
+        }
       : { visibility: "PUBLIC" },
     orderBy: { updatedAt: "desc" },
     take: 30,

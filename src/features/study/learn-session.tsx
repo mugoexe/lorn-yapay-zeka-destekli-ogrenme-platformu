@@ -47,13 +47,18 @@ export function LearnSession({
   const [totalAttempts, setTotalAttempts] = React.useState(0);
   const [correctAttempts, setCorrectAttempts] = React.useState(0);
 
+  const [roundSalt, setRoundSalt] = React.useState(0);
   const currentCard = queue[0];
   const currentStage = currentCard ? (stages[currentCard.id] ?? 0) : 0;
+  const currentMistakeCount = currentCard ? (mistakes[currentCard.id] ?? 0) : 0;
   const isWrittenStep = currentStage >= 1 || initialCards.length < 2;
 
   const choices = React.useMemo(
-    () => (currentCard && !isWrittenStep ? buildLearnChoices(currentCard, initialCards, 4) : []),
-    [currentCard, isWrittenStep, initialCards],
+    () =>
+      currentCard && !isWrittenStep
+        ? buildLearnChoices(currentCard, initialCards, 4, roundSalt + currentMistakeCount)
+        : [],
+    [currentCard, isWrittenStep, initialCards, roundSalt, currentMistakeCount],
   );
 
   const masteredCount = React.useMemo(
@@ -107,6 +112,7 @@ export function LearnSession({
   }
 
   function handleReset() {
+    setRoundSalt((s) => s + 1);
     setStages({});
     setMistakes({});
     setFeedback(null);

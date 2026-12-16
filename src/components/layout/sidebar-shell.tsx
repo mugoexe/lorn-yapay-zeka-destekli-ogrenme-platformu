@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Bell,
   BookOpen,
@@ -56,13 +56,22 @@ const mainNav = [
 ];
 
 const libraryNav = [
-  { href: "/library?tab=flashcards", matchPath: "/library", label: tr.sidebar.flashcards, icon: Layers },
-  { href: "/notebooks", matchPath: "/notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
-  { href: "/library?tab=activities", matchPath: "", label: tr.sidebar.activities, icon: Workflow },
-  { href: "/classes", matchPath: "/classes", label: tr.sidebar.classes, icon: GraduationCap },
-  { href: "/library?tab=folders", matchPath: "", label: tr.sidebar.folders, icon: FolderClosed },
-  { href: "/library?tab=tests", matchPath: "", label: tr.sidebar.practiceTests, icon: FileCheck2 },
+  { href: "/library?tab=flashcards", matchPath: "", tabKey: "flashcards", label: tr.sidebar.flashcards, icon: Layers },
+  { href: "/notebooks", matchPath: "/notebooks", tabKey: "", label: tr.sidebar.notebooks, icon: BookOpen },
+  { href: "/library?tab=activities", matchPath: "", tabKey: "activities", label: tr.sidebar.activities, icon: Workflow },
+  { href: "/classes", matchPath: "/classes", tabKey: "", label: tr.sidebar.classes, icon: GraduationCap },
+  { href: "/library?tab=folders", matchPath: "", tabKey: "folders", label: tr.sidebar.folders, icon: FolderClosed },
+  { href: "/library?tab=tests", matchPath: "", tabKey: "tests", label: tr.sidebar.practiceTests, icon: FileCheck2 },
 ];
+
+function SearchParamTabWatcher({ onTab }: { onTab: (tab: string | null) => void }) {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab");
+  React.useEffect(() => {
+    onTab(tab);
+  }, [tab, onTab]);
+  return null;
+}
 
 export function SidebarShell({
   actor,
@@ -73,6 +82,7 @@ export function SidebarShell({
   const pathname = usePathname();
   const router = useRouter();
   const { notify } = useToast();
+  const [activeQueryTab, setActiveQueryTab] = React.useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = React.useState(false);
@@ -117,6 +127,9 @@ export function SidebarShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      <React.Suspense fallback={null}>
+        <SearchParamTabWatcher onTab={setActiveQueryTab} />
+      </React.Suspense>
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur">
         <div className="flex items-center gap-3">
           <button
@@ -200,7 +213,10 @@ export function SidebarShell({
             <ul className="space-y-1">
               {mainNav.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active =
+                  item.href === "/library"
+                    ? (pathname === "/" || pathname === "/library") && !activeQueryTab
+                    : pathname.startsWith(item.href);
                 const showUnread =
                   item.badgeKey === "notifications" && unreadNotificationCount > 0;
                 return (
@@ -248,7 +264,10 @@ export function SidebarShell({
               <ul className="space-y-1">
                 {libraryNav.map((item) => {
                   const Icon = item.icon;
-                  const active = item.matchPath !== "" && pathname.startsWith(item.matchPath);
+                  const active = item.tabKey
+                    ? pathname === "/library" &&
+                      (activeQueryTab ? activeQueryTab === item.tabKey : false)
+                    : item.matchPath !== "" && pathname.startsWith(item.matchPath);
                   return (
                     <li key={item.label}>
                       <Link

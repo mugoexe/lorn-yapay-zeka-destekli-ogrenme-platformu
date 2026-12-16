@@ -78,7 +78,7 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
 
   function rebuildTest(nextConfig: TestSetupConfig) {
     setConfig(nextConfig);
-    setQuestions(generateTestQuestions(cards, nextConfig));
+    setQuestions(generateTestQuestions(cards, nextConfig, `${Date.now()}-${Math.random()}`));
     setResponses({});
     setSummary(null);
   }

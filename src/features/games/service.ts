@@ -152,7 +152,16 @@ export async function getSetLeaderboard(
 
 export async function getGamesHubOverview(actor: AuthenticatedActor | null) {
   const setWhere = actor
-    ? { OR: [{ ownerId: actor.id }, { visibility: "PUBLIC" }] }
+    ? {
+        OR: [
+          { ownerId: actor.id },
+          { visibility: "PUBLIC" },
+          {
+            visibility: "CLASS_ONLY",
+            classGroup: { members: { some: { userId: actor.id } } },
+          },
+        ],
+      }
     : { visibility: "PUBLIC" };
 
   const [playableSets, topScores, userRecord, myScores] = await Promise.all([

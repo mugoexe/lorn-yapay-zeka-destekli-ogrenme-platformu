@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db } from "@/server/db";
 import { auth, type AuthenticatedActor } from "@/server/auth";
 import type { UserRole } from "@/features/auth/schemas";
@@ -14,22 +15,41 @@ export class AppError extends Error {
   }
 }
 
+const resolveFreshSessionActor = cache(async (): Promise<AuthenticatedActor | null> => {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return null;
+  }
+
+  const freshUser = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+    },
+  });
+
+  if (!freshUser) {
+    return null;
+  }
+
+  return {
+    id: freshUser.id,
+    name: freshUser.name,
+    email: freshUser.email,
+    role: (freshUser.role as UserRole) ?? "STUDENT",
+  };
+});
+
 export async function getOptionalActor(
   override?: AuthenticatedActor | null,
 ): Promise<AuthenticatedActor | null> {
   if (override !== undefined) {
     return override;
   }
-  const session = await auth();
-  if (!session?.user?.id) {
-    return null;
-  }
-  return {
-    id: session.user.id,
-    name: session.user.name ?? "Kullanıcı",
-    email: session.user.email ?? "",
-    role: session.user.role ?? "STUDENT",
-  };
+  return resolveFreshSessionActor();
 }
 
 export async function requireAuth(override?: AuthenticatedActor | null): Promise<AuthenticatedActor> {

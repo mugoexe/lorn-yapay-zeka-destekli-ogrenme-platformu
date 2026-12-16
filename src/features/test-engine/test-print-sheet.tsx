@@ -64,7 +64,7 @@ export function TestPrintSheet({ setTitle, questions }: TestPrintSheetProps) {
               {q.type === "TRUE_FALSE"
                 ? q.correctAnswer === "TRUE"
                   ? "Doğru"
-                  : `Yanlış (Doğrusu: ${q.pairedCandidate ?? ""})`
+                  : `Yanlış (Doğrusu: ${q.truePairAnswer ?? ""})`
                 : q.correctAnswer}
             </li>
           ))}

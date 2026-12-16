@@ -20,6 +20,7 @@ export default async function HomePage() {
       {actor ? <StudyStatsBanner stats={studyStats} /> : null}
       <LibraryView
         isAuthenticated={Boolean(actor)}
+        currentActorId={actor?.id ?? null}
         initialTab="flashcards"
         initialQuery=""
         initialSort="recent"
@@ -66,6 +67,10 @@ export default async function HomePage() {
           dontKnowCount: t.dontKnowCount,
           scorePercent: t.scorePercent,
           createdAt: t.createdAt.toISOString(),
+        }))}
+        activities={data.activities.map((a) => ({
+          ...a,
+          createdAt: a.createdAt.toISOString(),
         }))}
       />
 

@@ -177,7 +177,14 @@ export async function getLibraryViewData(
               }
             : {},
           {
-            OR: [{ ownerId: actor.id }, { visibility: "PUBLIC" }],
+            OR: [
+              { ownerId: actor.id },
+              { visibility: "PUBLIC" },
+              {
+                visibility: "CLASS_ONLY",
+                classGroup: { members: { some: { userId: actor.id } } },
+              },
+            ],
           },
         ],
       }
@@ -193,96 +200,166 @@ export async function getLibraryViewData(
         ? ({ cards: { _count: "desc" } } as const)
         : ({ updatedAt: "desc" } as const);
 
-  const [sets, folders, classes, notebooks, testAttempts] = await Promise.all([
-    db.studySet.findMany({
-      where: setWhere,
-      orderBy,
-      take: filter.take,
-      select: {
-        id: true,
-        ownerId: true,
-        title: true,
-        description: true,
-        visibility: true,
-        updatedAt: true,
-        owner: { select: { name: true } },
-        folder: { select: { id: true, name: true } },
-        _count: { select: { cards: true } },
-      },
-    }),
-    actor
-      ? db.folder.findMany({
-          where: {
-            ownerId: actor.id,
-            ...(search ? { name: { contains: search } } : {}),
-          },
-          orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
-          take: 30,
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            isPinned: true,
-            updatedAt: true,
-            _count: { select: { studySets: true, notebooks: true } },
-          },
-        })
-      : Promise.resolve([]),
-    actor
-      ? db.classGroup.findMany({
-          where: {
-            OR: [{ ownerId: actor.id }, { members: { some: { userId: actor.id } } }],
-            ...(search ? { name: { contains: search } } : {}),
-          },
-          orderBy: { updatedAt: "desc" },
-          take: 30,
-          select: {
-            id: true,
-            ownerId: true,
-            name: true,
-            description: true,
-            inviteCode: true,
-            isStudyGroup: true,
-            _count: { select: { members: true, studySets: true } },
-          },
-        })
-      : Promise.resolve([]),
-    actor
-      ? db.notebook.findMany({
-          where: {
-            ownerId: actor.id,
-            ...(search ? { title: { contains: search } } : {}),
-          },
-          orderBy: { updatedAt: "desc" },
-          take: 20,
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            updatedAt: true,
-            _count: { select: { sources: true } },
-          },
-        })
-      : Promise.resolve([]),
-    actor
-      ? db.testAttempt.findMany({
-          where: { userId: actor.id },
-          orderBy: { createdAt: "desc" },
-          take: 25,
-          select: {
-            id: true,
-            setId: true,
-            totalQuestions: true,
-            correctCount: true,
-            dontKnowCount: true,
-            scorePercent: true,
-            createdAt: true,
-            studySet: { select: { title: true } },
-          },
-        })
-      : Promise.resolve([]),
-  ]);
+  const [sets, folders, classes, notebooks, testAttempts, gameScores, studioArtifacts] =
+    await Promise.all([
+      db.studySet.findMany({
+        where: setWhere,
+        orderBy,
+        take: filter.take,
+        select: {
+          id: true,
+          ownerId: true,
+          title: true,
+          description: true,
+          visibility: true,
+          updatedAt: true,
+          owner: { select: { name: true } },
+          folder: { select: { id: true, name: true } },
+          _count: { select: { cards: true } },
+        },
+      }),
+      actor
+        ? db.folder.findMany({
+            where: {
+              ownerId: actor.id,
+              ...(search ? { name: { contains: search } } : {}),
+            },
+            orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+            take: 30,
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              isPinned: true,
+              updatedAt: true,
+              _count: { select: { studySets: true, notebooks: true } },
+            },
+          })
+        : Promise.resolve([]),
+      actor
+        ? db.classGroup.findMany({
+            where: {
+              OR: [{ ownerId: actor.id }, { members: { some: { userId: actor.id } } }],
+              ...(search ? { name: { contains: search } } : {}),
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 30,
+            select: {
+              id: true,
+              ownerId: true,
+              name: true,
+              description: true,
+              inviteCode: true,
+              isStudyGroup: true,
+              _count: { select: { members: true, studySets: true } },
+            },
+          })
+        : Promise.resolve([]),
+      actor
+        ? db.notebook.findMany({
+            where: {
+              OR: [
+                { ownerId: actor.id },
+                {
+                  visibility: "CLASS_ONLY",
+                  classGroup: { members: { some: { userId: actor.id } } },
+                },
+              ],
+              ...(search ? { title: { contains: search } } : {}),
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 20,
+            select: {
+              id: true,
+              title: true,
+              description: true,
+              updatedAt: true,
+              _count: { select: { sources: true } },
+            },
+          })
+        : Promise.resolve([]),
+      actor
+        ? db.testAttempt.findMany({
+            where: { userId: actor.id },
+            orderBy: { createdAt: "desc" },
+            take: 25,
+            select: {
+              id: true,
+              setId: true,
+              totalQuestions: true,
+              correctCount: true,
+              dontKnowCount: true,
+              scorePercent: true,
+              createdAt: true,
+              studySet: { select: { title: true } },
+            },
+          })
+        : Promise.resolve([]),
+      actor
+        ? db.gameScore.findMany({
+            where: { userId: actor.id },
+            orderBy: { createdAt: "desc" },
+            take: 15,
+            select: {
+              id: true,
+              setId: true,
+              mode: true,
+              score: true,
+              durationMs: true,
+              createdAt: true,
+              studySet: { select: { title: true } },
+            },
+          })
+        : Promise.resolve([]),
+      actor
+        ? db.studioArtifact.findMany({
+            where: { userId: actor.id },
+            orderBy: { createdAt: "desc" },
+            take: 15,
+            select: {
+              id: true,
+              notebookId: true,
+              artifactType: true,
+              title: true,
+              linkedSetId: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
-  return { filter, sets, folders, classes, notebooks, testAttempts };
+  const activities = [
+    ...testAttempts.map((t) => ({
+      id: `test-${t.id}`,
+      kind: "TEST" as const,
+      title: `${t.studySet.title} — Deneme Sınavı`,
+      subtitle: `${t.correctCount} / ${t.totalQuestions} doğru (${t.dontKnowCount} boş)`,
+      badge: `%${t.scorePercent}`,
+      href: `/sets/${t.setId}/test`,
+      createdAt: t.createdAt,
+    })),
+    ...gameScores.map((g) => ({
+      id: `game-${g.id}`,
+      kind: "GAME" as const,
+      title: `${g.studySet.title} — ${g.mode} Oyunu`,
+      subtitle: `Süre: ${(g.durationMs / 1000).toFixed(1)} sn`,
+      badge: `${g.score} Puan`,
+      href: `/sets/${g.setId}/${g.mode.toLowerCase()}`,
+      createdAt: g.createdAt,
+    })),
+    ...studioArtifacts.map((a) => ({
+      id: `studio-${a.id}`,
+      kind: "STUDIO" as const,
+      title: a.title,
+      subtitle: `AI Studio Üretimi (${a.artifactType})`,
+      badge: "Studio",
+      href: a.linkedSetId ? `/sets/${a.linkedSetId}` : `/notebooks/${a.notebookId}`,
+      createdAt: a.createdAt,
+    })),
+  ]
+    .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())
+    .slice(0, 25);
+
+  return { filter, sets, folders, classes, notebooks, testAttempts, activities };
 }
 

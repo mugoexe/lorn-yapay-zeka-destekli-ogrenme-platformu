@@ -79,13 +79,27 @@ export async function executeGlobalSearch(
           select: { id: true, name: true },
         })
       : Promise.resolve([]),
-    actor
-      ? db.notebook.findMany({
-          where: { ownerId: actor.id, title: { contains: q } },
-          take: 4,
-          select: { id: true, title: true },
-        })
-      : Promise.resolve([]),
+    db.notebook.findMany({
+      where: {
+        AND: [
+          actor
+            ? {
+                OR: [
+                  { ownerId: actor.id },
+                  { visibility: "PUBLIC" },
+                  {
+                    visibility: "CLASS_ONLY",
+                    classGroup: { members: { some: { userId: actor.id } } },
+                  },
+                ],
+              }
+            : { visibility: "PUBLIC" },
+          { title: { contains: q } },
+        ],
+      },
+      take: 4,
+      select: { id: true, title: true },
+    }),
   ]);
 
   const hits: GlobalSearchHit[] = [

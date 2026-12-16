@@ -35,7 +35,7 @@ export default async function RootLayout({
           >
             {children}
           </SidebarShell>
-          <AskLornFab />
+          <AskLornFab isAuthenticated={Boolean(actor)} />
         </ToastProvider>
       </body>
     </html>
