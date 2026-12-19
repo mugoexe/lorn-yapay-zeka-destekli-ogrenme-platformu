@@ -307,12 +307,25 @@ export function FlashcardSession({
               }
               className="relative min-h-[360px] w-full cursor-pointer rounded-2xl border border-line bg-card shadow-card transition-transform duration-500 sm:min-h-[410px]"
             >
-              {/* Ön Yüz */}
+              {/* Ön Yüz — backface-visibility + çapraz tarayıcı opaklık yedeği (Firefox/Zen uyumlu) */}
               <div
-                style={reducedMotion ? undefined : { backfaceVisibility: "hidden" }}
+                data-card-face="front"
+                aria-hidden={flipped}
+                style={
+                  reducedMotion
+                    ? undefined
+                    : {
+                        backfaceVisibility: "hidden",
+                        WebkitBackfaceVisibility: "hidden",
+                        transform: "rotateY(0deg)",
+                        opacity: flipped ? 0 : 1,
+                        transition: "opacity 0s linear 250ms",
+                      }
+                }
                 className={cn(
                   "absolute inset-0 flex flex-col justify-between p-6 sm:p-8",
-                  reducedMotion && flipped && "pointer-events-none opacity-0",
+                  flipped && "pointer-events-none",
+                  reducedMotion && flipped && "opacity-0",
                 )}
               >
                 <div className="flex items-center justify-between">
@@ -357,16 +370,25 @@ export function FlashcardSession({
                 <p className="text-center text-xs text-ink-muted">Çevirmek için tıklayın (Space)</p>
               </div>
 
-              {/* Arka Yüz */}
+              {/* Arka Yüz — backface-visibility + çapraz tarayıcı opaklık yedeği (Firefox/Zen uyumlu) */}
               <div
+                data-card-face="back"
+                aria-hidden={!flipped}
                 style={
                   reducedMotion
                     ? undefined
-                    : { backfaceVisibility: "hidden", transform: "rotateY(180deg)" }
+                    : {
+                        backfaceVisibility: "hidden",
+                        WebkitBackfaceVisibility: "hidden",
+                        transform: "rotateY(180deg)",
+                        opacity: flipped ? 1 : 0,
+                        transition: "opacity 0s linear 250ms",
+                      }
                 }
                 className={cn(
                   "absolute inset-0 flex flex-col justify-between p-6 sm:p-8",
-                  reducedMotion && !flipped && "pointer-events-none opacity-0",
+                  !flipped && "pointer-events-none",
+                  reducedMotion && !flipped && "opacity-0",
                 )}
               >
                 <div className="flex items-center justify-between">

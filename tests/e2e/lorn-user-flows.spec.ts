@@ -70,7 +70,21 @@ test.describe("Faz 9 — LORN Uçtan Uca Kullanıcı Akışları, Erişilebilirl
       }),
     ).toBeVisible();
 
+    // Ön yüz görünür, arka yüz gizli (opaklık = 0) olmalı
+    const frontFace = page.locator('[data-card-face="front"]');
+    const backFace = page.locator('[data-card-face="back"]');
+    await expect(frontFace).toHaveCSS("opacity", "1");
+    await expect(backFace).toHaveCSS("opacity", "0");
+    await expect(frontFace).toHaveAttribute("aria-hidden", "false");
+    await expect(backFace).toHaveAttribute("aria-hidden", "true");
+
     await page.keyboard.press("Space");
+    // 3B çevirme tamamlandığında yalnızca arka yüz görünür, ön yüz gizli olmalı
+    await expect(frontFace).toHaveCSS("opacity", "0");
+    await expect(backFace).toHaveCSS("opacity", "1");
+    await expect(frontFace).toHaveAttribute("aria-hidden", "true");
+    await expect(backFace).toHaveAttribute("aria-hidden", "false");
+
     await page.keyboard.press("4"); // Kolay (Easy)
     await page.keyboard.press("Space");
     await page.keyboard.press("3"); // İyi (Okay)
