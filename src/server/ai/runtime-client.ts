@@ -16,6 +16,52 @@ export interface ResolvedAiConfig {
   baseUrl: string | null;
 }
 
+export interface LocalOllamaModelInfo {
+  name: string;
+  sizeGb: string;
+  parameterSize: string;
+}
+
+export async function listLocalOllamaModels(
+  rawBaseUrl: string = "http://127.0.0.1:11434",
+): Promise<{
+  reachable: boolean;
+  baseUrl: string;
+  models: LocalOllamaModelInfo[];
+}> {
+  const baseUrl = validateAiBaseUrl(rawBaseUrl || "http://127.0.0.1:11434", "OLLAMA");
+  try {
+    const res = await fetch(`${baseUrl}/api/tags`, {
+      method: "GET",
+      signal: AbortSignal.timeout(2_500),
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      return { reachable: false, baseUrl, models: [] };
+    }
+    const payload = (await res.json()) as {
+      models?: Array<{
+        name?: string;
+        size?: number;
+        details?: { parameter_size?: string };
+      }>;
+    };
+    const models: LocalOllamaModelInfo[] = (payload.models ?? [])
+      .filter((m): m is { name: string; size?: number; details?: { parameter_size?: string } } =>
+        Boolean(m.name),
+      )
+      .map((m) => ({
+        name: m.name,
+        sizeGb: m.size ? `${(m.size / 1_073_741_824).toFixed(1)} GB` : "Yerel",
+        parameterSize: m.details?.parameter_size ?? "",
+      }));
+
+    return { reachable: true, baseUrl, models };
+  } catch {
+    return { reachable: false, baseUrl, models: [] };
+  }
+}
+
 export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiConfig> {
   const env = getEnv();
   const user = await db.user.findUnique({
@@ -44,8 +90,11 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
   }
 
   if (pref === "OLLAMA") {
-    const baseUrl = validateAiBaseUrl(user?.aiBaseUrl || "http://127.0.0.1:11434", "OLLAMA");
-    const model = customModel || "llama3.2";
+    const baseUrl = validateAiBaseUrl(
+      user?.aiBaseUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434",
+      "OLLAMA",
+    );
+    const model = customModel || env.OLLAMA_MODEL || "qwen2.5:3b";
     return {
       provider: "OLLAMA",
       usesSystemQuota: false,
@@ -70,7 +119,7 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
     };
   }
 
-  // SYSTEM varsayılan sağlayıcı
+  // SYSTEM varsayılan sağlayıcı: Gemini veya Yerel Ollama veya Deterministik Yedek
   if (env.AI_PROVIDER === "gemini" && env.GEMINI_API_KEY.trim().length > 0) {
     return {
       provider: "SYSTEM",
@@ -78,6 +127,18 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
       modelLabel: env.AI_MODEL_FAST,
       apiKey: env.GEMINI_API_KEY,
       baseUrl: null,
+    };
+  }
+
+  if (env.AI_PROVIDER === "ollama") {
+    const baseUrl = validateAiBaseUrl(env.OLLAMA_BASE_URL || "http://127.0.0.1:11434", "OLLAMA");
+    const model = env.OLLAMA_MODEL || "qwen2.5:3b";
+    return {
+      provider: "SYSTEM",
+      usesSystemQuota: true,
+      modelLabel: `ollama:${model}`,
+      apiKey: null,
+      baseUrl,
     };
   }
 
@@ -109,7 +170,9 @@ export async function invokeStructuredJsonWithConfig(
   systemInstruction: string,
   userPrompt: string,
 ): Promise<string | null> {
-  if (cfg.provider === "SYSTEM" && !cfg.apiKey) {
+  const isOllamaModel = cfg.provider === "OLLAMA" || cfg.modelLabel.startsWith("ollama:");
+
+  if (cfg.provider === "SYSTEM" && !cfg.apiKey && !isOllamaModel) {
     return null; // Deterministik yerel motor devreye girer
   }
 
@@ -128,16 +191,20 @@ export async function invokeStructuredJsonWithConfig(
     return extractCleanJsonText(response.text ?? "");
   }
 
-  if (cfg.provider === "OLLAMA" && cfg.baseUrl) {
+  if (isOllamaModel && cfg.baseUrl) {
     const model = cfg.modelLabel.replace(/^ollama:/, "");
     const res = await fetch(`${cfg.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(60_000),
       body: JSON.stringify({
         model,
         format: "json",
         stream: false,
+        options: {
+          temperature: 0.2,
+          num_ctx: 8192,
+        },
         messages: [
           { role: "system", content: systemInstruction },
           { role: "user", content: userPrompt },
@@ -160,7 +227,7 @@ export async function invokeStructuredJsonWithConfig(
     const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
       headers,
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(45_000),
       body: JSON.stringify({
         model,
         temperature: 0.2,
@@ -186,7 +253,9 @@ export async function invokeStructuredJsonWithConfig(
 export async function testAiConfigConnectivity(
   cfg: ResolvedAiConfig,
 ): Promise<{ ok: boolean; modelLabel: string; message: string }> {
-  if (cfg.provider === "SYSTEM" && !cfg.apiKey) {
+  const isOllamaModel = cfg.provider === "OLLAMA" || cfg.modelLabel.startsWith("ollama:");
+
+  if (cfg.provider === "SYSTEM" && !cfg.apiKey && !isOllamaModel) {
     return {
       ok: true,
       modelLabel: cfg.modelLabel,
@@ -194,6 +263,7 @@ export async function testAiConfigConnectivity(
     };
   }
 
+  const startedAt = Date.now();
   const probe = await invokeStructuredJsonWithConfig(
     cfg,
     'Yalnızca geçerli JSON döndür: {"status":"ok"}',
@@ -209,10 +279,10 @@ export async function testAiConfigConnectivity(
   }
 
   JSON.parse(probe);
+  const elapsedMs = Date.now() - startedAt;
   return {
     ok: true,
     modelLabel: cfg.modelLabel,
-    message: `${cfg.modelLabel} bağlantısı başarıyla doğrulandı!`,
+    message: `${cfg.modelLabel} bağlantısı başarıyla doğrulandı (${elapsedMs} ms)!`,
   };
 }
-

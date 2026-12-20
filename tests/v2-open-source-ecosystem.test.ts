@@ -9,7 +9,10 @@ import {
   updateUserAiProviderSettings,
 } from "@/features/account/service";
 import { updateAiSettingsSchema } from "@/features/account/schemas";
-import { resolveUserAiConfig } from "@/server/ai/runtime-client";
+import { parseServerEnv } from "@/server/env";
+import { listLocalOllamaModels, resolveUserAiConfig } from "@/server/ai/runtime-client";
+import { retrieveSelectedNotebookChunks } from "@/server/documents/retriever";
+import { addPastedSourceForUser } from "@/features/notebook-studio/service";
 import {
   decryptUserSecret,
   encryptUserSecret,
@@ -357,7 +360,7 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
     const webManifest = manifest();
     expect(webManifest.short_name).toBe("LORN");
     expect(webManifest.display).toBe("standalone");
-    expect(webManifest.background_color).toBe("#0A092D");
+    expect(webManifest.background_color).toBe("#14161B");
     expect(webManifest.icons?.length).toBeGreaterThanOrEqual(2);
 
     const root = process.cwd();
@@ -367,11 +370,80 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
       "desktop/main.cjs",
       "LICENSE",
       "CONTRIBUTING.md",
+      "src/components/layout/theme-switcher.tsx",
     ]) {
       expect(fs.existsSync(path.join(root, relPath)), `${relPath} mevcut olmalı`).toBe(true);
     }
 
     const swContent = fs.readFileSync(path.join(root, "public/sw.js"), "utf8");
     expect(swContent).toContain("SKIP_WAITING");
+  });
+
+  it("v2.1 — Tam kitap Okapi BM25 + Türkçe kök eşleşmesi, çoklu kaynak dengesi ve 4 göz konforu teması çalışır", async () => {
+    // AI_PROVIDER='ollama' ortam şeması doğrulaması
+    const parsedEnv = parseServerEnv({
+      NODE_ENV: "test",
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+      DATABASE_URL: "file:./dev.db",
+      AUTH_SECRET: "lorn-test-secret-key-at-least-32-characters-long",
+      AI_PROVIDER: "ollama",
+      OLLAMA_BASE_URL: "http://127.0.0.1:11434",
+      OLLAMA_MODEL: "qwen2.5:3b",
+    });
+    expect(parsedEnv.AI_PROVIDER).toBe("ollama");
+    expect(parsedEnv.OLLAMA_MODEL).toBe("qwen2.5:3b");
+
+    // SSRF koruması listLocalOllamaModels üzerinde de geçerli olmalı
+    await expect(listLocalOllamaModels("http://169.254.169.254:11434")).rejects.toThrow();
+
+    // Türkçe çekim eki almış sorgunun ("entropinin", "gradyanların") Okapi BM25 ile doğru kaynağı en üste taşıması
+    const tag = `${Date.now()}-bm25`;
+    const student = await registerUser({
+      name: "BM25 Test Öğrenci",
+      email: `v21-bm25-${tag}@lorn.test`,
+      password: "Password123!",
+      role: "STUDENT",
+    });
+
+    const nb = await createNotebookForUser({ title: "Çoklu Kaynak BM25 Defteri" }, student);
+    await addPastedSourceForUser(
+      {
+        notebookId: nb.id,
+        title: "Kaynak-A-Optimizasyon.txt",
+        content:
+          "Gradyan inişi algoritması kayıp fonksiyonunun türevini hesaplayarak ağırlıkları günceller.",
+        sourceType: "TEXT",
+      },
+      student,
+    );
+    await addPastedSourceForUser(
+      {
+        notebookId: nb.id,
+        title: "Kaynak-B-Termodinamik.txt",
+        content:
+          "Entropi kapalı bir termodinamik sistemdeki düzensizlik ve enerji dağılım ölçüsüdür.",
+        sourceType: "TEXT",
+      },
+      student,
+    );
+
+    // Özet modunda (sorgusuz) her iki seçili kaynaktan da dengeli parça gelmeli
+    const balanced = await retrieveSelectedNotebookChunks({ notebookId: nb.id, topK: 4 });
+    const distinctSources = new Set(balanced.map((c) => c.sourceTitle));
+    expect(distinctSources.size).toBe(2);
+
+    // Türkçe ek almış "gradyanların türevleriyle" sorgusu Kaynak-A'yı 1. sıraya getirmeli
+    const ranked = await retrieveSelectedNotebookChunks({
+      notebookId: nb.id,
+      query: "gradyanların türevleriyle ağırlık güncellemesi",
+      topK: 2,
+    });
+    expect(ranked[0]?.sourceTitle).toBe("Kaynak-A-Optimizasyon.txt");
+
+    // 4 Göz konforu temasının tamamı globals.css içinde tanımlı olmalı
+    const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+    for (const themeId of ["slate", "sepia", "light", "midnight"]) {
+      expect(css).toContain(`data-theme="${themeId}"`);
+    }
   });
 });

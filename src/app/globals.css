@@ -2,36 +2,119 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg-primary: #0a092d;
-  --bg-surface: #13142b;
-  --bg-surface-elevated: #1a1d3b;
-  --bg-card: #2e3856;
-  --bg-card-hover: #384468;
-  --bg-studio: #1e1f24;
-  --bg-studio-tile: #282a36;
-  --accent-primary: #4255ff;
-  --accent-hover: #5869ff;
-  --accent-subtle: rgba(66, 85, 255, 0.16);
-  --status-easy: #18ae79;
-  --status-warn: #f59e0b;
-  --status-repeat: #ff725b;
-  --text-primary: #f6f7fb;
-  --text-muted: #939bb4;
-  --border-line: rgba(147, 155, 180, 0.18);
+/* ============================================================================
+   LORN v2.1 — Göz Konforu (Eye-Comfort) Çoklu Tema Sistemi
+   Varsayılan: "slate" (Mavi ışık parlaması azaltılmış yumuşak grafit gece modu)
+   Seçenekler: "slate" | "sepia" | "light" | "midnight"
+   ============================================================================ */
+
+:root,
+html[data-theme="slate"] {
+  color-scheme: dark;
+  --c-canvas: 20 22 27;
+  --c-surface: 26 29 36;
+  --c-surface-elevated: 32 36 45;
+  --c-card: 38 43 54;
+  --c-card-hover: 46 52 66;
+  --c-studio: 24 27 34;
+  --c-studio-tile: 33 37 47;
+  --c-accent: 92 124 250;
+  --c-accent-hover: 116 143 252;
+  --accent-subtle: rgba(92, 124, 250, 0.14);
+  --c-status-easy: 32 178 124;
+  --c-status-warn: 234 162 33;
+  --c-status-repeat: 235 106 88;
+  --c-ink: 229 232 239;
+  --c-ink-muted: 154 162 178;
+  --c-on-accent: 255 255 255;
+  --c-line: 49 55 70;
+  --shadow-card: 0 8px 24px -8px rgba(8, 10, 15, 0.45);
+  --shadow-glow: 0 2px 10px -2px rgba(92, 124, 250, 0.22);
+}
+
+/* Sıcak Okuma / Sepya (Uzun süreli PDF ve kart çalışması için sıfır parlama) */
+html[data-theme="sepia"] {
+  color-scheme: light;
+  --c-canvas: 244 239 228;
+  --c-surface: 237 231 218;
+  --c-surface-elevated: 249 245 236;
+  --c-card: 253 250 243;
+  --c-card-hover: 239 233 219;
+  --c-studio: 239 234 222;
+  --c-studio-tile: 251 248 240;
+  --c-accent: 59 86 204;
+  --c-accent-hover: 46 71 180;
+  --accent-subtle: rgba(59, 86, 204, 0.11);
+  --c-status-easy: 19 132 88;
+  --c-status-warn: 180 104 10;
+  --c-status-repeat: 198 58 43;
+  --c-ink: 35 37 43;
+  --c-ink-muted: 96 100 112;
+  --c-on-accent: 255 255 255;
+  --c-line: 214 207 192;
+  --shadow-card: 0 6px 20px -8px rgba(62, 52, 36, 0.12);
+  --shadow-glow: 0 2px 8px -2px rgba(59, 86, 204, 0.18);
+}
+
+/* Ferah Gündüz (Aydınlık ortamlarda yüksek okunabilirlikli akademik açık tema) */
+html[data-theme="light"] {
+  color-scheme: light;
+  --c-canvas: 244 246 250;
+  --c-surface: 255 255 255;
+  --c-surface-elevated: 248 250 253;
+  --c-card: 255 255 255;
+  --c-card-hover: 240 244 250;
+  --c-studio: 241 244 249;
+  --c-studio-tile: 255 255 255;
+  --c-accent: 59 91 219;
+  --c-accent-hover: 47 76 196;
+  --accent-subtle: rgba(59, 91, 219, 0.1);
+  --c-status-easy: 18 135 90;
+  --c-status-warn: 184 107 11;
+  --c-status-repeat: 204 56 43;
+  --c-ink: 24 29 38;
+  --c-ink-muted: 88 97 116;
+  --c-on-accent: 255 255 255;
+  --c-line: 221 226 236;
+  --shadow-card: 0 6px 20px -8px rgba(15, 23, 42, 0.08);
+  --shadow-glow: 0 2px 8px -2px rgba(59, 91, 219, 0.18);
+}
+
+/* Klasik Lacivert (Yumuşatılmış Quizlet Gece Modu) */
+html[data-theme="midnight"] {
+  color-scheme: dark;
+  --c-canvas: 14 15 38;
+  --c-surface: 21 23 48;
+  --c-surface-elevated: 28 31 62;
+  --c-card: 39 48 74;
+  --c-card-hover: 49 60 92;
+  --c-studio: 27 29 38;
+  --c-studio-tile: 36 39 52;
+  --c-accent: 82 103 248;
+  --c-accent-hover: 102 121 252;
+  --accent-subtle: rgba(82, 103, 248, 0.15);
+  --c-status-easy: 28 174 121;
+  --c-status-warn: 238 158 24;
+  --c-status-repeat: 238 108 88;
+  --c-ink: 236 239 246;
+  --c-ink-muted: 152 161 186;
+  --c-on-accent: 255 255 255;
+  --c-line: 54 64 96;
+  --shadow-card: 0 10px 28px -8px rgba(4, 5, 24, 0.5);
+  --shadow-glow: 0 2px 12px -2px rgba(82, 103, 248, 0.25);
 }
 
 @layer base {
   html {
-    color-scheme: dark;
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
+    background-color: rgb(var(--c-canvas));
+    color: rgb(var(--c-ink));
   }
 
   body {
-    @apply bg-canvas text-ink antialiased selection:bg-accent selection:text-ink;
+    @apply bg-canvas text-ink antialiased selection:bg-accent selection:text-ink-on;
     min-height: 100vh;
     overflow-x: hidden;
+    line-height: 1.6;
   }
 
   *:focus-visible {
@@ -69,4 +152,3 @@
     margin: 0 !important;
   }
 }
-

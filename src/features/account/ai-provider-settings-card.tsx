@@ -2,8 +2,18 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Cpu, KeyRound, Loader2, PlugZap, Save } from "lucide-react";
 import {
+  CheckCircle2,
+  Cpu,
+  HardDriveDownload,
+  KeyRound,
+  Loader2,
+  PlugZap,
+  RefreshCw,
+  Save,
+} from "lucide-react";
+import {
+  discoverLocalOllamaModelsAction,
   updateUserAiSettingsAction,
   verifyUserAiSettingsAction,
 } from "@/features/account/actions";
@@ -22,6 +32,12 @@ interface AiProviderSettingsCardProps {
   initialKeyHint: string | null;
 }
 
+interface DiscoveredOllamaModel {
+  name: string;
+  sizeGb: string;
+  parameterSize: string;
+}
+
 const PROVIDER_CARDS: Array<{
   key: ProviderOption;
   title: string;
@@ -32,21 +48,21 @@ const PROVIDER_CARDS: Array<{
   {
     key: "SYSTEM",
     title: "LORN Yerleşik Motor",
-    subtitle: "Sunucu varsayılanı (kurulum gerektirmez, çevrimdışı uyumlu)",
-    defaultModel: "gemini-2.5-flash",
+    subtitle: "Sunucu varsayılanı (kurulu yerel model veya çevrimdışı motor)",
+    defaultModel: "qwen2.5:3b",
+  },
+  {
+    key: "OLLAMA",
+    title: "Yerel Ollama (100% Çevrimdışı)",
+    subtitle: "Bilgisayarınızdaki ekran kartında çalışan açık kaynak LLM (Qwen 2.5, Llama 3.2)",
+    defaultModel: "qwen2.5:3b",
+    defaultUrl: "http://127.0.0.1:11434",
   },
   {
     key: "GEMINI_BYOK",
     title: "Google Gemini (Kendi Anahtarın)",
     subtitle: "Google AI Studio API anahtarınla günlük kota sınırı olmadan çalış",
     defaultModel: "gemini-2.5-flash",
-  },
-  {
-    key: "OLLAMA",
-    title: "Yerel Ollama (100% Çevrimdışı)",
-    subtitle: "Bilgisayarındaki açık kaynak LLM (Llama 3.2, Qwen 2.5, Gemma 3)",
-    defaultModel: "llama3.2",
-    defaultUrl: "http://127.0.0.1:11434",
   },
   {
     key: "OPENAI_COMPAT",
@@ -79,14 +95,40 @@ export function AiProviderSettingsCard({
   const [testing, setTesting] = React.useState(false);
   const [testResult, setTestResult] = React.useState<string | null>(null);
 
+  const [scanningOllama, setScanningOllama] = React.useState(false);
+  const [ollamaReachable, setOllamaReachable] = React.useState<boolean | null>(null);
+  const [ollamaModels, setOllamaModels] = React.useState<DiscoveredOllamaModel[]>([]);
+
   const selectedMeta = PROVIDER_CARDS.find((p) => p.key === provider) ?? PROVIDER_CARDS[0]!;
+
+  const scanLocalOllama = React.useCallback(async (targetUrl?: string) => {
+    setScanningOllama(true);
+    const res = await discoverLocalOllamaModelsAction(targetUrl || "http://127.0.0.1:11434");
+    setScanningOllama(false);
+    if (res.ok && res.data) {
+      setOllamaReachable(res.data.reachable);
+      setOllamaModels(res.data.models);
+      if (res.data.models.length > 0) {
+        setModel((prev) => prev || res.data!.models[0]!.name);
+      }
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (provider === "OLLAMA") {
+      void scanLocalOllama(baseUrl || "http://127.0.0.1:11434");
+    }
+  }, [provider, baseUrl, scanLocalOllama]);
 
   function handleSelectProvider(next: ProviderOption) {
     setProvider(next);
     setTestResult(null);
     const meta = PROVIDER_CARDS.find((p) => p.key === next);
-    if (meta?.defaultUrl && !baseUrl) {
+    if (meta?.defaultUrl) {
       setBaseUrl(meta.defaultUrl);
+    }
+    if (next === "OLLAMA" && !model) {
+      setModel("qwen2.5:3b");
     }
   }
 
@@ -152,16 +194,16 @@ export function AiProviderSettingsCard({
           <div className="flex items-center gap-2">
             <Cpu className="h-5 w-5 text-accent" />
             <h2 className="text-lg font-bold text-ink">
-              Yapay Zekâ Motoru Seçimi (BYOK & Yerel Ollama)
+              Yapay Zekâ Motoru Seçimi (Yerel Ollama & BYOK)
             </h2>
           </div>
           <Badge variant="accent">AES-256-GCM Şifreli Kasa</Badge>
         </div>
 
         <p className="text-xs text-ink-muted">
-          Açık kaynak özgürlüğü: Kendi Google Gemini / OpenAI / Groq API anahtarınızı veya
-          bilgisayarınızda çalışan yerel <strong>Ollama</strong> modelini bağlayarak günlük kota
-          sınırı olmadan çalışabilirsiniz.
+          Bilgisayarınızda çalışan yerel <strong>Ollama</strong> modelini veya kendi Google Gemini /
+          OpenAI / Groq API anahtarınızı bağlayarak Not Defteri özetlerini ve 8 Studio aracını gerçek
+          büyük dil modelleriyle çalıştırabilirsiniz.
         </p>
 
         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -203,6 +245,62 @@ export function AiProviderSettingsCard({
                   placeholder={selectedMeta.defaultUrl}
                   aria-label="AI Servis URL"
                 />
+              </div>
+            ) : null}
+
+            {provider === "OLLAMA" ? (
+              <div className="space-y-2 rounded-xl border border-line bg-card p-3.5 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                    <HardDriveDownload className="h-4 w-4 text-status-easy" />
+                    <span>Bilgisayarınızdaki Kurulu Yerel Modeller</span>
+                    {ollamaReachable === true ? (
+                      <Badge variant="success">Ollama Aktif ({ollamaModels.length} model)</Badge>
+                    ) : ollamaReachable === false ? (
+                      <Badge variant="default">Servis Bekleniyor</Badge>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void scanLocalOllama(baseUrl || "http://127.0.0.1:11434")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-card-hover"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${scanningOllama ? "animate-spin" : ""}`} />
+                    <span>Yerel Modelleri Tara</span>
+                  </button>
+                </div>
+
+                {ollamaModels.length > 0 ? (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {ollamaModels.map((m) => {
+                      const active = model.trim() === m.name;
+                      return (
+                        <button
+                          key={m.name}
+                          type="button"
+                          onClick={() => setModel(m.name)}
+                          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                            active
+                              ? "border-accent bg-accent text-ink-on"
+                              : "border-line bg-surface text-ink hover:border-accent"
+                          }`}
+                        >
+                          <span>{m.name}</span>
+                          <span className="text-[10px] opacity-80">
+                            {m.parameterSize ? `${m.parameterSize} • ` : ""}
+                            {m.sizeGb}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">
+                    {ollamaReachable === false
+                      ? "Yerel Ollama servisine (127.0.0.1:11434) şu an ulaşılamadı. Servis başladığında burada kurulu modeller listelenir."
+                      : "Henüz indirilmiş yerel model algılanmadı."}
+                  </p>
+                )}
               </div>
             ) : null}
 
@@ -275,4 +373,3 @@ export function AiProviderSettingsCard({
     </Card>
   );
 }
-

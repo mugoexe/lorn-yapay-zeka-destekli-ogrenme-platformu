@@ -9,6 +9,7 @@ import {
   validateAiBaseUrl,
 } from "@/server/security/secret-vault";
 import {
+  listLocalOllamaModels,
   resolveUserAiConfig,
   testAiConfigConnectivity,
 } from "@/server/ai/runtime-client";
@@ -148,6 +149,14 @@ export async function updateUserAiProviderSettings(
   });
 
   return updated;
+}
+
+export async function discoverLocalOllamaModelsForUser(
+  rawBaseUrl?: string,
+  actorOverride?: AuthenticatedActor,
+) {
+  await requireAuth(actorOverride);
+  return listLocalOllamaModels(rawBaseUrl || "http://127.0.0.1:11434");
 }
 
 export async function verifyUserAiProviderSettings(actorOverride?: AuthenticatedActor) {

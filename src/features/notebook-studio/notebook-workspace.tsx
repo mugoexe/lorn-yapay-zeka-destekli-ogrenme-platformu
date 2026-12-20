@@ -261,7 +261,7 @@ export function NotebookWorkspace({
               messages.map((msg) =>
                 msg.role === "USER" ? (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl bg-accent px-4 py-2.5 text-sm font-medium text-ink">
+                    <div className="max-w-[85%] rounded-2xl bg-accent px-4 py-2.5 text-sm font-medium text-ink-on">
                       {msg.content}
                     </div>
                   </div>
@@ -356,7 +356,7 @@ export function NotebookWorkspace({
                 type="submit"
                 disabled={busyMode !== null || question.trim().length < 3 || selectedCount === 0}
                 aria-label="Soruyu gönder"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-accent text-ink transition-opacity disabled:opacity-40"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-accent text-ink-on transition-opacity disabled:opacity-40"
               >
                 {busyMode === "QA" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

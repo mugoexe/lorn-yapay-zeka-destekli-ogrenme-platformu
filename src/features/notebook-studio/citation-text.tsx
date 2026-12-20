@@ -36,7 +36,7 @@ function renderInlineSegments(
             type="button"
             title={`${found.sourceTitle} — Sayfa ${found.pageNumber}`}
             onClick={() => onSelectCitation(found)}
-            className="mx-0.5 inline-flex min-w-[22px] items-center justify-center rounded-md border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums text-accent transition-colors hover:bg-accent hover:text-ink"
+            className="mx-0.5 inline-flex min-w-[22px] items-center justify-center rounded-md border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums text-accent transition-colors hover:bg-accent hover:text-ink-on"
           >
             {refNum}
           </button>

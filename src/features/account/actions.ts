@@ -5,6 +5,7 @@ import { signOut } from "@/server/auth";
 import { AppError } from "@/server/auth/guards";
 import {
   deleteUserAccountKvkk,
+  discoverLocalOllamaModelsForUser,
   updateUserAiProviderSettings,
   updateUserProfile,
   verifyUserAiProviderSettings,
@@ -34,6 +35,18 @@ export async function updateUserAiSettingsAction(rawInput: unknown) {
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "AI sağlayıcı ayarları kaydedilemedi." };
+  }
+}
+
+export async function discoverLocalOllamaModelsAction(rawBaseUrl?: string) {
+  try {
+    const data = await discoverLocalOllamaModelsForUser(rawBaseUrl);
+    return { ok: true, data };
+  } catch (err) {
+    if (err instanceof AppError) {
+      return { ok: false, error: err.message };
+    }
+    return { ok: false, error: "Yerel Ollama servisi taranamadı." };
   }
 }
 

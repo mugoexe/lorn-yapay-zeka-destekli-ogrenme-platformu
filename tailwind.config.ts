@@ -10,42 +10,43 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "var(--bg-primary)",
+        canvas: "rgb(var(--c-canvas) / <alpha-value>)",
         surface: {
-          DEFAULT: "var(--bg-surface)",
-          elevated: "var(--bg-surface-elevated)",
+          DEFAULT: "rgb(var(--c-surface) / <alpha-value>)",
+          elevated: "rgb(var(--c-surface-elevated) / <alpha-value>)",
         },
         card: {
-          DEFAULT: "var(--bg-card)",
-          hover: "var(--bg-card-hover)",
+          DEFAULT: "rgb(var(--c-card) / <alpha-value>)",
+          hover: "rgb(var(--c-card-hover) / <alpha-value>)",
         },
         studio: {
-          DEFAULT: "var(--bg-studio)",
-          tile: "var(--bg-studio-tile)",
+          DEFAULT: "rgb(var(--c-studio) / <alpha-value>)",
+          tile: "rgb(var(--c-studio-tile) / <alpha-value>)",
         },
         accent: {
-          DEFAULT: "var(--accent-primary)",
-          hover: "var(--accent-hover)",
+          DEFAULT: "rgb(var(--c-accent) / <alpha-value>)",
+          hover: "rgb(var(--c-accent-hover) / <alpha-value>)",
           subtle: "var(--accent-subtle)",
         },
         status: {
-          easy: "var(--status-easy)",
-          warn: "var(--status-warn)",
-          repeat: "var(--status-repeat)",
+          easy: "rgb(var(--c-status-easy) / <alpha-value>)",
+          warn: "rgb(var(--c-status-warn) / <alpha-value>)",
+          repeat: "rgb(var(--c-status-repeat) / <alpha-value>)",
         },
         ink: {
-          DEFAULT: "var(--text-primary)",
-          muted: "var(--text-muted)",
+          DEFAULT: "rgb(var(--c-ink) / <alpha-value>)",
+          muted: "rgb(var(--c-ink-muted) / <alpha-value>)",
+          on: "rgb(var(--c-on-accent) / <alpha-value>)",
         },
-        line: "var(--border-line)",
+        line: "rgb(var(--c-line) / <alpha-value>)",
       },
       borderRadius: {
         xl: "0.875rem",
         "2xl": "1.125rem",
       },
       boxShadow: {
-        card: "0 12px 32px -8px rgba(4, 5, 24, 0.65)",
-        glow: "0 0 24px -4px rgba(66, 85, 255, 0.45)",
+        card: "var(--shadow-card)",
+        glow: "var(--shadow-glow)",
       },
     },
   },
@@ -53,4 +54,3 @@ const config: Config = {
 };
 
 export default config;
-

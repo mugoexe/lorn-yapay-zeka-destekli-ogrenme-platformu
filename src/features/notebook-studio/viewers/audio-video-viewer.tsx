@@ -92,7 +92,7 @@ export function AudioOverviewPlayer({ data }: { data: StudioAudioOverviewOutput 
               }}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs font-bold tabular-nums",
-                rate === r ? "bg-accent text-ink" : "bg-card text-ink-muted hover:text-ink",
+                rate === r ? "bg-accent text-ink-on" : "bg-card text-ink-muted hover:text-ink",
               )}
             >
               {r}x
@@ -242,7 +242,7 @@ export function VideoOverviewPlayer({ data }: { data: StudioVideoOverviewOutput 
               onClick={() => setRate(r)}
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs font-bold tabular-nums",
-                rate === r ? "bg-accent text-ink" : "bg-card text-ink-muted",
+                rate === r ? "bg-accent text-ink-on" : "bg-card text-ink-muted",
               )}
             >
               {r}x

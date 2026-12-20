@@ -288,7 +288,9 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
   await instPage.getByRole("button", { name: "+ Materyal Ata" }).click();
   await instPage.getByLabel("Materyal seç").selectOption({ label: sharedSetTitle });
   await instPage.getByRole("button", { name: "Sınıfa Ata" }).click();
-  await instPage.waitForTimeout(400);
+  // Atama sunucu eyleminin tamamlanmasını bekle (sabit gecikme yerine görünür sonuç)
+  await expect(instPage.getByText(sharedSetTitle).first()).toBeVisible();
+  await instPage.waitForLoadState("networkidle");
 
   // Öğrenci davet koduyla katılır ve /library ekranında bu seti arar
   await page.goto("/classes");
@@ -299,7 +301,9 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
   await page.goto("/library");
   const studentSeesClassSetInLibrary = await page
     .getByText(sharedSetTitle)
-    .isVisible()
+    .first()
+    .waitFor({ state: "visible", timeout: 8_000 })
+    .then(() => true)
     .catch(() => false);
   if (!studentSeesClassSetInLibrary) {
     findings.push({

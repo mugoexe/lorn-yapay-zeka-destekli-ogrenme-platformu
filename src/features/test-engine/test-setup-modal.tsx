@@ -59,7 +59,7 @@ export function TestSetupModal({
       <form onSubmit={handleStart} className="space-y-4">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-ink shadow-glow">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-ink-on shadow-glow">
               <FileCheck2 className="h-5 w-5" />
             </div>
             <div>

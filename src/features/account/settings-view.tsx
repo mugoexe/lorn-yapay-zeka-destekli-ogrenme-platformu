@@ -2,13 +2,18 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Download, Save, Settings, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Download, Eye, Save, Settings, Trash2 } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import {
   deleteUserAccountKvkkAction,
   updateUserProfileAction,
 } from "@/features/account/actions";
 import { AiProviderSettingsCard } from "@/features/account/ai-provider-settings-card";
+import {
+  applyLornTheme,
+  LORN_THEMES,
+  type LornThemeId,
+} from "@/components/layout/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,6 +50,15 @@ export function SettingsView({ profile }: SettingsViewProps) {
 
   const [name, setName] = React.useState(profile.name);
   const [saving, setSaving] = React.useState(false);
+  const [activeTheme, setActiveTheme] = React.useState<LornThemeId>("slate");
+
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    const current = document.documentElement.dataset.theme as LornThemeId | undefined;
+    if (current && LORN_THEMES.some((t) => t.id === current)) {
+      setActiveTheme(current);
+    }
+  }, []);
 
   const [confirmText, setConfirmText] = React.useState("");
   const [deleting, setDeleting] = React.useState(false);
@@ -156,6 +170,51 @@ export function SettingsView({ profile }: SettingsViewProps) {
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card className="p-6">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-accent" />
+              <h2 className="text-lg font-bold text-ink">Görünüm ve Göz Konforu Teması</h2>
+            </div>
+            <Badge variant="default">Göz Yormayan Okuma Modları</Badge>
+          </div>
+          <p className="text-xs text-ink-muted">
+            Uzun çalışma seanslarında göz yorgunluğunu önlemek için düşük mavi ışıklı{" "}
+            <strong>Yumuşak Gece</strong>, kâğıt dokulu <strong>Sıcak Sepya</strong> veya{" "}
+            <strong>Ferah Gündüz</strong> temaları arasında geçiş yapabilirsiniz (üst çubuktan da her
+            an değiştirebilirsiniz).
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {LORN_THEMES.map((opt) => {
+              const selected = activeTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTheme(opt.id);
+                    applyLornTheme(opt.id);
+                    notify(`"${opt.name}" teması uygulandı.`, "info");
+                  }}
+                  className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-colors ${
+                    selected
+                      ? "border-accent bg-accent-subtle"
+                      : "border-line bg-surface hover:bg-card"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-ink">{opt.name}</span>
+                    {selected ? <Check className="h-3.5 w-3.5 text-accent" /> : null}
+                  </div>
+                  <span className="mt-1 text-[10px] font-semibold text-accent">{opt.badge}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </Card>
 
       <AiProviderSettingsCard

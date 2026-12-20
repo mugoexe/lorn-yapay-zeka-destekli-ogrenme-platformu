@@ -17,8 +17,10 @@ export const serverEnvSchema = z
     AUTH_SECRET: z
       .string()
       .min(32, "AUTH_SECRET güvenlik nedeniyle en az 32 karakter olmalıdır"),
-    AI_PROVIDER: z.enum(["gemini", "local"]).default("local"),
+    AI_PROVIDER: z.enum(["gemini", "ollama", "local"]).default("local"),
     GEMINI_API_KEY: z.string().optional().default(""),
+    OLLAMA_BASE_URL: z.string().url().optional().default("http://127.0.0.1:11434"),
+    OLLAMA_MODEL: z.string().min(1).optional().default("qwen2.5:3b"),
     AI_MODEL_FAST: z.string().min(1).default("gemini-2.5-flash"),
     AI_EMBEDDING_MODEL: z.string().min(1).default("text-embedding-004"),
     AI_DAILY_QUOTA: z.coerce.number().int().min(1).max(10000).default(50),
@@ -44,6 +46,8 @@ const KNOWN_ENV_KEYS = [
   "AUTH_SECRET",
   "AI_PROVIDER",
   "GEMINI_API_KEY",
+  "OLLAMA_BASE_URL",
+  "OLLAMA_MODEL",
   "AI_MODEL_FAST",
   "AI_EMBEDDING_MODEL",
   "AI_DAILY_QUOTA",

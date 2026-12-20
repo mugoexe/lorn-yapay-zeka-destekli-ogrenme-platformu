@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { GlobalSearchBox } from "@/components/layout/global-search-box";
+import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { PwaInstallButton } from "@/components/pwa/pwa-manager";
 import { createFolderAction } from "@/features/library/actions";
 import { logoutUserAction } from "@/features/auth/actions";
@@ -145,7 +146,7 @@ export function SidebarShell({
             <Menu className="h-5 w-5" />
           </button>
           <Link href="/library" className="flex items-center gap-2.5 font-bold tracking-tight">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-ink shadow-glow">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-ink-on shadow-glow">
               L
             </span>
             <span className="text-lg font-extrabold tracking-wide">{tr.brand.name}</span>
@@ -161,10 +162,11 @@ export function SidebarShell({
             <Sparkles className="h-3.5 w-3.5 text-accent" />
             {tr.topbar.studioModeBadge}
           </Badge>
+          <ThemeSwitcher />
           <Link
             href={actor ? "/sets/new" : "/login"}
             aria-label={tr.topbar.quickCreate}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-accent text-ink shadow-glow transition-colors hover:bg-accent-hover"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-accent text-ink-on shadow-glow transition-colors hover:bg-accent-hover"
           >
             <Plus className="h-5 w-5" />
           </Link>
@@ -240,7 +242,7 @@ export function SidebarShell({
                         <span
                           aria-label={`${unreadNotificationCount} okunmamış bildirim`}
                           className={cn(
-                            "inline-flex min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-ink",
+                            "inline-flex min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-ink-on",
                             collapsed && "lg:hidden",
                           )}
                         >

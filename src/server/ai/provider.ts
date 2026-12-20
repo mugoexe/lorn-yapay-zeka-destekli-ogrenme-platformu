@@ -21,12 +21,14 @@ import {
   type PromptChunkContext,
 } from "@/server/ai/prompts/notebook";
 
-export const groundedAiOutputSchema = z
-  .object({
-    answerMarkdown: z.string().min(1).max(16_000),
-    usedCitationIndices: z.array(z.number().int().min(1).max(30)).max(20),
-  })
-  .strict();
+export const groundedAiOutputSchema = z.object({
+  answerMarkdown: z.string().min(1).max(16_000),
+  usedCitationIndices: z
+    .array(z.coerce.number().int().min(1).max(30))
+    .max(20)
+    .optional()
+    .default([]),
+});
 
 export interface CitationItem {
   index: number;
@@ -164,6 +166,55 @@ function buildLocalDeterministicQa(
   };
 }
 
+function hasAnyRootOverlapWithChunks(
+  question: string,
+  chunks: readonly PromptChunkContext[],
+): boolean {
+  const qTokens = tokenizeQuery(question);
+  if (qTokens.length === 0) return true;
+  const roots = qTokens.map((t) => (t.length >= 6 ? t.slice(0, 5) : t));
+  return chunks.some((chunk) => {
+    const lower = sanitizeUntrustedChunkText(chunk.content).toLocaleLowerCase("tr-TR");
+    return roots.some((r) => lower.includes(r));
+  });
+}
+
+function normalizeModelCitations(
+  rawAnswer: string,
+  rawIndices: readonly number[],
+  chunks: readonly PromptChunkContext[],
+  mode: "SUMMARY" | "QA",
+): { answerMarkdown: string; usedCitationIndices: number[] } {
+  const maxRef = chunks.length;
+  const extractedFromText: number[] = [];
+  const regex = /\[(\d+)\]/g;
+  let match = regex.exec(rawAnswer);
+  while (match) {
+    const num = Number(match[1]);
+    if (num >= 1 && num <= maxRef) {
+      extractedFromText.push(num);
+    }
+    match = regex.exec(rawAnswer);
+  }
+
+  const validDeclared = rawIndices.filter((n) => n >= 1 && n <= maxRef);
+  const merged = Array.from(new Set([...extractedFromText, ...validDeclared]));
+
+  let finalMarkdown = rawAnswer.trim();
+  if (merged.length === 0 && mode === "SUMMARY" && maxRef >= 1) {
+    finalMarkdown = `${finalMarkdown} [1]`;
+    merged.push(1);
+  } else if (extractedFromText.length === 0 && merged.length > 0) {
+    const tags = merged.map((n) => `[${n}]`).join(" ");
+    finalMarkdown = `${finalMarkdown} ${tags}`;
+  }
+
+  return {
+    answerMarkdown: finalMarkdown,
+    usedCitationIndices: merged,
+  };
+}
+
 function mapUsedCitations(
   chunks: readonly PromptChunkContext[],
   usedIndices: readonly number[],
@@ -232,21 +283,36 @@ export async function generateGroundedNotebookResponse(params: {
       ? `${xmlContext}\n\nYukarıdaki kaynaklardan kapsamlı ve atıflı bir ders özeti çıkar.`
       : `${xmlContext}\n\nKullanıcı Sorusu: ${params.question ?? ""}`;
 
-  try {
-    const rawJsonText = await invokeStructuredJsonWithConfig(aiCfg, sys, prompt);
-    if (rawJsonText) {
-      validatedOutput = groundedAiOutputSchema.parse(JSON.parse(rawJsonText));
-    } else {
+  // Kaynak dışı soru koruması: Seçili kaynaklarla hiçbir kök/kavram örtüşmesi yoksa sıfır halüsinasyon yanıtı dön
+  if (params.mode === "QA" && !hasAnyRootOverlapWithChunks(params.question ?? "", params.chunks)) {
+    validatedOutput = {
+      answerMarkdown:
+        "Seçili kaynaklarda bu soruya ilişkin doğrulanabilir bir bilgi bulunamadı. Sol panelden ilgili ders kaynağının seçili olduğundan emin olun.",
+      usedCitationIndices: [],
+    };
+  } else {
+    try {
+      const rawJsonText = await invokeStructuredJsonWithConfig(aiCfg, sys, prompt);
+      if (rawJsonText) {
+        const parsed = groundedAiOutputSchema.parse(JSON.parse(rawJsonText));
+        validatedOutput = normalizeModelCitations(
+          parsed.answerMarkdown,
+          parsed.usedCitationIndices,
+          params.chunks,
+          params.mode,
+        );
+      } else {
+        validatedOutput =
+          params.mode === "SUMMARY"
+            ? buildLocalDeterministicSummary(params.chunks)
+            : buildLocalDeterministicQa(params.question ?? "", params.chunks);
+      }
+    } catch {
       validatedOutput =
         params.mode === "SUMMARY"
           ? buildLocalDeterministicSummary(params.chunks)
           : buildLocalDeterministicQa(params.question ?? "", params.chunks);
     }
-  } catch {
-    validatedOutput =
-      params.mode === "SUMMARY"
-        ? buildLocalDeterministicSummary(params.chunks)
-        : buildLocalDeterministicQa(params.question ?? "", params.chunks);
   }
 
   setCachedAiResponse(cacheKey, validatedOutput);

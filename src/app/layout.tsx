@@ -25,8 +25,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0A092D",
+  themeColor: "#14161B",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('lorn-theme')||'slate';if(['slate','sepia','light','midnight'].indexOf(t)===-1)t='slate';document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t!=='sepia'&&t!=='light');}catch(e){}})();`;
 
 export default async function RootLayout({
   children,
@@ -40,7 +42,10 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang="tr" className="dark">
+    <html lang="tr" data-theme="slate" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <ToastProvider>
           <SidebarShell
