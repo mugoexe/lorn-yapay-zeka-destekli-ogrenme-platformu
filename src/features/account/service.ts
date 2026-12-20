@@ -4,7 +4,17 @@ import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import { AppError, requireAuth } from "@/server/auth/guards";
 import {
+  encryptUserSecret,
+  maskApiKeyHint,
+  validateAiBaseUrl,
+} from "@/server/security/secret-vault";
+import {
+  resolveUserAiConfig,
+  testAiConfigConnectivity,
+} from "@/server/ai/runtime-client";
+import {
   deleteAccountKvkkSchema,
+  updateAiSettingsSchema,
   updateProfileSchema,
 } from "@/features/account/schemas";
 
@@ -21,6 +31,10 @@ export async function getUserAccountSettings(actorOverride?: AuthenticatedActor)
       dailyStreak: true,
       lastStudyAt: true,
       aiDailyLimit: true,
+      aiProviderPref: true,
+      aiModelPref: true,
+      aiBaseUrl: true,
+      aiKeyHint: true,
       createdAt: true,
       _count: {
         select: {
@@ -61,6 +75,90 @@ export async function updateUserProfile(
     data: { name: parsed.data.name },
     select: { id: true, name: true, email: true, role: true },
   });
+}
+
+export async function updateUserAiProviderSettings(
+  rawInput: unknown,
+  actorOverride?: AuthenticatedActor,
+) {
+  const actor = await requireAuth(actorOverride);
+  const parsed = updateAiSettingsSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Geçersiz AI sağlayıcı ayarı.",
+    );
+  }
+
+  const { provider, model, baseUrl, apiKey, clearSavedKey } = parsed.data;
+
+  const existing = await db.user.findUnique({
+    where: { id: actor.id },
+    select: { aiApiKeyEnc: true, aiKeyHint: true },
+  });
+
+  let normalizedUrl: string | null = null;
+  if (provider === "OLLAMA") {
+    normalizedUrl = validateAiBaseUrl(baseUrl || "http://127.0.0.1:11434", "OLLAMA");
+  } else if (provider === "OPENAI_COMPAT") {
+    normalizedUrl = validateAiBaseUrl(baseUrl || "https://api.openai.com/v1", "OPENAI_COMPAT");
+  }
+
+  let nextKeyEnc = existing?.aiApiKeyEnc ?? null;
+  let nextKeyHint = existing?.aiKeyHint ?? null;
+
+  if (clearSavedKey || provider === "SYSTEM" || provider === "OLLAMA") {
+    if (clearSavedKey) {
+      nextKeyEnc = null;
+      nextKeyHint = null;
+    }
+  }
+  if (apiKey.length > 0) {
+    if (apiKey.length < 10) {
+      throw new AppError(400, "SHORT_API_KEY", "API anahtarı en az 10 karakter olmalıdır.");
+    }
+    nextKeyEnc = encryptUserSecret(apiKey);
+    nextKeyHint = maskApiKeyHint(apiKey);
+  }
+
+  if (provider === "GEMINI_BYOK" && !nextKeyEnc) {
+    throw new AppError(
+      400,
+      "API_KEY_REQUIRED",
+      "Gemini BYOK modu için geçerli bir Gemini API anahtarı girmelisiniz.",
+    );
+  }
+
+  const updated = await db.user.update({
+    where: { id: actor.id },
+    data: {
+      aiProviderPref: provider,
+      aiModelPref: model || null,
+      aiBaseUrl: normalizedUrl,
+      aiApiKeyEnc: nextKeyEnc,
+      aiKeyHint: nextKeyHint,
+    },
+    select: {
+      aiProviderPref: true,
+      aiModelPref: true,
+      aiBaseUrl: true,
+      aiKeyHint: true,
+    },
+  });
+
+  return updated;
+}
+
+export async function verifyUserAiProviderSettings(actorOverride?: AuthenticatedActor) {
+  const actor = await requireAuth(actorOverride);
+  const cfg = await resolveUserAiConfig(actor.id);
+  try {
+    return await testAiConfigConnectivity(cfg);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Bağlantı kurulamadı.";
+    throw new AppError(502, "AI_CONNECTION_FAILED", `AI bağlantı testi başarısız: ${detail}`);
+  }
 }
 
 export async function exportUserKvkkData(actorOverride?: AuthenticatedActor) {

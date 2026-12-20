@@ -14,6 +14,7 @@ import {
   ingestUploadedFileBuffer,
   type IngestedDocumentResult,
 } from "@/server/documents/ingest";
+import { ingestExternalUrlOrYouTubeSource } from "@/server/documents/web-youtube-ingest";
 import { retrieveSelectedNotebookChunks } from "@/server/documents/retriever";
 import {
   generateGroundedNotebookResponse,
@@ -21,6 +22,7 @@ import {
 } from "@/server/ai/provider";
 import {
   addPastedSourceSchema,
+  addWebOrYouTubeSourceSchema,
   createNotebookSchema,
   deleteNotebookSourceSchema,
   notebookAskQuestionSchema,
@@ -34,6 +36,7 @@ export interface NotebookSourceMeta {
   id: string;
   title: string;
   sourceType: string;
+  sourceUrl?: string | null;
   pageCount: number;
   byteSize: number;
   isSelected: boolean;
@@ -85,6 +88,7 @@ async function persistIngestedDocument(notebookId: string, ingested: IngestedDoc
         notebookId,
         title: ingested.title,
         sourceType: ingested.sourceType,
+        sourceUrl: ingested.sourceUrl ?? null,
         storagePath: ingested.storagePath,
         mimeType: ingested.mimeType,
         byteSize: ingested.byteSize,
@@ -164,6 +168,35 @@ export async function addPastedSourceForUser(
     title: parsed.data.title,
     content: sanitizedText,
     sourceType: parsed.data.sourceType,
+  });
+
+  return persistIngestedDocument(parsed.data.notebookId, ingested);
+}
+
+export async function addWebOrYouTubeSourceForUser(
+  rawInput: unknown,
+  actorOverride?: AuthenticatedActor,
+) {
+  const actor = await requireAuth(actorOverride);
+  const rate = checkRateLimit(`web-source:${actor.id}`, 15, 60_000);
+  if (!rate.allowed) {
+    throw new AppError(429, "RATE_LIMITED", "Çok sık web/YouTube kaynağı eklendi, lütfen bekleyin.");
+  }
+
+  const parsed = addWebOrYouTubeSourceSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Geçersiz YouTube veya Web bağlantısı.",
+    );
+  }
+
+  await assertNotebookWriteAccess(parsed.data.notebookId, actor);
+  const ingested = await ingestExternalUrlOrYouTubeSource({
+    url: parsed.data.url,
+    customTitle: parsed.data.customTitle,
+    manualTranscript: parsed.data.manualTranscript,
   });
 
   return persistIngestedDocument(parsed.data.notebookId, ingested);
@@ -384,6 +417,7 @@ export async function getNotebookWorkspaceData(
           id: true,
           title: true,
           sourceType: true,
+          sourceUrl: true,
           pageCount: true,
           byteSize: true,
           isSelected: true,
@@ -432,6 +466,7 @@ export async function getNotebookWorkspaceData(
     id: s.id,
     title: s.title,
     sourceType: s.sourceType,
+    sourceUrl: s.sourceUrl,
     pageCount: s.pageCount,
     byteSize: s.byteSize,
     isSelected: s.isSelected,

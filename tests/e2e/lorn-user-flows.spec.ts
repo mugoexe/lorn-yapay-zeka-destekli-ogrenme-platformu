@@ -196,4 +196,64 @@ test.describe("Faz 9 — LORN Uçtan Uca Kullanıcı Akışları, Erişilebilirl
     const activeTag = await page.evaluate(() => document.activeElement?.tagName ?? "BODY");
     expect(["A", "BUTTON", "INPUT"]).toContain(activeTag);
   });
+
+  test("v2.0 — PWA Manifest & Service Worker, 12 Haftalık Isı Haritası, Anki Dışa Aktarım, YouTube Kaynağı ve BYOK/Ollama Ayarları", async ({
+    page,
+    request,
+  }) => {
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as { short_name?: string; display?: string };
+    expect(manifestJson.short_name).toBe("LORN");
+    expect(manifestJson.display).toBe("standalone");
+
+    const swRes = await request.get("/sw.js");
+    expect(swRes.status()).toBe(200);
+    expect(await swRes.text()).toContain("SKIP_WAITING");
+
+    const tag = Date.now();
+    await page.goto("/register");
+    await page.getByPlaceholder("Örn. Muharrem Ünal").fill("E2E v2 Öğrenci");
+    await page.getByPlaceholder("ogrenci@lorn.edu.tr").fill(`e2e-v2-${tag}@lorn.edu.tr`);
+    await page.getByPlaceholder("En az 8 karakter (harf ve rakam)").fill("Lorn2026!");
+    await page.getByRole("button", { name: "Hesap Oluştur" }).click();
+    await expect(page).toHaveURL(/\/library/);
+
+    // 12 haftalık ısı haritası kütüphanede görünmeli
+    await expect(page.getByText(/Son 12 Haftalık Çalışma Isı Haritası/i)).toBeVisible();
+
+    // Ayarlar sayfasında Çoklu AI / Ollama / BYOK paneli görünmeli ve Ollama seçilip kaydedilebilmeli
+    await page.goto("/settings");
+    await expect(page.getByText("Yerel Ollama (100% Çevrimdışı)")).toBeVisible();
+    await page.getByText("Yerel Ollama (100% Çevrimdışı)").click();
+    await page.getByRole("button", { name: /AI Tercihini Uygula/i }).click();
+    await expect(
+      page.getByText(/AI sağlayıcı ayarlarınız AES-256-GCM ile şifrelenerek kaydedildi/i),
+    ).toBeVisible();
+
+    // Tekrar yerleşik motora dön (çevrimdışı test ortamı için)
+    await page.getByText("LORN Yerleşik Motor").click();
+    await page.getByRole("button", { name: /AI Tercihini Uygula/i }).click();
+
+    // Set oluşturup Anki Dışa Aktar penceresini doğrula
+    await page.goto("/sets/new");
+    await page
+      .getByPlaceholder("Örn. Makine Öğrenmesi — Model Başarı Metrikleri")
+      .fill(`v2 Anki Seti ${tag}`);
+    const termInputs = page.getByPlaceholder("Örn. Precision (Kesinlik)");
+    const defInputs = page.getByPlaceholder("Örn. TP / (TP + FP)");
+    await termInputs.nth(0).fill("Gradient Descent");
+    await defInputs.nth(0).fill("Kayıp fonksiyonunu minimize eden optimizasyon algoritması");
+    await termInputs.nth(1).fill("Epoch");
+    await defInputs.nth(1).fill("Tüm eğitim veri setinin ağdan bir kez geçmesi");
+    await page.getByRole("button", { name: "Seti Oluştur" }).first().click();
+    await expect(page).toHaveURL(/\/sets\/(?!new$)[^/]+$/);
+
+    await page.getByRole("button", { name: /Dışa Aktar \(Anki \/ CSV\)/i }).click();
+    await expect(page.getByText("Anki Deste Paketi (.txt)")).toBeVisible();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByText("Anki Deste Paketi (.txt)").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain("-anki.txt");
+  });
 });

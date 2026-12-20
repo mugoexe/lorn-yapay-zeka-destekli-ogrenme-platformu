@@ -257,41 +257,134 @@ export async function recordCardSm2Review(
   };
 }
 
+export interface StudyHeatmapDay {
+  date: string; // YYYY-MM-DD
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface Sm2MasteryBreakdown {
+  learningCount: number; // intervalDays < 3
+  youngCount: number;    // 3 <= intervalDays < 21
+  matureCount: number;   // intervalDays >= 21
+}
+
 export interface StudyDashboardStats {
   dueTodayCount: number;
   reviewedTotalCount: number;
   dailyStreak: number;
+  activeDaysLast12Weeks: number;
+  heatmapDays: StudyHeatmapDay[];
+  mastery: Sm2MasteryBreakdown;
+}
+
+function toUtcDateKey(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function computeActivityLevel(count: number): 0 | 1 | 2 | 3 | 4 {
+  if (count <= 0) return 0;
+  if (count <= 2) return 1;
+  if (count <= 5) return 2;
+  if (count <= 10) return 3;
+  return 4;
 }
 
 export async function getStudyDashboardStats(
   actor: AuthenticatedActor | null,
   now: Date = new Date(),
 ): Promise<StudyDashboardStats> {
+  const totalDays = 84; // 12 hafta (7 x 12 ızgara)
+  const startWindow = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (totalDays - 1)),
+  );
+
   if (!actor) {
-    return { dueTodayCount: 0, reviewedTotalCount: 0, dailyStreak: 0 };
+    const emptyHeatmap: StudyHeatmapDay[] = Array.from({ length: totalDays }, (_, idx) => {
+      const day = new Date(startWindow.getTime() + idx * 86_400_000);
+      return { date: toUtcDateKey(day), count: 0, level: 0 };
+    });
+    return {
+      dueTodayCount: 0,
+      reviewedTotalCount: 0,
+      dailyStreak: 0,
+      activeDaysLast12Weeks: 0,
+      heatmapDays: emptyHeatmap,
+      mastery: { learningCount: 0, youngCount: 0, matureCount: 0 },
+    };
   }
 
-  // [userId, nextReviewAt] bileşik indeksiyle tek sorguda tekrar zamanı gelen kart sayısı
-  const [dueTodayCount, reviewedTotalCount, userRecord] = await Promise.all([
-    db.studyProgress.count({
-      where: {
-        userId: actor.id,
-        nextReviewAt: { lte: now },
-      },
-    }),
-    db.studyProgress.count({
-      where: { userId: actor.id },
-    }),
-    db.user.findUnique({
-      where: { id: actor.id },
-      select: { dailyStreak: true },
-    }),
-  ]);
+  const [dueTodayCount, userRecord, allProgress, recentTests, recentGames, recentStudio] =
+    await Promise.all([
+      db.studyProgress.count({
+        where: {
+          userId: actor.id,
+          nextReviewAt: { lte: now },
+        },
+      }),
+      db.user.findUnique({
+        where: { id: actor.id },
+        select: { dailyStreak: true },
+      }),
+      db.studyProgress.findMany({
+        where: { userId: actor.id },
+        select: { intervalDays: true, updatedAt: true },
+      }),
+      db.testAttempt.findMany({
+        where: { userId: actor.id, createdAt: { gte: startWindow } },
+        select: { createdAt: true },
+      }),
+      db.gameScore.findMany({
+        where: { userId: actor.id, createdAt: { gte: startWindow } },
+        select: { createdAt: true },
+      }),
+      db.studioArtifact.findMany({
+        where: { userId: actor.id, createdAt: { gte: startWindow } },
+        select: { createdAt: true },
+      }),
+    ]);
+
+  let learningCount = 0;
+  let youngCount = 0;
+  let matureCount = 0;
+  const countsByDay = new Map<string, number>();
+
+  const bumpDay = (dt: Date) => {
+    if (dt.getTime() < startWindow.getTime()) return;
+    const key = toUtcDateKey(dt);
+    countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1);
+  };
+
+  for (const p of allProgress) {
+    if (p.intervalDays >= 21) matureCount += 1;
+    else if (p.intervalDays >= 3) youngCount += 1;
+    else learningCount += 1;
+    bumpDay(p.updatedAt);
+  }
+  for (const t of recentTests) bumpDay(t.createdAt);
+  for (const g of recentGames) bumpDay(g.createdAt);
+  for (const s of recentStudio) bumpDay(s.createdAt);
+
+  let activeDaysLast12Weeks = 0;
+  const heatmapDays: StudyHeatmapDay[] = Array.from({ length: totalDays }, (_, idx) => {
+    const day = new Date(startWindow.getTime() + idx * 86_400_000);
+    const key = toUtcDateKey(day);
+    const count = countsByDay.get(key) ?? 0;
+    if (count > 0) activeDaysLast12Weeks += 1;
+    return {
+      date: key,
+      count,
+      level: computeActivityLevel(count),
+    };
+  });
 
   return {
     dueTodayCount,
-    reviewedTotalCount,
+    reviewedTotalCount: allProgress.length,
     dailyStreak: userRecord?.dailyStreak ?? 0,
+    activeDaysLast12Weeks,
+    heatmapDays,
+    mastery: { learningCount, youngCount, matureCount },
   };
 }
 

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@/app/globals.css";
 import { tr } from "@/lib/i18n/tr";
 import { getOptionalActor } from "@/server/auth/guards";
@@ -7,10 +7,25 @@ import { getUnreadNotificationCount } from "@/features/social/notifications-serv
 import { ToastProvider } from "@/components/ui/toast";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { AskLornFab } from "@/components/layout/ask-lorn-fab";
+import { PwaLifecycleManager } from "@/components/pwa/pwa-manager";
 
 export const metadata: Metadata = {
   title: `${tr.brand.name} — ${tr.brand.tagline}`,
   description: tr.library.subtitle,
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icons/lorn-icon.svg",
+    apple: "/icons/lorn-icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "LORN",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0A092D",
 };
 
 export default async function RootLayout({
@@ -36,6 +51,7 @@ export default async function RootLayout({
             {children}
           </SidebarShell>
           <AskLornFab isAuthenticated={Boolean(actor)} />
+          <PwaLifecycleManager />
         </ToastProvider>
       </body>
     </html>

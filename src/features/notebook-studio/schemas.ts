@@ -25,6 +25,15 @@ export const addPastedSourceSchema = z
   })
   .strict();
 
+export const addWebOrYouTubeSourceSchema = z
+  .object({
+    notebookId: z.string().min(1),
+    url: z.string().trim().url("Geçerli bir YouTube veya Web URL adresi giriniz.").max(1000),
+    customTitle: z.string().trim().max(140).optional().default(""),
+    manualTranscript: z.string().trim().max(250_000).optional().default(""),
+  })
+  .strict();
+
 export const toggleSourceSelectionSchema = z
   .object({
     notebookId: z.string().min(1),

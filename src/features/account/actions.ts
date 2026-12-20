@@ -5,7 +5,9 @@ import { signOut } from "@/server/auth";
 import { AppError } from "@/server/auth/guards";
 import {
   deleteUserAccountKvkk,
+  updateUserAiProviderSettings,
   updateUserProfile,
+  verifyUserAiProviderSettings,
 } from "@/features/account/service";
 
 export async function updateUserProfileAction(rawInput: unknown) {
@@ -19,6 +21,31 @@ export async function updateUserProfileAction(rawInput: unknown) {
       return { ok: false, error: err.message };
     }
     return { ok: false, error: "Profil güncellenemedi." };
+  }
+}
+
+export async function updateUserAiSettingsAction(rawInput: unknown) {
+  try {
+    const data = await updateUserAiProviderSettings(rawInput);
+    revalidatePath("/settings");
+    return { ok: true, data };
+  } catch (err) {
+    if (err instanceof AppError) {
+      return { ok: false, error: err.message };
+    }
+    return { ok: false, error: "AI sağlayıcı ayarları kaydedilemedi." };
+  }
+}
+
+export async function verifyUserAiSettingsAction() {
+  try {
+    const data = await verifyUserAiProviderSettings();
+    return { ok: true, data };
+  } catch (err) {
+    if (err instanceof AppError) {
+      return { ok: false, error: err.message };
+    }
+    return { ok: false, error: "AI bağlantısı doğrulanamadı." };
   }
 }
 

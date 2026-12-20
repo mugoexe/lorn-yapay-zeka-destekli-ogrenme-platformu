@@ -1,7 +1,9 @@
-import { GoogleGenAI } from "@google/genai";
 import DOMPurify from "isomorphic-dompurify";
-import { getEnv } from "@/server/env";
 import { assertAndRecordAiQuota } from "@/server/ai/provider";
+import {
+  invokeStructuredJsonWithConfig,
+  resolveUserAiConfig,
+} from "@/server/ai/runtime-client";
 import {
   sanitizeUntrustedChunkText,
   wrapChunksInSourceContextXml,
@@ -253,11 +255,8 @@ export async function synthesizeStudioOutput(params: {
   notebookTitle: string;
   chunks: readonly PromptChunkContext[];
 }): Promise<StudioOutputUnion> {
-  const env = getEnv();
-  const activeModel =
-    env.AI_PROVIDER === "gemini" && env.GEMINI_API_KEY.trim().length > 0
-      ? env.AI_MODEL_FAST
-      : "lorn-local-studio-v1";
+  const aiCfg = await resolveUserAiConfig(params.userId);
+  const activeModel = aiCfg.modelLabel;
 
   const xmlContext = wrapChunksInSourceContextXml(params.chunks);
   await assertAndRecordAiQuota(
@@ -267,31 +266,21 @@ export async function synthesizeStudioOutput(params: {
     false,
     Math.ceil(xmlContext.length / 4),
     350,
+    aiCfg.usesSystemQuota,
   );
 
   let rawCandidate: unknown;
 
-  if (env.AI_PROVIDER === "gemini" && env.GEMINI_API_KEY.trim().length > 0) {
-    try {
-      const client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-      const res = await client.models.generateContent({
-        model: env.AI_MODEL_FAST,
-        contents: `${xmlContext}\n\nNot Defteri Başlığı: ${params.notebookTitle}\nİstenen Studio Çıktısı: ${params.artifactType}`,
-        config: {
-          systemInstruction: buildStudioSystemPrompt(params.artifactType),
-          responseMimeType: "application/json",
-          temperature: 0.25,
-        },
-      });
-      rawCandidate = JSON.parse(res.text ?? "{}");
-    } catch {
-      rawCandidate = buildLocalStudioPayload(
-        params.artifactType,
-        params.notebookTitle,
-        params.chunks,
-      );
-    }
-  } else {
+  try {
+    const rawJsonText = await invokeStructuredJsonWithConfig(
+      aiCfg,
+      buildStudioSystemPrompt(params.artifactType),
+      `${xmlContext}\n\nNot Defteri Başlığı: ${params.notebookTitle}\nİstenen Studio Çıktısı: ${params.artifactType}`,
+    );
+    rawCandidate = rawJsonText
+      ? JSON.parse(rawJsonText)
+      : buildLocalStudioPayload(params.artifactType, params.notebookTitle, params.chunks);
+  } catch {
     rawCandidate = buildLocalStudioPayload(
       params.artifactType,
       params.notebookTitle,

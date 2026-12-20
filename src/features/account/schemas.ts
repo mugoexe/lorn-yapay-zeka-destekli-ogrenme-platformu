@@ -10,6 +10,23 @@ export const updateProfileSchema = z
   })
   .strict();
 
+export const userAiProviderSchema = z.enum([
+  "SYSTEM",
+  "GEMINI_BYOK",
+  "OPENAI_COMPAT",
+  "OLLAMA",
+]);
+
+export const updateAiSettingsSchema = z
+  .object({
+    provider: userAiProviderSchema,
+    model: z.string().trim().max(120).optional().default(""),
+    baseUrl: z.string().trim().max(300).optional().default(""),
+    apiKey: z.string().trim().max(300).optional().default(""),
+    clearSavedKey: z.boolean().optional().default(false),
+  })
+  .strict();
+
 export const deleteAccountKvkkSchema = z
   .object({
     confirmationText: z

@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { GlobalSearchBox } from "@/components/layout/global-search-box";
+import { PwaInstallButton } from "@/components/pwa/pwa-manager";
 import { createFolderAction } from "@/features/library/actions";
 import { logoutUserAction } from "@/features/auth/actions";
 import type { AuthenticatedActor } from "@/server/auth";
@@ -325,38 +326,41 @@ export function SidebarShell({
             </div>
           </nav>
 
-          {actor ? (
-            <div className="mt-4 space-y-1 border-t border-line pt-3">
-              {actor.role === "ADMIN" ? (
+          <div className="mt-4 space-y-1 border-t border-line pt-3">
+            <PwaInstallButton collapsed={collapsed} />
+            {actor ? (
+              <>
+                {actor.role === "ADMIN" ? (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "flex min-h-[40px] items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors",
+                      pathname.startsWith("/admin")
+                        ? "bg-card text-accent"
+                        : "text-ink-muted hover:bg-surface-elevated hover:text-ink",
+                    )}
+                  >
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
+                    <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.admin}</span>
+                  </Link>
+                ) : null}
                 <Link
-                  href="/admin"
+                  href="/settings"
                   onClick={() => setMobileOpen(false)}
                   className={cn(
                     "flex min-h-[40px] items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors",
-                    pathname.startsWith("/admin")
+                    pathname.startsWith("/settings")
                       ? "bg-card text-accent"
                       : "text-ink-muted hover:bg-surface-elevated hover:text-ink",
                   )}
                 >
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
-                  <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.admin}</span>
+                  <Settings className="h-4 w-4 shrink-0 text-ink-muted" />
+                  <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.settings}</span>
                 </Link>
-              ) : null}
-              <Link
-                href="/settings"
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex min-h-[40px] items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-colors",
-                  pathname.startsWith("/settings")
-                    ? "bg-card text-accent"
-                    : "text-ink-muted hover:bg-surface-elevated hover:text-ink",
-                )}
-              >
-                <Settings className="h-4 w-4 shrink-0 text-ink-muted" />
-                <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.settings}</span>
-              </Link>
-            </div>
-          ) : null}
+              </>
+            ) : null}
+          </div>
         </aside>
 
         {mobileOpen ? (

@@ -5,12 +5,14 @@
 
 ---
 
-# LORN
-### Yapay Zekâ Destekli Öğrenme ve Kaynak Sentez Platformu
+# LORN `v2.0`
+### Yapay Zekâ Destekli Açık Kaynak Öğrenme ve Kaynak Sentez Platformu
 
-*Quizlet Aktif Öğrenme Ekosistemi ile Google NotebookLM Kaynak Temelli PDF Sentez Stüdyosunu Tek Çatı Altında Birleştiren Yeni Nesil Eğitim Teknolojisi Platformu*
+*Quizlet Aktif Öğrenme Ekosistemi ile Google NotebookLM Kaynak Temelli Sentez Stüdyosunu Tek Çatı Altında Birleştiren, Yerel LLM (Ollama) & BYOK Destekli, Kurulabilir Açık Kaynak Eğitim Platformu*
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-mugoexe%2Florn--yapay--zeka--destekli--ogrenme--platformu-4255FF?style=for-the-badge&logo=github)](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu)
+[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.0.0-38BDF8?style=for-the-badge)](#3-lorn-v20-acik-kaynak-ekosistem-yenilikleri)
+[![Lisans](https://img.shields.io/badge/Lisans-MIT-18AE79?style=for-the-badge)](./LICENSE)
 [![Proje Makalesi](https://img.shields.io/badge/Dok%C3%BCman-PROJE__MAKALESI.md-18AE79?style=for-the-badge)](./PROJE_MAKALESI.md)
 [![Yol Haritası](https://img.shields.io/badge/Yol%20Haritas%C4%B1-ROADMAP.md-F59E0B?style=for-the-badge)](./ROADMAP.md)
 
@@ -43,11 +45,30 @@ Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
 
 ---
 
+## 2.1. LORN v2.0 Açık Kaynak Ekosistem Yenilikleri
+
+> **Güvenli Sürüm Kontrol Noktası:** İlk kararlı sürüm `v1.0.0-stable` etiketi ve `backup/v1-stable` dalı altında korunmaktadır.
+
+- **Çoklu Yapay Zekâ Sağlayıcısı, Şifreli BYOK & %100 Çevrimdışı Ollama (`/settings`):** Kullanıcılar sistem varsayılanına ek olarak kendi **Google Gemini API** anahtarlarını, **OpenAI / Groq / OpenRouter / LM Studio** uç noktalarını veya bilgisayarlarında çalışan **yerel Ollama** (`llama3.2`, `qwen2.5`, `gemma2`) modellerini AES-256-GCM şifreli kasayla bağlayıp canlı bağlantı testi yapabilir.
+- **YouTube Ders Videosu Transkripti ve Web Makalesi Kaynak Sentezi:** 3 sütunlu Not Defteri Stüdyosuna PDF/MD/TXT belgelerinin yanı sıra doğrudan **YouTube video bağlantısı** (zaman damgalı `[MM:SS]` altyazı çekimi + manuel transkript desteği) ve SSRF korumalı **Web makalesi** eklenebilir; tümü `[1]`, `[2]` kaynak atıflarıyla özetlenir ve Studio çıktılarına dönüşür.
+- **Anki (`.txt`) ve Quizlet Çift Yönlü Deste Taşınabilirliği:** Her çalışma seti resmi Anki yönergeleriyle (`#separator:tab`, `#deck:...`, `#tags:LORN`), CSV, Quizlet TSV panosu veya `.lorn.json` olarak dışa aktarılabilir; Anki ve CSV desteleri tek adımda LORN'a içe aktarılır.
+- **12 Haftalık (84 Gün) Çalışma Isı Haritası & SM-2 Hafıza Olgunluğu:** Kütüphane ve ana ekranda GitHub tarzı 84 günlük aktivite ızgarası ile kartların **Öğreniliyor (<3 gün)**, **Genç (3–20 gün)** ve **Kalıcı (21+ gün)** hafıza dağılım çubuğu yer alır.
+- **Kurulabilir PWA, Anında Otomatik Güncelleme & Electron Masaüstü Kabuğu:** Web App Manifest + Service Worker ile tek tıkla telefona/masaüstüne uygulama olarak kurulur; yeni sürüm yayınlandığında *"Yeni LORN Güncellemesi Hazır — Güncelle"* bildirimiyle kesintisiz güncellenir; `desktop/main.cjs` üzerinden izole yerel SQLite veritabanıyla bağımsız masaüstü uygulaması (`npm run desktop:start`) olarak çalışır.
+
+---
+
 ## 3. Klasör Hiyerarşisi
 
 ```text
 lorn-yapay-zeka-destekli-ogrenme-platformu/
 ├── README.md                         # Proje kapak sayfası, künye, klasör ağacı ve aşama takibi
+├── LICENSE                           # MIT Açık Kaynak Yazılım Lisansı
+├── CONTRIBUTING.md                   # Açık kaynak katkı ve geliştirici rehberi
+├── desktop/
+│   └── main.cjs                      # Electron masaüstü uygulama kabuğu (izole userData/lorn.db)
+├── public/
+│   ├── sw.js                         # Çevrimdışı önbellek ve anında oto-güncelleme Service Worker'ı
+│   └── icons/lorn-icon.svg           # PWA ve masaüstü vektörel uygulama ikonu
 ├── PROJE_MAKALESI.md                 # Problem tanımı, çözüm mimarisi, hedef kitle ve kazanımlar makalesi
 ├── ROADMAP.md                        # Sabit teknoloji sürümleri, 4 ilke matrisi ve aktif faz takip merkezi
 ├── .cursorignore                     # Bağlam şişmesini önleyen AI indeksleme filtresi

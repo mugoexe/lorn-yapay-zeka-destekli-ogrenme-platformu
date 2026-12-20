@@ -1,10 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { FileText, FileUp, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { FileText, FileUp, Globe, Loader2, Plus, Search, Trash2, Video } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import type { NotebookSourceMeta } from "@/features/notebook-studio/service";
-import { addPastedSourceAction } from "@/features/notebook-studio/actions";
+import {
+  addPastedSourceAction,
+  addWebOrYouTubeSourceAction,
+} from "@/features/notebook-studio/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -33,9 +36,13 @@ export function SourcesPanel({
   const [filter, setFilter] = React.useState("");
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const [noteOpen, setNoteOpen] = React.useState(false);
+  const [webOpen, setWebOpen] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [noteTitle, setNoteTitle] = React.useState("");
   const [noteBody, setNoteBody] = React.useState("");
+  const [webUrl, setWebUrl] = React.useState("");
+  const [webTitle, setWebTitle] = React.useState("");
+  const [webTranscript, setWebTranscript] = React.useState("");
 
   const filtered = React.useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -93,6 +100,28 @@ export function SourcesPanel({
     onSourceAdded();
   }
 
+  async function handleSaveWebOrYouTube(e: React.FormEvent) {
+    e.preventDefault();
+    setUploading(true);
+    const res = await addWebOrYouTubeSourceAction({
+      notebookId,
+      url: webUrl,
+      customTitle: webTitle,
+      manualTranscript: webTranscript,
+    });
+    setUploading(false);
+    if (!res.ok) {
+      notify(res.error ?? "Web veya YouTube kaynağı eklenemedi.", "error");
+      return;
+    }
+    setWebUrl("");
+    setWebTitle("");
+    setWebTranscript("");
+    setWebOpen(false);
+    notify(`"${res.data?.title ?? "Kaynak"}" kaynak havuzuna eklendi.`, "success");
+    onSourceAdded();
+  }
+
   return (
     <section
       aria-label="Kaynaklar paneli"
@@ -106,14 +135,26 @@ export function SourcesPanel({
       </div>
 
       {canEdit ? (
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setUploadOpen(true)}>
-            <FileUp className="h-3.5 w-3.5 text-accent" />
-            {tr.notebook.addSourceBtn}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setNoteOpen(true)}>
-            <Plus className="h-3.5 w-3.5 text-accent" />
-            {tr.notebook.addNoteBtn}
+        <div className="mb-3 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setUploadOpen(true)}>
+              <FileUp className="h-3.5 w-3.5 text-accent" />
+              {tr.notebook.addSourceBtn}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setNoteOpen(true)}>
+              <Plus className="h-3.5 w-3.5 text-accent" />
+              {tr.notebook.addNoteBtn}
+            </Button>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={() => setWebOpen(true)}
+          >
+            <Video className="h-3.5 w-3.5 text-status-repeat" />
+            <Globe className="h-3.5 w-3.5 text-accent" />
+            <span>+ YouTube Videosu / Web Makalesi</span>
           </Button>
         </div>
       ) : null}
@@ -154,11 +195,17 @@ export function SourcesPanel({
               className="flex items-center justify-between gap-2 rounded-xl border border-line/60 bg-studio-tile px-3 py-2.5"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <FileText
-                  className={`h-4 w-4 shrink-0 ${
-                    src.sourceType === "PDF" ? "text-status-repeat" : "text-accent"
-                  }`}
-                />
+                {src.sourceType === "YOUTUBE" ? (
+                  <Video className="h-4 w-4 shrink-0 text-status-repeat" />
+                ) : src.sourceType === "URL" ? (
+                  <Globe className="h-4 w-4 shrink-0 text-status-easy" />
+                ) : (
+                  <FileText
+                    className={`h-4 w-4 shrink-0 ${
+                      src.sourceType === "PDF" ? "text-status-repeat" : "text-accent"
+                    }`}
+                  />
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-ink">{src.title}</p>
                   <p className="text-[10px] tabular-nums text-ink-muted">
@@ -244,6 +291,47 @@ export function SourcesPanel({
             </Button>
             <Button type="submit" variant="primary" disabled={uploading || noteBody.trim().length < 20}>
               Kaynağı Ekle
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={webOpen}
+        onOpenChange={setWebOpen}
+        title="YouTube Ders Videosu veya Web Makalesi Ekle"
+        description="YouTube video bağlantısından altyazıyı/transkripti veya açık bir ders web sayfasının metnini otomatik çıkarıp kaynaklarınıza ekler."
+      >
+        <form onSubmit={handleSaveWebOrYouTube} className="space-y-3">
+          <Input
+            required
+            type="url"
+            value={webUrl}
+            onChange={(e) => setWebUrl(e.target.value)}
+            placeholder="https://www.youtube.com/watch?v=... veya https://..."
+            aria-label="YouTube veya Web URL"
+          />
+          <Input
+            value={webTitle}
+            onChange={(e) => setWebTitle(e.target.value)}
+            placeholder="Özel başlık (isteğe bağlı, boş bırakılırsa otomatik çekilir)"
+            aria-label="Özel kaynak başlığı"
+          />
+          <textarea
+            rows={4}
+            value={webTranscript}
+            onChange={(e) => setWebTranscript(e.target.value)}
+            placeholder="İsteğe bağlı: Altyazısı kapalı videolar veya çevrimdışı mod için transkript / ders notu yapıştırabilirsiniz..."
+            aria-label="Yedek transkript metni"
+            className="w-full rounded-xl border border-line bg-card p-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setWebOpen(false)}>
+              {tr.common.cancel}
+            </Button>
+            <Button type="submit" variant="primary" disabled={uploading || !webUrl.trim()}>
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {uploading ? "İçerik Çekiliyor..." : "Kaynağı Çek ve Ekle"}
             </Button>
           </div>
         </form>

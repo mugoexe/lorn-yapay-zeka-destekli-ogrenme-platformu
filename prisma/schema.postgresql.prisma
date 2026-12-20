@@ -17,10 +17,15 @@ model User {
   email         String   @unique
   passwordHash  String
   role          String   @default("STUDENT") // STUDENT | INSTRUCTOR | ADMIN
-  dailyStreak   Int      @default(0)
-  lastStudyAt   DateTime?
-  aiDailyLimit  Int      @default(50)
-  createdAt     DateTime @default(now())
+  dailyStreak    Int       @default(0)
+  lastStudyAt    DateTime?
+  aiDailyLimit   Int       @default(50)
+  aiProviderPref String    @default("SYSTEM") // SYSTEM | GEMINI_BYOK | OPENAI_COMPAT | OLLAMA
+  aiModelPref    String?
+  aiBaseUrl      String?
+  aiApiKeyEnc    String?
+  aiKeyHint      String?
+  createdAt      DateTime  @default(now())
   updatedAt     DateTime @updatedAt
 
   folders         Folder[]
@@ -211,7 +216,8 @@ model NotebookSource {
   id          String   @id @default(cuid())
   notebookId  String
   title       String
-  sourceType  String   @default("PDF") // PDF | TEXT | URL
+  sourceType  String   @default("PDF") // PDF | TEXT | URL | YOUTUBE
+  sourceUrl   String?
   storagePath String?
   mimeType    String   @default("application/pdf")
   byteSize    Int      @default(0)

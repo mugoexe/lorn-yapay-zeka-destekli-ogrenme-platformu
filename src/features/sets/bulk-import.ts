@@ -49,6 +49,8 @@ export function parseBulkCards(rawInput: unknown): BulkImportResult {
 
   const cards: FlashcardDraft[] = [];
   const skippedLines: number[] = [];
+  let effectiveDelimiter = parsed.delimiter;
+  let sawFirstDataRow = false;
 
   lines.forEach((rawLine, index) => {
     const trimmed = rawLine.trim();
@@ -56,18 +58,31 @@ export function parseBulkCards(rawInput: unknown): BulkImportResult {
       return;
     }
 
-    const sep = detectLineSeparator(trimmed, parsed.delimiter);
+    // Anki deste başlık direktiflerini (#separator:tab, #html:false, #deck:..., #tags:...) tanı ve atla
+    if (trimmed.startsWith("#")) {
+      const sepDirective = trimmed.match(/^#separator\s*:\s*(\w+)/i)?.[1]?.toLowerCase();
+      if (sepDirective === "tab") effectiveDelimiter = "tab";
+      else if (sepDirective === "comma") effectiveDelimiter = "comma";
+      else if (sepDirective === "semicolon") effectiveDelimiter = "semicolon";
+      if (/^#(separator|html|deck|tags|columns|notetype|guid)/i.test(trimmed)) {
+        return;
+      }
+    }
+
+    const sep = detectLineSeparator(trimmed, effectiveDelimiter);
     const parts = splitCsvLine(trimmed, sep);
 
-    // Skip optional CSV header row ("term,definition" or "terim,tanım")
+    // İlk veri satırında isteğe bağlı CSV başlığını ("term,definition" / "terim,tanım") atla
     if (
-      index === 0 &&
+      !sawFirstDataRow &&
       parts.length >= 2 &&
-      /^(term|terim)$/i.test(parts[0] ?? "") &&
-      /^(definition|tan[ıi]m)$/i.test(parts[1] ?? "")
+      /^(term|terim|front|ön)$/i.test(parts[0] ?? "") &&
+      /^(definition|tan[ıi]m|back|arka)$/i.test(parts[1] ?? "")
     ) {
+      sawFirstDataRow = true;
       return;
     }
+    sawFirstDataRow = true;
 
     const term = (parts[0] ?? "").trim();
     const definition = (parts[1] ?? "").trim();

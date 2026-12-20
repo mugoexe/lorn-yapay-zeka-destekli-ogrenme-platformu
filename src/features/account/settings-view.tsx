@@ -8,6 +8,7 @@ import {
   deleteUserAccountKvkkAction,
   updateUserProfileAction,
 } from "@/features/account/actions";
+import { AiProviderSettingsCard } from "@/features/account/ai-provider-settings-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,6 +23,10 @@ interface SettingsViewProps {
     role: string;
     dailyStreak: number;
     aiDailyLimit: number;
+    aiProviderPref: string;
+    aiModelPref: string | null;
+    aiBaseUrl: string | null;
+    aiKeyHint: string | null;
     createdAt: string;
     _count: {
       folders: number;
@@ -152,6 +157,13 @@ export function SettingsView({ profile }: SettingsViewProps) {
           </div>
         </form>
       </Card>
+
+      <AiProviderSettingsCard
+        initialProvider={profile.aiProviderPref}
+        initialModel={profile.aiModelPref}
+        initialBaseUrl={profile.aiBaseUrl}
+        initialKeyHint={profile.aiKeyHint}
+      />
 
       <Card className="p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

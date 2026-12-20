@@ -11,7 +11,8 @@ const ALLOWED_EXTENSIONS = new Set([".pdf", ".txt", ".md"]);
 
 export interface IngestedDocumentResult {
   title: string;
-  sourceType: "PDF" | "TEXT" | "URL";
+  sourceType: "PDF" | "TEXT" | "URL" | "YOUTUBE";
+  sourceUrl?: string | null;
   mimeType: string;
   byteSize: number;
   pageCount: number;

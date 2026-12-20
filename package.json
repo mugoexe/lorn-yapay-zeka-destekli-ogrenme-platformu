@@ -1,6 +1,7 @@
 {
   "name": "lorn-learning-platform",
-  "version": "0.1.0",
+  "version": "2.0.0",
+  "license": "MIT",
   "private": true,
   "description": "LORN — Yapay Zekâ Destekli Öğrenme ve Kaynak Sentez Platformu (Quizlet + NotebookLM)",
   "scripts": {
@@ -21,7 +22,8 @@
     "db:pg:generate": "prisma generate --schema=prisma/schema.postgresql.prisma",
     "db:pg:deploy": "prisma migrate deploy --schema=prisma/schema.postgresql.prisma",
     "db:pg:push": "prisma db push --schema=prisma/schema.postgresql.prisma",
-    "smoke:verify": "node scripts/smoke-verify.mjs"
+    "smoke:verify": "node scripts/smoke-verify.mjs",
+    "desktop:start": "npx electron desktop/main.cjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

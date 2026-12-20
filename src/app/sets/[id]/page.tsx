@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, FileCheck2, Gamepad2, Grid2x2, Layers, Rocket } from "lucide-react";
 import { AppError, getOptionalActor } from "@/server/auth/guards";
 import { getStudySetDetailForActor } from "@/features/sets/service";
+import { ExportDeckButton } from "@/features/sets/export-deck-button";
 import { SetDetailActions } from "@/features/sets/set-detail-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -53,7 +54,18 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
             {studySet.folder ? ` • Klasör: ${studySet.folder.name}` : ""}
           </p>
         </div>
-        <SetDetailActions setId={studySet.id} canEdit={canEdit} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportDeckButton
+            title={studySet.title}
+            description={studySet.description}
+            cards={studySet.cards.map((c) => ({
+              term: c.term,
+              definition: c.definition,
+              hint: c.hint,
+            }))}
+          />
+          <SetDetailActions setId={studySet.id} canEdit={canEdit} />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LORN Uygulama İkonu">
+  <defs>
+    <linearGradient id="lornBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A092D" />
+      <stop offset="100%" stop-color="#1A1D3B" />
+    </linearGradient>
+    <linearGradient id="lornAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4255FF" />
+      <stop offset="100%" stop-color="#5869FF" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#lornBg)" />
+  <rect x="36" y="36" width="440" height="440" rx="92" fill="none" stroke="#4255FF" stroke-opacity="0.35" stroke-width="8" />
+  <rect x="116" y="108" width="280" height="296" rx="64" fill="url(#lornAccent)" />
+  <path d="M196 172v168h128v-42h-80V172h-48z" fill="#F6F7FB" />
+  <circle cx="338" cy="184" r="20" fill="#18AE79" />
+</svg>
+

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { AppError } from "@/server/auth/guards";
 import {
   addPastedSourceForUser,
+  addWebOrYouTubeSourceForUser,
   askNotebookQuestionForUser,
   createNotebookForUser,
   deleteNotebookSourceForUser,
@@ -48,6 +49,18 @@ export async function addPastedSourceAction(
     return { ok: true, data: { id: src.id, title: src.title } };
   } catch (err) {
     return formatError(err, "Kaynak eklenemedi.");
+  }
+}
+
+export async function addWebOrYouTubeSourceAction(
+  rawInput: unknown,
+): Promise<ActionResponse<{ id: string; title: string }>> {
+  try {
+    const src = await addWebOrYouTubeSourceForUser(rawInput);
+    revalidatePath("/notebooks");
+    return { ok: true, data: { id: src.id, title: src.title } };
+  } catch (err) {
+    return formatError(err, "Web veya YouTube kaynağı eklenemedi.");
   }
 }
 
