@@ -196,14 +196,15 @@ export async function invokeStructuredJsonWithConfig(
     const res = await fetch(`${cfg.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(120_000),
       body: JSON.stringify({
         model,
         format: "json",
         stream: false,
+        keep_alive: "30m",
         options: {
           temperature: 0.2,
-          num_ctx: 8192,
+          num_ctx: 4096,
         },
         messages: [
           { role: "system", content: systemInstruction },
