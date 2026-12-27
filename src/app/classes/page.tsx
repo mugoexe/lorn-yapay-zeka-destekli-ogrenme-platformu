@@ -1,3 +1,4 @@
+import { canCreateClass } from "@/server/auth/class-policy";
 import { redirect } from "next/navigation";
 import { getOptionalActor } from "@/server/auth/guards";
 import { listClassesOrGroupsForUser } from "@/features/social/service";
@@ -10,6 +11,12 @@ export default async function ClassesPage() {
   }
 
   const items = await listClassesOrGroupsForUser(false, actor);
-  return <ClassDirectoryView isStudyGroup={false} actorId={actor.id} items={items} />;
+  return (
+    <ClassDirectoryView
+      canCreateClass={canCreateClass(actor)}
+      isStudyGroup={false}
+      actorId={actor.id}
+      items={items}
+    />
+  );
 }
-

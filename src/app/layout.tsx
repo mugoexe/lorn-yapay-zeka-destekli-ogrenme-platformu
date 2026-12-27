@@ -10,7 +10,7 @@ import { AskLornFab } from "@/components/layout/ask-lorn-fab";
 import { PwaLifecycleManager } from "@/components/pwa/pwa-manager";
 
 export const metadata: Metadata = {
-  title: `${tr.brand.name} — ${tr.brand.tagline}`,
+  title: `${tr.brand.name} V3 — ${tr.brand.tagline}`,
   description: tr.library.subtitle,
   manifest: "/manifest.webmanifest",
   icons: {

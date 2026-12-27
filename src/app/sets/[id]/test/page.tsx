@@ -26,7 +26,8 @@ export default async function TestPage({ params }: TestPageProps) {
       setId={studySet.id}
       setTitle={studySet.title}
       isAuthenticated={Boolean(actor)}
-      cards={studySet.cards.map((c) => ({
+      count={studySet.cards.length}
+      cards={actor?[]:studySet.cards.map((c) => ({
         id: c.id,
         term: c.term,
         definition: c.definition,

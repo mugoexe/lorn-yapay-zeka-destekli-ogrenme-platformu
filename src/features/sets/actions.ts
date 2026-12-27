@@ -16,6 +16,7 @@ export async function createStudySetAction(
     const created = await createStudySetForUser(rawInput);
     revalidatePath("/");
     revalidatePath("/library");
+    revalidatePath("/progress");
     return { ok: true, data: { id: created.id } };
   } catch (err) {
     if (err instanceof AppError) {
@@ -32,6 +33,7 @@ export async function updateStudySetAction(
     const updated = await updateStudySetForUser(rawInput);
     revalidatePath("/");
     revalidatePath("/library");
+    revalidatePath("/progress");
     revalidatePath(`/sets/${updated.id}`);
     return { ok: true, data: { id: updated.id } };
   } catch (err) {
@@ -47,6 +49,7 @@ export async function deleteStudySetAction(rawInput: unknown): Promise<ActionRes
     await deleteStudySetForUser(rawInput);
     revalidatePath("/");
     revalidatePath("/library");
+    revalidatePath("/progress");
     return { ok: true };
   } catch (err) {
     if (err instanceof AppError) {

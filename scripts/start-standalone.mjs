@@ -66,10 +66,32 @@ for (let i = 0; i < args.length; i += 1) {
   }
 }
 
+envVars.LORN_STORAGE_ROOT ??= path.join(rootDir, "storage");
+envVars.LORN_APP_ROOT = rootDir;
 envVars.NODE_ENV = "production";
 envVars.PORT = envVars.PORT ?? "3000";
 envVars.HOSTNAME = cliHost;
 
+let models;
+if (envVars.LORN_NOTEBOOK_AI === "1") {
+  try {
+    await fetch("http://127.0.0.1:11439/api/version", { signal: AbortSignal.timeout(1200) });
+  } catch {
+    models = spawn("ollama", ["serve"], {
+      env: {
+        ...process.env,
+        OLLAMA_HOST: "127.0.0.1:11439",
+        OLLAMA_NO_CLOUD: "1",
+        OLLAMA_NUM_PARALLEL: "1",
+        OLLAMA_MAX_LOADED_MODELS: "2",
+      },
+      stdio: "ignore",
+    });
+    models.on("error", () =>
+      console.warn("Ollama başlatılamadı. Kaynak alıntısı modu kullanılacak."),
+    );
+  }
+}
 const child = spawn(process.execPath, [standaloneServer], {
   cwd: standaloneDir,
   env: envVars,
@@ -83,5 +105,6 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 }
 
 child.on("exit", (code) => {
+  models?.kill("SIGTERM");
   process.exit(code ?? 0);
 });

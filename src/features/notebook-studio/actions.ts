@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AppError } from "@/server/auth/guards";
+import { notebookTopics } from "./memory";
+import { AppError, requireAuth } from "@/server/auth/guards";
 import {
   addPastedSourceForUser,
   addWebOrYouTubeSourceForUser,
@@ -15,6 +16,8 @@ import {
   type NotebookMessageItem,
 } from "@/features/notebook-studio/service";
 import {
+  listNotebookStudioArtifacts,
+  approveDeck,
   generateStudioArtifactForUser,
   type StudioArtifactItem,
 } from "@/features/notebook-studio/studio-service";
@@ -91,9 +94,14 @@ export async function deleteNotebookSourceAction(rawInput: unknown): Promise<Act
   }
 }
 
-export async function generateNotebookSummaryAction(
-  rawInput: unknown,
-): Promise<ActionResponse<{ message: NotebookMessageItem; cacheHit: boolean }>> {
+export async function generateNotebookSummaryAction(rawInput: unknown): Promise<
+  ActionResponse<{
+    message: NotebookMessageItem;
+    cacheHit: boolean;
+    model: string;
+    subject?: string | null;
+  }>
+> {
   try {
     const res = await generateNotebookSummaryForUser(rawInput);
     return { ok: true, data: res };
@@ -102,9 +110,16 @@ export async function generateNotebookSummaryAction(
   }
 }
 
-export async function askNotebookQuestionAction(
-  rawInput: unknown,
-): Promise<ActionResponse<{ message: NotebookMessageItem; cacheHit: boolean }>> {
+export async function askNotebookQuestionAction(rawInput: unknown): Promise<
+  ActionResponse<{
+    message: NotebookMessageItem;
+    cacheHit: boolean;
+    model: string;
+    route: import("@/server/ai/provider").AnswerRoute;
+    trace?: import("@/server/ai/agent").Trace;
+    subject?: string | null;
+  }>
+> {
   try {
     const res = await askNotebookQuestionForUser(rawInput);
     return { ok: true, data: res };
@@ -126,7 +141,9 @@ export async function toggleMessageSavedNoteAction(
 
 export async function generateStudioArtifactAction(
   rawInput: unknown,
-): Promise<ActionResponse<{ artifact: StudioArtifactItem; reusedFromHistory: boolean }>> {
+): Promise<
+  ActionResponse<{ artifact: StudioArtifactItem; reusedFromHistory: boolean; production?: string }>
+> {
   try {
     const res = await generateStudioArtifactForUser(rawInput);
     revalidatePath("/library");
@@ -137,3 +154,51 @@ export async function generateStudioArtifactAction(
   }
 }
 
+export async function approveDeckAction(
+  id: string,
+  indices: number[],
+  pairs: unknown = [],
+): Promise<ActionResponse<string>> {
+  try {
+    const data = await approveDeck(id, indices, undefined, pairs);
+    revalidatePath("/library");
+    revalidatePath("/today");
+    return { ok: true, data };
+  } catch (e) {
+    return formatError(e, "Taslak kaydedilemedi.");
+  }
+}
+
+export async function topicAction(notebookId: string, forget = false) {
+  try {
+    if (typeof notebookId !== "string" || !notebookId || typeof forget !== "boolean") throw Error();
+    return {
+      ok: true as const,
+      topics: await notebookTopics(notebookId, await requireAuth(), forget),
+    };
+  } catch {
+    return { ok: false as const, topics: [] };
+  }
+}
+
+export async function olderArtifactsAction(notebookId: string, before: string) {
+  if (typeof notebookId !== "string" || typeof before !== "string" || !before) throw Error();
+  return listNotebookStudioArtifacts(notebookId, await requireAuth(), before);
+}
+
+export async function attemptAction(input: unknown) {
+  try {
+    const { updateAttempt } = await import("./attempt");
+    const result = await updateAttempt(input);
+    if (result.setId) {
+      revalidatePath("/today");
+      revalidatePath("/library");
+    }
+    return { ok: true as const, data: result };
+  } catch (e) {
+    return {
+      ok: false as const,
+      error: e instanceof AppError ? e.message : "Test kaydedilemedi. Bağlantıyı kontrol et.",
+    };
+  }
+}

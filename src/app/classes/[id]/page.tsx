@@ -28,6 +28,8 @@ export default async function ClassDetailPage({ params }: ClassDetailPageProps) 
     <ClassDetailView
       group={detail.group}
       isOwner={detail.isOwner}
+      canLeave={detail.canLeave}
+      canAssign={detail.canAssign}
       members={detail.members}
       studySets={detail.studySets}
       notebooks={detail.notebooks}
@@ -36,4 +38,3 @@ export default async function ClassDetailPage({ params }: ClassDetailPageProps) 
     />
   );
 }
-

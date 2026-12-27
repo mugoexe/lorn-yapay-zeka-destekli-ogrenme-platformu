@@ -118,7 +118,7 @@ test.describe("Faz 9 — LORN Uçtan Uca Kullanıcı Akışları, Erişilebilirl
     await expect(page.getByRole("button", { name: "Tekrar Oyna" })).toBeVisible();
   });
 
-  test("9.4.2 — AI Not Defteri -> PDF Yükleme -> Atıflı [1] Özet -> Studio Zihin Haritası & Tek Tıkla Bilgi Kartı Köprüsü", async ({
+  test("9.4.2 — AI Not Defteri -> PDF Yükleme -> Atıflı [1] Özet -> Studio Zihin Haritası ve Onaylı Kartlar", async ({
     page,
   }) => {
     const tag = Date.now();
@@ -150,23 +150,35 @@ test.describe("Faz 9 — LORN Uçtan Uca Kullanıcı Akışları, Erişilebilirl
     await expect(page.getByText("model-basari-metrikleri.pdf").first()).toBeVisible();
 
     // Seçili kaynaklardan atıflı [1] ders özeti çıkar
-    await page
-      .getByRole("button", { name: "Seçili Kaynaklardan Ders Özeti Çıkar" })
-      .click();
+    await page.getByRole("button", { name: "Seçili Kaynaklardan Ders Özeti Çıkar" }).click();
     const citationBadge = page.getByRole("button", { name: /^1$/ }).first();
     await expect(citationBadge).toBeVisible();
     await citationBadge.click();
+    const pdfLink = page.getByRole("link", { name: /PDF’de sayfayı aç/ });
+    await expect(pdfLink).toHaveAttribute("href", /#page=1$/);
+    const file = await page.request.get((await pdfLink.getAttribute("href"))!, {
+      headers: { Range: "bytes=0-4" },
+    });
+    expect(file.status()).toBe(206);
+    expect((await file.body()).toString()).toBe("%PDF-");
+    await page.getByRole("button", { name: "İpucu ver", exact: true }).click();
+    await expect(page.getByText(/Yerel öğretmen/)).toBeVisible();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
 
+    await expect(citationBadge).toBeFocused();
     // Studio'dan Zihin Haritası üret
     const studioPanel = page.getByLabel("Studio dönüşüm paneli");
     await studioPanel.getByRole("button", { name: "Zihin Haritası" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Studio'dan tek tıkla Bilgi Kartları üret ve doğrudan SM-2 çalışma ekranına geç
+    // Studio'dan önizleme ile Bilgi Kartları üret ve onayla, ardından SM-2 çalışma ekranına geç
     await studioPanel.getByRole("button", { name: "Bilgi Kartları" }).click();
+    await page.getByText("48 saat sonrası için farklı soru ekle").first().click();
+    await page.getByPlaceholder("Yeni kontrol sorusu").first().fill("Örnek kontrol sorusu nedir?");
+    await page.getByPlaceholder("Beklenen kısa yanıt").first().fill("Deneme");
+    await page.getByRole("button", { name: "Seçilenleri onayla ve başla" }).click();
     await expect(page).toHaveURL(/\/sets\/[^/]+\/study$/);
   });
 
@@ -204,7 +216,7 @@ test.describe("Faz 9 — LORN Uçtan Uca Kullanıcı Akışları, Erişilebilirl
     const manifestRes = await request.get("/manifest.webmanifest");
     expect(manifestRes.status()).toBe(200);
     const manifestJson = (await manifestRes.json()) as { short_name?: string; display?: string };
-    expect(manifestJson.short_name).toBe("LORN");
+    expect(manifestJson.short_name).toBe("LORN V3");
     expect(manifestJson.display).toBe("standalone");
 
     const swRes = await request.get("/sw.js");

@@ -120,7 +120,7 @@ export function ThemeSwitcher() {
       >
         <Icon className="h-4 w-4 text-accent" />
         <span className="hidden lg:inline">{activeMeta.name.split(" ")[0]}</span>
-        <Palette className="h-3.5 w-3.5 text-ink-muted lg:hidden" />
+        <Palette className="h-3.5 w-3.5 hidden text-ink-muted sm:inline lg:hidden" />
       </button>
 
       <Dialog

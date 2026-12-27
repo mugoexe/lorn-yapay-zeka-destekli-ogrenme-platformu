@@ -50,6 +50,7 @@ export const createClassGroupSchema = z
 
 export const flashcardItemSchema = z
   .object({
+    id: z.string().min(1).optional(),
     term: z
       .string()
       .trim()

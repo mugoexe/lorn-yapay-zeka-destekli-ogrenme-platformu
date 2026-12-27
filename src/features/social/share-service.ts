@@ -3,16 +3,14 @@ import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import {
   AppError,
+  assertMaterialAccess,
   assertNotebookReadAccess,
   assertNotebookWriteAccess,
   assertSetReadAccess,
   assertSetWriteAccess,
   requireAuth,
 } from "@/server/auth/guards";
-import {
-  cloneSharedResourceSchema,
-  enableShareLinkSchema,
-} from "@/features/social/schemas";
+import { cloneSharedResourceSchema, enableShareLinkSchema } from "@/features/social/schemas";
 import { createNotificationForUsers } from "@/features/social/notifications-service";
 
 function generateCryptographicShareToken(): string {
@@ -44,6 +42,7 @@ export async function enableResourceShareLink(
         "Sınıf içi paylaşım için set önce bir sınıfa atanmalıdır; aksi halde 'Herkese Açık' seçin.",
       );
     }
+    if (existing?.classId) await assertMaterialAccess(existing.classId, actor);
     const shareToken = existing?.shareToken ?? generateCryptographicShareToken();
     await db.studySet.update({
       where: { id: resourceId },
@@ -64,6 +63,7 @@ export async function enableResourceShareLink(
       "Sınıf içi paylaşım için not defteri önce bir sınıfa atanmalıdır; aksi halde 'Herkese Açık' seçin.",
     );
   }
+  if (existing?.classId) await assertMaterialAccess(existing.classId, actor);
   const shareToken = existing?.shareToken ?? generateCryptographicShareToken();
   await db.notebook.update({
     where: { id: resourceId },
@@ -156,10 +156,10 @@ export async function getSharedResourceByToken(
         select: { id: true, title: true, sourceType: true, pageCount: true },
       },
       messages: {
-        where: { OR: [{ role: "SUMMARY" }, { isSavedNote: true }] },
+        where: { role: "SUMMARY", isSavedNote: true },
         orderBy: { createdAt: "desc" },
         take: 10,
-        select: { id: true, role: true, content: true },
+        select: { id: true, role: true, content: true, actorId: true },
       },
     },
   });
@@ -179,7 +179,9 @@ export async function getSharedResourceByToken(
       description: sharedNotebook.description,
       visibility: sharedNotebook.visibility,
       sources: sharedNotebook.sources,
-      notes: sharedNotebook.messages,
+      notes: sharedNotebook.messages
+        .filter((m) => m.actorId === sharedNotebook.ownerId)
+        .map(({ id, role, content }) => ({ id, role, content })),
     };
   }
 
@@ -334,4 +336,3 @@ export async function cloneSharedResourceToLibrary(
     title: clonedNotebook.title,
   };
 }
-

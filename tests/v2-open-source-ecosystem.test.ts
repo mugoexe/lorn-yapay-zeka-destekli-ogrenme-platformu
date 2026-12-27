@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { vi, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { registerUser } from "@/features/auth/service";
 import {
@@ -217,6 +217,8 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
       student,
     );
 
+    // Force the offline case explicitly so CI does not depend on YouTube latency.
+    const offline = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Offline"));
     const ytSource = await addWebOrYouTubeSourceForUser(
       {
         notebookId: notebook.id,
@@ -227,7 +229,7 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
           "[02:15] Aktivasyon fonksiyonu olarak ReLU doğrusal olmayan ilişkileri öğrenmeyi sağlar.",
       },
       student,
-    );
+    ).finally(() => offline.mockRestore());
 
     expect(ytSource.sourceType).toBe("YOUTUBE");
 
@@ -358,7 +360,7 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
 
   it("Kurulabilir PWA Manifest, Service Worker oto-güncelleme, Electron masaüstü kabuğu ve MIT açık kaynak dosyaları eksiksizdir", () => {
     const webManifest = manifest();
-    expect(webManifest.short_name).toBe("LORN");
+    expect(webManifest.short_name).toBe("LORN V3");
     expect(webManifest.display).toBe("standalone");
     expect(webManifest.background_color).toBe("#14161B");
     expect(webManifest.icons?.length).toBeGreaterThanOrEqual(2);

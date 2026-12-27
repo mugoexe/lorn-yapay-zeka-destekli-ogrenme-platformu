@@ -126,7 +126,7 @@ export function RegisterForm() {
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [role, setRole] = React.useState<"STUDENT" | "INSTRUCTOR">("STUDENT");
+
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
 
@@ -135,7 +135,7 @@ export function RegisterForm() {
     setError(null);
     setPending(true);
 
-    const reg = await registerUserAction({ name, email, password, role });
+    const reg = await registerUserAction({ name, email, password });
     if (!reg.ok) {
       setPending(false);
       setError(reg.error ?? "Kayıt oluşturulamadı.");
@@ -211,18 +211,9 @@ export function RegisterForm() {
             />
           </label>
 
-          <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-ink-muted">{tr.auth.roleLabel}</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as "STUDENT" | "INSTRUCTOR")}
-              className="flex min-h-[44px] w-full rounded-xl border border-line bg-card px-4 py-2 text-sm text-ink"
-            >
-              <option value="STUDENT">{tr.auth.roleStudent}</option>
-              <option value="INSTRUCTOR">{tr.auth.roleInstructor}</option>
-            </select>
-          </label>
-
+          <p className="text-sm text-ink-muted">
+            Yeni hesaplar öğrenci olarak açılır. Eğitmen yetkisini sistem yöneticisi verir.
+          </p>
           <Button type="submit" variant="primary" className="w-full" disabled={pending}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {pending ? tr.auth.submitting : tr.auth.registerSubmit}
@@ -239,4 +230,3 @@ export function RegisterForm() {
     </Card>
   );
 }
-

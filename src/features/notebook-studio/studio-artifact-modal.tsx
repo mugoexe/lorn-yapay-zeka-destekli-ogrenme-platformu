@@ -1,5 +1,8 @@
 "use client";
 
+import { AssessmentView } from "./assessment-view";
+import { Coverage, type Selection } from "./coverage";
+import { Draft } from "./draft";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { StudioArtifactItem } from "@/features/notebook-studio/studio-service";
@@ -65,13 +68,21 @@ const LazyStudyReport = dynamic(
 );
 
 interface StudioArtifactModalProps {
+  onSave: (id: string, state: import("@/server/ai/schemas/studio").Attempt) => void;
+  sources: Selection;
   artifact: StudioArtifactItem | null;
   onClose: () => void;
 }
 
-export function StudioArtifactModal({ artifact, onClose }: StudioArtifactModalProps) {
+export function StudioArtifactModal({
+  artifact,
+  onClose,
+  sources,
+  onSave,
+}: StudioArtifactModalProps) {
   if (!artifact) return null;
 
+  const exam = "cards" in artifact.payload ? artifact.payload.assessment : undefined;
   return (
     <Dialog
       open={Boolean(artifact)}
@@ -79,12 +90,37 @@ export function StudioArtifactModal({ artifact, onClose }: StudioArtifactModalPr
       title={artifact.title}
       className="max-w-3xl"
     >
-      {artifact.artifactType === "MIND_MAP" ? (
+      <Coverage
+        proofs={artifact.proofs ?? []}
+        sources={sources}
+        compact={"cards" in artifact.payload}
+        exam={!!exam}
+      />
+      {exam ? (
+        <>
+          <AssessmentView
+            onSave={onSave}
+            key={artifact.id}
+            id={artifact.id}
+            exam={exam}
+            proofs={artifact.proofs ?? []}
+          />
+          {artifact.linkedSetId && (
+            <Link href={"/sets/" + artifact.linkedSetId + "/test"} className="text-sm text-accent">
+              Kalıcı set sınavını aç →
+            </Link>
+          )}
+        </>
+      ) : artifact.artifactType === "MIND_MAP" ? (
         <LazyMindMap data={artifact.payload as StudioMindMapOutput} />
       ) : artifact.artifactType === "INFOGRAPHIC" ? (
         <LazyInfographic data={artifact.payload as StudioInfographicOutput} />
       ) : artifact.artifactType === "AUDIO_OVERVIEW" ? (
-        <LazyAudioPlayer data={artifact.payload as StudioAudioOverviewOutput} />
+        <LazyAudioPlayer
+          key={artifact.id}
+          id={artifact.id}
+          data={artifact.payload as StudioAudioOverviewOutput}
+        />
       ) : artifact.artifactType === "VIDEO_OVERVIEW" ? (
         <LazyVideoPlayer data={artifact.payload as StudioVideoOverviewOutput} />
       ) : artifact.artifactType === "SLIDE_DECK" ? (
@@ -96,6 +132,7 @@ export function StudioArtifactModal({ artifact, onClose }: StudioArtifactModalPr
           <p className="text-sm text-ink-muted">
             {(artifact.payload as StudioFlashcardDeckOutput).deckDescription}
           </p>
+          {!artifact.linkedSetId && <Draft key={artifact.id} item={artifact} />}
           {artifact.linkedSetId ? (
             <div className="flex flex-wrap gap-3">
               <Link href={`/sets/${artifact.linkedSetId}/study`}>
@@ -111,7 +148,14 @@ export function StudioArtifactModal({ artifact, onClose }: StudioArtifactModalPr
           ) : null}
         </div>
       )}
+      {exam && !artifact.linkedSetId && (
+        <details className="mt-5 border-t border-line py-3">
+          <summary className="cursor-pointer font-semibold text-accent">
+            Çalışma setine aktar ve gecikmeli tekrar ekle
+          </summary>
+          <Draft key={artifact.id} item={artifact} />
+        </details>
+      )}
     </Dialog>
   );
 }
-

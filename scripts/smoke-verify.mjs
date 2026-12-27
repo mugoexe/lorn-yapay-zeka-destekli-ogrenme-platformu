@@ -4,7 +4,7 @@
 // Kullanım: LORN_SMOKE_URL="https://lorn.alanadiniz.edu.tr" npm run smoke:verify
 // ============================================================================
 
-const baseUrl = (process.env.LORN_SMOKE_URL ?? "http://127.0.0.1:3100").replace(/\/+$/, "");
+const baseUrl = (process.env.LORN_SMOKE_URL ?? "http://127.0.0.1:3300").replace(/\/+$/, "");
 
 function assertCondition(cond, message) {
   if (!cond) {

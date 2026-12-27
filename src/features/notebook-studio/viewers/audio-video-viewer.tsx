@@ -1,5 +1,6 @@
 "use client";
 
+import { pronounce } from "../pronounce";
 import * as React from "react";
 import { ArrowLeft, ArrowRight, Pause, Play, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,55 @@ import { Button } from "@/components/ui/button";
 
 const PLAYBACK_RATES = [1, 1.25, 1.5] as const;
 
-export function AudioOverviewPlayer({ data }: { data: StudioAudioOverviewOutput }) {
+export function AudioOverviewPlayer({ data, id }: { data: StudioAudioOverviewOutput; id: string }) {
+  const [voice, selectVoice] = React.useState("piper");
+  const [rating, rateVoice] = React.useState("");
+  React.useEffect(() => {
+    try {
+      if (localStorage.getItem("lorn.voice") === "classic") selectVoice("classic");
+    } catch {}
+  }, []);
+  React.useEffect(() => {
+    try {
+      rateVoice(localStorage.getItem("lorn.voice.rating." + voice) ?? "");
+    } catch {}
+  }, [voice]);
+  const [file, setFile] = React.useState("");
+  const [status, setStatus] = React.useState("");
+  const controller = React.useRef<AbortController | null>(null);
+  const player = React.useRef<HTMLAudioElement>(null);
+  React.useEffect(
+    () => () => {
+      controller.current?.abort();
+      if (file) URL.revokeObjectURL(file);
+    },
+    [file],
+  );
+  async function download() {
+    const task = new AbortController();
+    controller.current = task;
+    setStatus("Hazırlanıyor…");
+    try {
+      const res = await fetch(
+        "/api/notebooks/audio/" + encodeURIComponent(id) + "?voice=" + voice,
+        {
+          method: "POST",
+          signal: task.signal,
+        },
+      );
+      if (!res.ok) {
+        setStatus((await res.json()).error);
+        return;
+      }
+      const blob = await res.blob();
+      if (!task.signal.aborted) {
+        setFile(URL.createObjectURL(blob));
+        setStatus("");
+      }
+    } catch {
+      if (!task.signal.aborted) setStatus("Ses dosyası hazırlanamadı.");
+    }
+  }
   const [playing, setPlaying] = React.useState(false);
   const [activeTurn, setActiveTurn] = React.useState(0);
   const [rate, setRate] = React.useState<(typeof PLAYBACK_RATES)[number]>(1);
@@ -37,7 +86,7 @@ export function AudioOverviewPlayer({ data }: { data: StudioAudioOverviewOutput 
 
     setActiveTurn(index);
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(turn.text);
+    const utter = new SpeechSynthesisUtterance(pronounce(turn.text));
     utter.lang = "tr-TR";
     utter.rate = currentRate;
     utter.pitch = turn.speaker === "ANLATICI" ? 0.95 : 1.12;
@@ -58,6 +107,7 @@ export function AudioOverviewPlayer({ data }: { data: StudioAudioOverviewOutput 
       stopPlayback();
       return;
     }
+    player.current?.pause();
     playingRef.current = true;
     setPlaying(true);
     speakTurnAt(activeTurn, rate);
@@ -101,6 +151,75 @@ export function AudioOverviewPlayer({ data }: { data: StudioAudioOverviewOutput 
         </div>
       </div>
 
+      <section className="rounded-xl border border-line p-3 space-y-2 text-sm">
+        <strong>Türkçe podcast</strong>
+        <label className="block text-xs font-semibold">
+          MP3 sesi
+          <select
+            className="mt-1 w-full rounded-lg border border-line bg-card p-2 text-sm"
+            value={voice}
+            disabled={status === "Hazırlanıyor…"}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFile("");
+              setStatus("");
+              selectVoice(v);
+              try {
+                localStorage.setItem("lorn.voice", v);
+              } catch {}
+            }}
+          >
+            <option value="piper">A · Piper Türkçe · Tek ses, iki ton</option>
+            <option value="classic">B · Klasik · İki ses</option>
+          </select>
+        </label>
+        {voice === "piper" && (
+          <p className="text-xs text-ink-muted">
+            Yerel deneme sesi · DFKI · Eğitim verisi CC BY-NC-SA 4.0
+          </p>
+        )}
+        {file ? (
+          <>
+            <audio
+              ref={player}
+              className="w-full"
+              aria-label="Türkçe ders kaydı"
+              controls
+              src={file}
+              onPlay={stopPlayback}
+            />
+            <a className="text-accent font-semibold" href={file} download="lorn-ders.mp3">
+              MP3 indir
+            </a>
+            <label className="block text-xs">
+              Bu ses ne kadar doğal? Puan bu tarayıcıda saklanır.
+              <select
+                aria-label="Doğallık puanı"
+                className="ml-2 rounded border border-line bg-card p-1"
+                value={rating}
+                onChange={(e) => {
+                  rateVoice(e.target.value);
+                  try {
+                    localStorage.setItem("lorn.voice.rating." + voice, e.target.value);
+                  } catch {}
+                }}
+              >
+                <option value="">Puanla</option>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option value={n} key={n}>
+                    {n} / 5
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : (
+          <Button size="sm" disabled={status === "Hazırlanıyor…"} onClick={download}>
+            MP3 hazırla
+          </Button>
+        )}
+        <p role="status">{status}</p>
+      </section>
       <div className="max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
         {data.turns.map((turn, idx) => {
           const isCurrent = idx === activeTurn;
@@ -119,7 +238,9 @@ export function AudioOverviewPlayer({ data }: { data: StudioAudioOverviewOutput 
                 <span className="font-extrabold text-accent">
                   {turn.speaker === "ANLATICI" ? "🎙️ Anlatıcı" : "🎓 Öğrenci"}
                 </span>
-                <span className="text-[10px] text-ink-muted">{turn.sourceRef}</span>
+                <span className="max-w-[60%] break-all text-right text-[10px] text-ink-muted">
+                  {turn.sourceRef}
+                </span>
               </div>
               <p className="leading-relaxed">{turn.text}</p>
             </div>
@@ -186,7 +307,9 @@ export function VideoOverviewPlayer({ data }: { data: StudioVideoOverviewOutput 
         <p className="mt-3 rounded-xl border border-line bg-surface-elevated p-4 text-sm leading-relaxed text-ink">
           {scene.keyTakeaway}
         </p>
-        <p className="mt-3 text-xs italic text-ink-muted">Anlatım: &ldquo;{scene.narration}&rdquo;</p>
+        <p className="mt-3 text-xs italic text-ink-muted">
+          Anlatım: &ldquo;{scene.narration}&rdquo;
+        </p>
         <p className="mt-2 text-[11px] text-accent">Kaynak: {scene.sourceRef}</p>
       </div>
 
@@ -255,4 +378,3 @@ export function VideoOverviewPlayer({ data }: { data: StudioVideoOverviewOutput 
 }
 
 export default AudioOverviewPlayer;
-

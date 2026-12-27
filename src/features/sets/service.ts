@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import {
   AppError,
-  assertClassOwnership,
+  assertMaterialAccess,
   assertFolderOwnership,
   assertSetReadAccess,
   assertSetWriteAccess,
@@ -11,10 +11,7 @@ import {
 } from "@/server/auth/guards";
 import { idOnlySchema, upsertStudySetSchema } from "@/features/library/schemas";
 
-export async function createStudySetForUser(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function createStudySetForUser(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = upsertStudySetSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -30,7 +27,7 @@ export async function createStudySetForUser(
     await assertFolderOwnership(data.folderId, actor);
   }
   if (data.classId) {
-    await assertClassOwnership(data.classId, actor);
+    await assertMaterialAccess(data.classId, actor);
   }
 
   const shareToken = data.visibility !== "PRIVATE" ? crypto.randomBytes(12).toString("hex") : null;
@@ -63,10 +60,7 @@ export async function createStudySetForUser(
   });
 }
 
-export async function updateStudySetForUser(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function updateStudySetForUser(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = upsertStudySetSchema.safeParse(rawInput);
   if (!parsed.success || !parsed.data.id) {
@@ -85,7 +79,7 @@ export async function updateStudySetForUser(
     await assertFolderOwnership(data.folderId, actor);
   }
   if (data.classId) {
-    await assertClassOwnership(data.classId, actor);
+    await assertMaterialAccess(data.classId, actor);
   }
 
   return db.$transaction(async (tx) => {
@@ -101,25 +95,59 @@ export async function updateStudySetForUser(
       select: { id: true, title: true, visibility: true },
     });
 
-    await tx.flashcard.deleteMany({ where: { setId } });
-    await tx.flashcard.createMany({
-      data: data.cards.map((card, index) => ({
-        setId,
-        position: index,
+    const existing = await tx.flashcard.findMany({
+      where: { setId },
+      orderBy: { position: "asc" },
+    });
+    const remaining = new Map(existing.map((c) => [c.id, c]));
+    for (const { id } of data.cards) {
+      if (id && !remaining.delete(id))
+        throw new AppError(400, "VALIDATION_ERROR", "Kart kimliği geçersiz veya yinelenmiş.");
+    }
+    const additions = [];
+    for (const [position, card] of data.cards.entries()) {
+      const values = {
+        position,
         term: card.term,
         definition: card.definition,
         hint: card.hint || null,
-      })),
-    });
+      };
+      // Older clients omit IDs. Match unchanged content only, never position alone.
+      const original = card.id
+        ? existing.find((c) => c.id === card.id)
+        : Array.from(remaining.values()).find(
+            (c) => c.term === card.term && c.definition === card.definition,
+          );
+      if (!original) {
+        additions.push({ setId, ...values });
+        continue;
+      }
+      remaining.delete(original.id);
+      if (
+        original.position !== position ||
+        original.term !== values.term ||
+        original.definition !== values.definition ||
+        original.hint !== values.hint
+      )
+        await tx.flashcard.update({
+          where: { id: original.id, setId },
+          data: {
+            ...values,
+            ...(original.term !== values.term || original.definition !== values.definition
+              ? { evidenceJson: null, alternateJson: null, sourcePageRef: null }
+              : {}),
+          },
+        });
+    }
+    if (remaining.size)
+      await tx.flashcard.deleteMany({ where: { setId, id: { in: Array.from(remaining.keys()) } } });
+    if (additions.length) await tx.flashcard.createMany({ data: additions });
 
     return updatedSet;
   });
 }
 
-export async function deleteStudySetForUser(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function deleteStudySetForUser(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = idOnlySchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -131,10 +159,7 @@ export async function deleteStudySetForUser(
   return { deletedId: parsed.data.id };
 }
 
-export async function getStudySetDetailForActor(
-  setId: string,
-  actor: AuthenticatedActor | null,
-) {
+export async function getStudySetDetailForActor(setId: string, actor: AuthenticatedActor | null) {
   await assertSetReadAccess(setId, actor);
 
   const studySet = await db.studySet.findUnique({
@@ -171,4 +196,3 @@ export async function getStudySetDetailForActor(
 
   return studySet;
 }
-

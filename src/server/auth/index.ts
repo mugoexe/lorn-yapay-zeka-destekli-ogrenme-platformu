@@ -99,8 +99,7 @@ export async function authenticateCredentials(
 }
 
 const useSecureCookies =
-  process.env.NODE_ENV === "production" &&
-  getEnv().NEXT_PUBLIC_APP_URL.startsWith("https://");
+  process.env.NODE_ENV === "production" && getEnv().NEXT_PUBLIC_APP_URL.startsWith("https://");
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: getEnv().AUTH_SECRET,
@@ -113,8 +112,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
   cookies: {
+    csrfToken: {
+      name: "lorn-v3.csrf-token",
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: useSecureCookies },
+    },
+    callbackUrl: {
+      name: "lorn-v3.callback-url",
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: useSecureCookies },
+    },
     sessionToken: {
-      name: useSecureCookies ? "__Secure-lorn.session-token" : "lorn.session-token",
+      name: useSecureCookies ? "__Secure-lorn-v3.session-token" : "lorn-v3.session-token",
       options: {
         httpOnly: true,
         sameSite: "lax",
@@ -148,10 +155,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user && user.id) {
         token.sub = user.id;
         token.role = user.role;
+      } else if (token.sub) {
+        const current = await db.user.findUnique({
+          where: { id: token.sub },
+          select: { role: true },
+        });
+        if (!current) return null;
+        token.role = current.role;
       }
       return token;
     },
@@ -164,4 +178,3 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
 });
-

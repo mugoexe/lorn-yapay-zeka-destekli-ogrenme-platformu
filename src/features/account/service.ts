@@ -57,10 +57,7 @@ export async function getUserAccountSettings(actorOverride?: AuthenticatedActor)
   return user;
 }
 
-export async function updateUserProfile(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function updateUserProfile(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = updateProfileSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -295,6 +292,7 @@ export async function exportUserKvkkData(actorOverride?: AuthenticatedActor) {
           },
         },
         messages: {
+          where: { OR: [{ actorId: actor.id }, { actorId: null }] },
           orderBy: { createdAt: "asc" },
           select: {
             role: true,
@@ -340,6 +338,25 @@ export async function exportUserKvkkData(actorOverride?: AuthenticatedActor) {
     classMemberships: memberships,
     studySets,
     sm2StudyProgress,
+    rechecks: await db.recheck.findMany({
+      where: { userId: actor.id },
+      select: {
+        cardId: true,
+        kind: true,
+        dueAt: true,
+        expiresAt: true,
+        answeredAt: true,
+        hinted: true,
+        status: true,
+      },
+    }),
+    reviewEvents: await db.reviewEvent.findMany({ where: { userId: actor.id } }),
+    mistakes: await db.mistake.findMany({ where: { userId: actor.id } }),
+    reviewDays: await db.reviewDay.findMany({
+      where: { userId: actor.id },
+      select: { day: true, count: true },
+      orderBy: { day: "asc" },
+    }),
     testAttempts,
     gameScores,
     notebooks,
@@ -347,10 +364,7 @@ export async function exportUserKvkkData(actorOverride?: AuthenticatedActor) {
   };
 }
 
-export async function deleteUserAccountKvkk(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function deleteUserAccountKvkk(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = deleteAccountKvkkSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -369,10 +383,13 @@ export async function deleteUserAccountKvkk(
     select: { storagePath: true },
   });
 
-  const safeRoot = path.resolve(process.cwd(), "storage", "uploads");
+  const safeRoot = path.resolve(
+    process.env.LORN_STORAGE_ROOT ?? path.join(process.cwd(), "storage"),
+    "uploads",
+  );
   for (const src of uploadedSources) {
     if (!src.storagePath) continue;
-    const candidate = path.resolve(process.cwd(), src.storagePath);
+    const candidate = path.resolve(safeRoot, src.storagePath);
     if (candidate.startsWith(safeRoot + path.sep)) {
       try {
         await fs.unlink(candidate);
@@ -399,4 +416,3 @@ export async function deleteUserAccountKvkk(
 
   return { deletedUserId: actor.id };
 }
-

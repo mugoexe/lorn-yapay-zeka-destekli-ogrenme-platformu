@@ -1,3 +1,4 @@
+import { canCreateClass } from "@/server/auth/class-policy";
 import { Sparkles, Volume2 } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { getOptionalActor } from "@/server/auth/guards";
@@ -19,6 +20,7 @@ export default async function HomePage() {
     <div className="space-y-10">
       {actor ? <StudyStatsBanner stats={studyStats} /> : null}
       <LibraryView
+        canCreateClass={canCreateClass(actor)}
         isAuthenticated={Boolean(actor)}
         currentActorId={actor?.id ?? null}
         initialTab="flashcards"

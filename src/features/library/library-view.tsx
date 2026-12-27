@@ -33,12 +33,7 @@ import {
 } from "@/features/library/actions";
 
 export type LibraryTabKey =
-  | "flashcards"
-  | "notebooks"
-  | "activities"
-  | "classes"
-  | "folders"
-  | "tests";
+  "flashcards" | "notebooks" | "activities" | "classes" | "folders" | "tests";
 
 export interface LibrarySetSummary {
   id: string;
@@ -100,6 +95,7 @@ export interface LibraryActivitySummary {
 }
 
 interface LibraryViewProps {
+  canCreateClass: boolean;
   isAuthenticated: boolean;
   currentActorId?: string | null;
   initialTab: LibraryTabKey;
@@ -126,6 +122,7 @@ const tabs: Array<{ key: LibraryTabKey; label: string }> = [
 export function LibraryView({
   isAuthenticated,
   currentActorId = null,
+  canCreateClass,
   initialTab,
   initialQuery,
   initialSort,
@@ -281,7 +278,10 @@ export function LibraryView({
           <p className="mt-1 text-sm text-ink-muted">{tr.library.subtitle}</p>
         </div>
         {activeFolderId ? (
-          <Link href="/library?tab=flashcards" className="text-xs font-semibold text-accent hover:underline">
+          <Link
+            href="/library?tab=flashcards"
+            className="text-xs font-semibold text-accent hover:underline"
+          >
             Klasör filtresini temizle ✕
           </Link>
         ) : null}
@@ -320,10 +320,18 @@ export function LibraryView({
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <Button variant="secondary" size="md" onClick={() => setClassModalOpen(true)}>
-              <GraduationCap className="h-4 w-4 text-accent" />
-              {tr.library.newClassCta}
-            </Button>
+            {canCreateClass ? (
+              <Button variant="secondary" size="md" onClick={() => setClassModalOpen(true)}>
+                <GraduationCap className="h-4 w-4 text-accent" />
+                {tr.library.newClassCta}
+              </Button>
+            ) : (
+              isAuthenticated && (
+                <Link className="self-center font-bold text-accent" href="/classes">
+                  Sınıfa katıl
+                </Link>
+              )
+            )}
             <Link href={isAuthenticated ? "/sets/new" : "/login"}>
               <Button variant="primary" size="md">
                 <Plus className="h-4 w-4" />
@@ -417,15 +425,26 @@ export function LibraryView({
           <Card className="p-10 text-center">
             <GraduationCap className="mx-auto h-10 w-10 text-accent" />
             <h3 className="mt-3 text-lg font-bold">{tr.library.emptyClassesTitle}</h3>
-            <p className="mt-1 text-sm text-ink-muted">{tr.library.emptyClassesDesc}</p>
-            <Button variant="primary" className="mt-4" onClick={() => setClassModalOpen(true)}>
-              {tr.library.newClassCta}
-            </Button>
+            <p className="mt-1 text-sm text-ink-muted">
+              {canCreateClass
+                ? tr.library.emptyClassesDesc
+                : "Sınıfa davet koduyla katılabilir veya bir çalışma grubu kurabilirsin."}
+            </p>
+            <Link
+              href={isAuthenticated ? "/groups" : "/login"}
+              className="mt-4 inline-block font-bold text-accent"
+            >
+              Çalışma gruplarına git
+            </Link>
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {filteredClasses.map((cls) => {
-              const canDeleteClass = Boolean(currentActorId && cls.ownerId === currentActorId);
+              const canDeleteClass = Boolean(
+                currentActorId &&
+                cls.ownerId === currentActorId &&
+                (canCreateClass || cls.isStudyGroup),
+              );
               return (
                 <Card
                   key={cls.id}
@@ -435,7 +454,7 @@ export function LibraryView({
                     <div className="flex flex-wrap items-center gap-2">
                       <GraduationCap className="h-5 w-5 text-accent" />
                       <h3 className="truncate text-base font-bold text-ink">{cls.name}</h3>
-                      <Badge variant="accent">Kod: {cls.inviteCode}</Badge>
+                      {cls.inviteCode && <Badge variant="accent">Kod: {cls.inviteCode}</Badge>}
                     </div>
                     <p className="mt-1 text-xs text-ink-muted">
                       {cls.memberCount} üye • {cls.setCount} set
@@ -603,7 +622,7 @@ export function LibraryView({
       )}
 
       <Dialog
-        open={classModalOpen}
+        open={canCreateClass && classModalOpen}
         onOpenChange={setClassModalOpen}
         title={tr.library.newClassCta}
         description="Benzersiz davet koduyla sınıf veya çalışma grubu oluşturun."
@@ -641,4 +660,3 @@ export function LibraryView({
     </div>
   );
 }
-

@@ -37,6 +37,7 @@ export default async function NotebookDetailPage({ params }: NotebookDetailPageP
       isAuthenticated={Boolean(actor)}
       initialSources={workspace.sources}
       initialMessages={workspace.messages}
+      initialNotes={workspace.savedNotes}
       initialArtifacts={artifacts}
     />
   );

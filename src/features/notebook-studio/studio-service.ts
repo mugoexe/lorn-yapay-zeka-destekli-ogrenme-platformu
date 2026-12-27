@@ -1,12 +1,15 @@
+import { artifactKey, matchesArtifact } from "./artifact-key";
+import { assessment } from "@/server/ai/assessment";
+import type { Note } from "@/server/ai/reading";
+import { courseConcepts } from "@/server/ai/course";
+import { exampleFor } from "@/server/ai/study-material";
+import type { Proof } from "./evidence";
+import { sanitizeUntrustedChunkText } from "@/server/ai/prompts/notebook";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
-import {
-  AppError,
-  assertNotebookReadAccess,
-  requireAuth,
-} from "@/server/auth/guards";
+import { AppError, assertNotebookReadAccess, requireAuth } from "@/server/auth/guards";
 import { checkRateLimit } from "@/server/security/rate-limit";
 import { retrieveSelectedNotebookChunks } from "@/server/documents/retriever";
 import {
@@ -22,10 +25,13 @@ export const generateStudioRequestSchema = z
   .object({
     notebookId: z.string().min(1),
     artifactType: studioArtifactTypeSchema,
+    difficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
+    count: z.number().int().min(2).max(40).default(10),
   })
   .strict();
 
 export interface StudioArtifactItem {
+  proofs?: Proof[];
   id: string;
   artifactType: StudioArtifactType;
   title: string;
@@ -46,7 +52,10 @@ const ARTIFACT_TYPE_LABELS: Record<StudioArtifactType, string> = {
   INFOGRAPHIC: "İnfografik",
 };
 
-function computeTargetUrl(artifactType: StudioArtifactType, linkedSetId: string | null): string | null {
+function computeTargetUrl(
+  artifactType: StudioArtifactType,
+  linkedSetId: string | null,
+): string | null {
   if (!linkedSetId) return null;
   if (artifactType === "FLASHCARDS") return `/sets/${linkedSetId}/study`;
   if (artifactType === "TEST") return `/sets/${linkedSetId}/test`;
@@ -69,7 +78,7 @@ function deriveArtifactTitle(
 export async function generateStudioArtifactForUser(
   rawInput: unknown,
   actorOverride?: AuthenticatedActor,
-): Promise<{ artifact: StudioArtifactItem; reusedFromHistory: boolean }> {
+): Promise<{ artifact: StudioArtifactItem; reusedFromHistory: boolean; production?: string }> {
   const actor = await requireAuth(actorOverride);
   const parsed = generateStudioRequestSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -99,12 +108,8 @@ export async function generateStudioArtifactForUser(
   }
 
   const sourceFingerprint = selectedSources.map((s) => `${s.id}:${s.contentHash}`).join("|");
-  const sourceHash = crypto
-    .createHash("sha256")
-    .update(`${artifactType}::${sourceFingerprint}`)
-    .digest("hex");
-
-  // Aynı kaynak seçimiyle üretilmiş Studio kaydı varsa token harcamadan anında döndür
+  const { difficulty, count } = parsed.data;
+  const sourceHash = artifactKey(artifactType, sourceFingerprint, { difficulty, count });
   const existing = await db.studioArtifact.findFirst({
     where: {
       notebookId,
@@ -118,16 +123,14 @@ export async function generateStudioArtifactForUser(
       artifactType: true,
       title: true,
       contentJson: true,
+      evidenceJson: true,
       linkedSetId: true,
       createdAt: true,
     },
   });
 
   if (existing) {
-    const validated = validateStudioPayloadByType(
-      artifactType,
-      JSON.parse(existing.contentJson),
-    );
+    const validated = validateStudioPayloadByType(artifactType, JSON.parse(existing.contentJson));
     return {
       reusedFromHistory: true,
       artifact: {
@@ -137,6 +140,7 @@ export async function generateStudioArtifactForUser(
         linkedSetId: existing.linkedSetId,
         targetUrl: computeTargetUrl(artifactType, existing.linkedSetId),
         payload: validated,
+        proofs: JSON.parse(existing.evidenceJson ?? "[]"),
         createdAt: existing.createdAt.toISOString(),
       },
     };
@@ -144,56 +148,158 @@ export async function generateStudioArtifactForUser(
 
   const chunks = await retrieveSelectedNotebookChunks({
     notebookId,
-    topK: 10,
+    whole: true,
   });
 
-  const payload = await synthesizeStudioOutput({
+  let production = "";
+  const used: Note[] = [];
+  let payload = await synthesizeStudioOutput({
+    collect: (p) => {
+      if (!used.includes(p)) used.push(p);
+    },
+    onProduction: (label) => {
+      production = label;
+    },
     userId: actor.id,
     artifactType,
     notebookTitle: notebook.title,
     chunks,
   });
 
-  const title = deriveArtifactTitle(artifactType, notebook.title, payload);
-
-  const saved = await db.$transaction(async (tx) => {
-    let linkedSetId: string | null = null;
-
-    // Studio -> Quizlet (SM-2 Bilgi Kartları & 4 Soru Tipli Sınav) Doğrudan Veritabanı Köprüsü
-    if (artifactType === "FLASHCARDS" || artifactType === "TEST") {
-      const deckPayload = payload as StudioFlashcardDeckOutput;
-      const nbRecord = await tx.notebook.findUnique({
-        where: { id: notebookId },
-        select: { folderId: true, classId: true, visibility: true },
+  const proofs: Proof[] = [];
+  if (artifactType !== "FLASHCARDS" && artifactType !== "TEST") {
+    for (const { c, definition, title } of used) {
+      proofs.push({
+        chunkId: c.chunkId,
+        version: c.version,
+        sourceId: c.sourceId,
+        pageNumber: c.pageNumber,
+        sourceTitle: c.sourceTitle,
+        pdf: c.pdf,
+        excerpt: definition,
+        label: title,
       });
-
-      const createdSet = await tx.studySet.create({
-        data: {
-          ownerId: actor.id,
-          folderId: nbRecord?.folderId ?? null,
-          classId: nbRecord?.classId ?? null,
-          sourceNotebookId: notebookId,
-          title: deckPayload.deckTitle,
-          description: deckPayload.deckDescription,
-          visibility: nbRecord?.visibility ?? "PRIVATE",
-        },
-        select: { id: true },
-      });
-
-      await tx.flashcard.createMany({
-        data: deckPayload.cards.map((card, idx) => ({
-          setId: createdSet.id,
-          position: idx,
-          term: card.term,
-          definition: card.definition,
-          hint: card.hint || card.sourceRef,
-          sourcePageRef: card.sourceRef,
-        })),
-      });
-
-      linkedSetId = createdSet.id;
     }
-
+  }
+  if (artifactType === "FLASHCARDS" || artifactType === "TEST") {
+    const deck = payload as StudioFlashcardDeckOutput;
+    const cards: StudioFlashcardDeckOutput["cards"] = [];
+    const seen = new Set<string>();
+    const clean = (text: string) =>
+      sanitizeUntrustedChunkText(text)
+        .normalize("NFKC")
+        .replace(/<[^>]+>/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    const concepts = courseConcepts(chunks);
+    const approved: Note[] = [];
+    function add(term: string, definition: string, note?: Note) {
+      term = clean(term);
+      definition = clean(definition);
+      const key = (note?.c.sourceId ?? "") + "|" + term.toLocaleLowerCase("tr");
+      if (
+        !term ||
+        definition.length < 8 ||
+        seen.has(key) ||
+        cards.length >= 40 ||
+        /^[{}"\[\]]|^hafta(?:\s+\d+)?$|^teknik kavram|^ders$/iu.test(term) ||
+        definition.toLocaleLowerCase("tr") === term.toLocaleLowerCase("tr")
+      )
+        return;
+      const c = chunks.find(
+        (x) =>
+          (!note || x.chunkId === note.c.chunkId) &&
+          clean(x.content).includes(definition) &&
+          (!!note ||
+            clean(x.content).toLocaleLowerCase("tr").includes(term.toLocaleLowerCase("tr"))),
+      );
+      if (!c) return;
+      const sourceRef = c.sourceTitle.slice(0, 145) + (c.pdf ? " · s." + c.pageNumber : "");
+      const page = concepts.find((p) => p.c.chunkId === c.chunkId && clean(p.title) === term);
+      const original = page
+        ? ([exampleFor(page), page.why]
+            .map(clean)
+            .find(
+              (s) =>
+                s.length >= 8 &&
+                s.length <= 260 &&
+                s !== definition &&
+                clean(c.content).includes(s),
+            ) ?? "")
+        : "";
+      const hint =
+        original ||
+        note?.why?.slice(0, 260) ||
+        "Sayfa " + c.pageNumber + " · " + definition.split(/\s+/).slice(-5).join(" ");
+      approved.push({
+        ...note,
+        c,
+        title: term,
+        definition,
+        example: note?.example ?? "",
+        why: note?.why ?? "",
+      });
+      seen.add(key);
+      cards.push({ term, definition, hint, sourceRef });
+      proofs.push({
+        chunkId: c.chunkId,
+        version: c.version,
+        sourceId: c.sourceId,
+        pageNumber: c.pageNumber,
+        sourceTitle: c.sourceTitle,
+        pdf: c.pdf,
+        excerpt: definition,
+      });
+    }
+    for (const [i, card] of deck.cards.entries()) add(card.term, card.definition, used[i]);
+    if (cards.length < 2)
+      for (const c of chunks) {
+        for (const line of clean(c.content).split(/(?<=[.!?])\s+/)) {
+          const words = line.split(" ");
+          if (words.length >= 4) add(words.slice(0, 2).join(" ").slice(0, 100), line.slice(0, 420));
+        }
+      }
+    if (cards.length < 2)
+      throw new AppError(
+        400,
+        "NO_PROOF",
+        "Kaynakta en az iki ayrı kartı doğrulayamadım. Daha ayrıntılı bir kaynak ekleyin.",
+      );
+    const unique = approved.filter(
+      (p, i) =>
+        approved.findIndex(
+          (q) => q.definition.toLocaleLowerCase("tr") === p.definition.toLocaleLowerCase("tr"),
+        ) === i,
+    );
+    if (artifactType === "TEST" && unique.length < 2)
+      throw new AppError(
+        400,
+        "NO_PROOF",
+        "Farklı seçenekler için en az iki ayrı kaynak ifadesi gerekli.",
+      );
+    const exam = artifactType === "TEST" ? assessment(unique, { difficulty, count }) : undefined;
+    if (exam) {
+      const chosen = exam.selected.map((n) => approved.indexOf(n));
+      const p = chosen.map((i) => proofs[i]!),
+        c = chosen.map((i) => cards[i]!);
+      proofs.splice(0, proofs.length, ...p);
+      cards.splice(0, cards.length, ...c);
+    }
+    payload = {
+      ...deck,
+      assessment: exam?.assessment,
+      cards,
+      deckDescription: exam
+        ? cards.length +
+          " soruluk kaynaklı alıştırma. Yanıtından sonra gerekçeyi ve sayfayı incele."
+        : cards.length +
+          " kartın kaynak eşleşmesini ve anlamını kontrol edin. Onayladığınız kartlar özel setinize eklenecek.",
+    };
+  }
+  payload = validateStudioPayloadByType(artifactType, payload);
+  const title = deriveArtifactTitle(artifactType, notebook.title, payload);
+  const saved = await db.$transaction(async (tx) => {
+    const linkedSetId = null;
     return tx.studioArtifact.create({
       data: {
         notebookId,
@@ -201,6 +307,7 @@ export async function generateStudioArtifactForUser(
         artifactType,
         title,
         contentJson: JSON.stringify(payload),
+        evidenceJson: JSON.stringify(proofs),
         linkedSetId,
         sourceHash,
       },
@@ -216,6 +323,7 @@ export async function generateStudioArtifactForUser(
 
   return {
     reusedFromHistory: false,
+    production,
     artifact: {
       id: saved.id,
       artifactType,
@@ -223,6 +331,7 @@ export async function generateStudioArtifactForUser(
       linkedSetId: saved.linkedSetId,
       targetUrl: computeTargetUrl(artifactType, saved.linkedSetId),
       payload,
+      proofs,
       createdAt: saved.createdAt.toISOString(),
     },
   };
@@ -231,18 +340,21 @@ export async function generateStudioArtifactForUser(
 export async function listNotebookStudioArtifacts(
   notebookId: string,
   actor: AuthenticatedActor | null,
+  before?: string,
 ): Promise<StudioArtifactItem[]> {
   await assertNotebookReadAccess(notebookId, actor);
 
   const rows = await db.studioArtifact.findMany({
-    where: { notebookId },
-    orderBy: { createdAt: "desc" },
+    where: { notebookId, userId: actor?.id ?? "", artifactType: { notIn: ["PRACTICE", "RUBRIC"] } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...(before ? { cursor: { id: before }, skip: 1 } : {}),
     take: 25,
     select: {
       id: true,
       artifactType: true,
       title: true,
       contentJson: true,
+      evidenceJson: true,
       linkedSetId: true,
       createdAt: true,
     },
@@ -260,6 +372,7 @@ export async function listNotebookStudioArtifacts(
         linkedSetId: row.linkedSetId,
         targetUrl: computeTargetUrl(aType, row.linkedSetId),
         payload,
+        proofs: JSON.parse(row.evidenceJson ?? "[]"),
         createdAt: row.createdAt.toISOString(),
       });
     } catch {
@@ -269,3 +382,118 @@ export async function listNotebookStudioArtifacts(
   return out;
 }
 
+export async function approveDeck(
+  id: string,
+  indices: number[],
+  override?: AuthenticatedActor,
+  rawPairs: unknown = [],
+) {
+  const pairs = z
+    .array(
+      z
+        .object({
+          index: z.number().int().nonnegative(),
+          question: z.string().trim().min(5).max(500),
+          expected: z.string().trim().min(1).max(500),
+        })
+        .strict(),
+    )
+    .max(40)
+    .safeParse(rawPairs);
+  if (!pairs.success)
+    throw new AppError(400, "PAIR", "Kontrol sorusunu ve kısa yanıtını birlikte girin.");
+  const actor = await requireAuth(override);
+  if (
+    typeof id !== "string" ||
+    !z.array(z.number().int().nonnegative()).min(1).max(40).safeParse(indices).success ||
+    new Set(indices).size !== indices.length
+  )
+    throw new AppError(400, "INVALID", "En az bir kart seçin.");
+  const draft = await db.studioArtifact.findFirst({
+    where: { id, userId: actor.id, artifactType: { in: ["FLASHCARDS", "TEST"] } },
+  });
+  if (!draft) throw new AppError(404, "MISSING", "Taslak bulunamadı.");
+  const notebookId = draft.notebookId;
+  await assertNotebookReadAccess(notebookId, actor);
+  return db.$transaction(async (tx) => {
+    // Serialize approvals before checking whether another tab has already committed.
+    const locked = await tx.studioArtifact.update({ where: { id }, data: { title: draft.title } });
+    if (locked.linkedSetId) return locked.linkedSetId;
+    const selected = await tx.notebookSource.findMany({
+      where: { notebookId, isSelected: true },
+      orderBy: { id: "asc" },
+    });
+    const fingerprint = selected.map((s) => s.id + ":" + s.contentHash).join("|");
+    const hash = crypto
+      .createHash("sha256")
+      .update("v3.4::" + draft.artifactType + "::" + fingerprint)
+      .digest("hex");
+    const stale = () => new AppError(409, "STALE", "Kaynak değişti. Taslağı yeniden oluşturun.");
+
+    const proofs: Proof[] = JSON.parse(draft.evidenceJson ?? "[]");
+    const deck = validateStudioPayloadByType(
+      draft.artifactType as StudioArtifactType,
+      JSON.parse(draft.contentJson),
+    ) as StudioFlashcardDeckOutput;
+    if (
+      hash !== draft.sourceHash &&
+      !matchesArtifact(draft.sourceHash, draft.artifactType, fingerprint, deck.assessment)
+    )
+      throw stale();
+    const chunks = await tx.sourceChunk.findMany({
+      where: { notebookId, id: { in: proofs.map((p) => p.chunkId) } },
+    });
+    const cards = indices.map((i, position) => {
+      const p = proofs[i],
+        card = deck.cards[i];
+      if (
+        !p ||
+        !card ||
+        !selected.some((s) => s.id === p.sourceId && s.contentHash === p.version) ||
+        p.excerpt !== card.definition ||
+        !chunks.some(
+          (c) =>
+            c.id === p.chunkId &&
+            c.sourceId === p.sourceId &&
+            c.pageNumber === p.pageNumber &&
+            sanitizeUntrustedChunkText(c.content)
+              .normalize("NFKC")
+              .replace(/<[^>]+>/g, "")
+              .replace(/\s+/g, " ")
+              .includes(p.excerpt),
+        )
+      )
+        throw stale();
+      const pair = pairs.data.find((entry) => entry.index === i);
+      if (
+        pair &&
+        [card.term, card.definition].some(
+          (text) => text.trim().toLocaleLowerCase("tr") === pair.question.toLocaleLowerCase("tr"),
+        )
+      )
+        throw new AppError(400, "PAIR", "Kontrol sorusu kartın iki yüzünden de farklı olmalı.");
+      return {
+        alternateJson: pair
+          ? JSON.stringify({ question: pair.question, expected: pair.expected })
+          : null,
+        position,
+        term: card.term,
+        definition: card.definition,
+        hint: card.hint,
+        sourcePageRef: card.sourceRef,
+        evidenceJson: JSON.stringify(p),
+      };
+    });
+    const set = await tx.studySet.create({
+      data: {
+        ownerId: actor.id,
+        sourceNotebookId: notebookId,
+        title: deck.deckTitle,
+        visibility: "PRIVATE",
+        cards: { create: cards },
+      },
+    });
+    await tx.studioArtifact.update({ where: { id }, data: { linkedSetId: set.id } });
+    return set.id;
+  });
+}

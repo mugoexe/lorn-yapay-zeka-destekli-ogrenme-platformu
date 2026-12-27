@@ -1,3 +1,4 @@
+import { TermList } from "@/features/sets/term-list";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen, FileCheck2, Gamepad2, Grid2x2, Layers, Rocket } from "lucide-react";
@@ -122,32 +123,7 @@ export default async function SetDetailPage({ params }: SetDetailPageProps) {
         })}
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-ink-muted">
-          Bu Setteki Terimler ({studySet.cards.length})
-        </h2>
-        <div className="space-y-3">
-          {studySet.cards.map((card, idx) => (
-            <Card key={card.id} className="p-4">
-              <div className="grid gap-4 sm:grid-cols-12">
-                <div className="sm:col-span-5 sm:border-r sm:border-line sm:pr-4">
-                  <span className="text-[11px] font-bold tabular-nums text-ink-muted">
-                    #{idx + 1}
-                  </span>
-                  <p className="mt-0.5 text-base font-bold text-ink">{card.term}</p>
-                </div>
-                <div className="sm:col-span-7">
-                  <p className="text-sm text-ink">{card.definition}</p>
-                  {card.hint ? (
-                    <p className="mt-1.5 text-xs text-accent">İpucu: {card.hint}</p>
-                  ) : null}
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
+      <TermList cards={studySet.cards} />
     </div>
   );
 }
-

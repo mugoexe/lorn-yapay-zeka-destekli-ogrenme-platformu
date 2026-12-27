@@ -22,7 +22,7 @@ export const registerInputSchema = z
       .max(72, "Şifre en fazla 72 karakter olabilir")
       .regex(/[A-Za-z]/, "Şifre en az bir harf içermelidir")
       .regex(/[0-9]/, "Şifre en az bir rakam içermelidir"),
-    role: z.enum(["STUDENT", "INSTRUCTOR"]).default("STUDENT"),
+    role: z.literal("STUDENT").default("STUDENT"),
   })
   .strict();
 
@@ -36,4 +36,3 @@ export const loginInputSchema = z
   .strict();
 
 export type LoginInput = z.infer<typeof loginInputSchema>;
-

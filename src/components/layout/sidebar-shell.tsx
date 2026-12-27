@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  ChartNoAxesCombined,
   Bell,
   BookOpen,
   FileCheck2,
@@ -52,18 +53,61 @@ interface SidebarShellProps {
 
 const mainNav = [
   { href: "/library", label: tr.sidebar.home, icon: Home },
+  {href:"/today",label:"Bugün",icon:BookOpen},
+  {href:"/progress",label:"Gelişimim",icon:ChartNoAxesCombined},
   { href: "/groups", label: tr.sidebar.studyGroups, icon: Users },
   { href: "/games", label: tr.sidebar.games, icon: Gamepad2 },
-  { href: "/notifications", label: tr.sidebar.notifications, icon: Bell, badgeKey: "notifications" as const },
+  {
+    href: "/notifications",
+    label: tr.sidebar.notifications,
+    icon: Bell,
+    badgeKey: "notifications" as const,
+  },
 ];
 
 const libraryNav = [
-  { href: "/library?tab=flashcards", matchPath: "", tabKey: "flashcards", label: tr.sidebar.flashcards, icon: Layers },
-  { href: "/notebooks", matchPath: "/notebooks", tabKey: "", label: tr.sidebar.notebooks, icon: BookOpen },
-  { href: "/library?tab=activities", matchPath: "", tabKey: "activities", label: tr.sidebar.activities, icon: Workflow },
-  { href: "/classes", matchPath: "/classes", tabKey: "", label: tr.sidebar.classes, icon: GraduationCap },
-  { href: "/library?tab=folders", matchPath: "", tabKey: "folders", label: tr.sidebar.folders, icon: FolderClosed },
-  { href: "/library?tab=tests", matchPath: "", tabKey: "tests", label: tr.sidebar.practiceTests, icon: FileCheck2 },
+  {
+    href: "/library?tab=flashcards",
+    matchPath: "",
+    tabKey: "flashcards",
+    label: tr.sidebar.flashcards,
+    icon: Layers,
+  },
+  {
+    href: "/notebooks",
+    matchPath: "/notebooks",
+    tabKey: "",
+    label: tr.sidebar.notebooks,
+    icon: BookOpen,
+  },
+  {
+    href: "/library?tab=activities",
+    matchPath: "",
+    tabKey: "activities",
+    label: tr.sidebar.activities,
+    icon: Workflow,
+  },
+  {
+    href: "/classes",
+    matchPath: "/classes",
+    tabKey: "",
+    label: tr.sidebar.classes,
+    icon: GraduationCap,
+  },
+  {
+    href: "/library?tab=folders",
+    matchPath: "",
+    tabKey: "folders",
+    label: tr.sidebar.folders,
+    icon: FolderClosed,
+  },
+  {
+    href: "/library?tab=tests",
+    matchPath: "",
+    tabKey: "tests",
+    label: tr.sidebar.practiceTests,
+    icon: FileCheck2,
+  },
 ];
 
 function SearchParamTabWatcher({ onTab }: { onTab: (tab: string | null) => void }) {
@@ -132,7 +176,7 @@ export function SidebarShell({
       <React.Suspense fallback={null}>
         <SearchParamTabWatcher onTab={setActiveQueryTab} />
       </React.Suspense>
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface/95 px-2 sm:px-4 backdrop-blur">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -146,10 +190,13 @@ export function SidebarShell({
             <Menu className="h-5 w-5" />
           </button>
           <Link href="/library" className="flex items-center gap-2.5 font-bold tracking-tight">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-ink-on shadow-glow">
+            <span className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-ink-on shadow-glow">
               L
             </span>
             <span className="text-lg font-extrabold tracking-wide">{tr.brand.name}</span>
+            <span className="hidden min-[380px]:inline rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-accent">
+              V3
+            </span>
           </Link>
         </div>
 
@@ -175,7 +222,7 @@ export function SidebarShell({
             <div className="flex items-center gap-2">
               <div
                 title={`${actor.name} (${actor.role})`}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-xs font-bold text-ink"
+                className="hidden sm:flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-xs font-bold text-ink"
               >
                 {initials}
               </div>
@@ -214,14 +261,13 @@ export function SidebarShell({
         >
           <nav className="space-y-5 overflow-y-auto">
             <ul className="space-y-1">
-              {mainNav.map((item) => {
+              {mainNav.filter(item=>actor || !["/progress","/today"].includes(item.href)).map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === "/library"
                     ? (pathname === "/" || pathname === "/library") && !activeQueryTab
                     : pathname.startsWith(item.href);
-                const showUnread =
-                  item.badgeKey === "notifications" && unreadNotificationCount > 0;
+                const showUnread = item.badgeKey === "notifications" && unreadNotificationCount > 0;
                 return (
                   <li key={item.label}>
                     <Link

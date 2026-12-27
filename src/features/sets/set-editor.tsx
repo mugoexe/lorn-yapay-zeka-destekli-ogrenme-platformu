@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, PAGE_SIZE } from "./pager";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, FileSpreadsheet, Loader2, Plus, Trash2 } from "lucide-react";
@@ -71,6 +72,9 @@ export function SetEditor({
   );
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+
+  const [requestedPage, setPage] = React.useState(0);
+  const page = Math.min(requestedPage, Math.floor((rows.length - 1) / PAGE_SIZE));
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [bulkText, setBulkText] = React.useState("");
 
@@ -79,6 +83,7 @@ export function SetEditor({
   }
 
   function moveRow(index: number, delta: -1 | 1) {
+    setPage(Math.floor((index + delta) / PAGE_SIZE));
     setRows((prev) => {
       const target = index + delta;
       if (target < 0 || target >= prev.length) return prev;
@@ -125,9 +130,17 @@ export function SetEditor({
     e.preventDefault();
     setError(null);
 
+    const incomplete = rows.findIndex(
+      (r) => Boolean(r.term.trim()) !== Boolean(r.definition.trim()),
+    );
+    if (incomplete >= 0) {
+      setPage(Math.floor(incomplete / PAGE_SIZE));
+      setError(incomplete + 1 + ". kartın terimini ve tanımını tamamlayın.");
+      return;
+    }
     const cardsPayload = rows
       .filter((r) => r.term.trim() || r.definition.trim())
-      .map(({ term, definition, hint }) => ({ term, definition, hint }));
+      .map(({ id, term, definition, hint }) => ({ id, term, definition, hint }));
 
     if (cardsPayload.length === 0) {
       setError("Lütfen en az bir kartın terim ve tanım alanını doldurun.");
@@ -255,73 +268,83 @@ export function SetEditor({
       </Card>
 
       <div className="space-y-3">
-        {rows.map((row, idx) => (
-          <Card key={row.localId} className="space-y-3 p-4">
-            <div className="flex items-center justify-between border-b border-line pb-2">
-              <span className="text-xs font-bold tabular-nums text-ink-muted">#{idx + 1}</span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="Yukarı taşı"
-                  disabled={idx === 0}
-                  onClick={() => moveRow(idx, -1)}
-                  className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-30"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Aşağı taşı"
-                  disabled={idx === rows.length - 1}
-                  onClick={() => moveRow(idx, 1)}
-                  className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-30"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Kartı sil"
-                  disabled={rows.length <= 1}
-                  onClick={() => removeRow(row.localId)}
-                  className="rounded-lg p-1.5 text-status-repeat hover:bg-status-repeat/15 disabled:opacity-30"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+        <Pager page={page} count={rows.length} onChange={setPage} />
+        {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row, offset) => {
+          const idx = page * PAGE_SIZE + offset;
+          return (
+            <Card key={row.localId} className="space-y-3 p-4">
+              <div className="flex items-center justify-between border-b border-line pb-2">
+                <span className="text-xs font-bold tabular-nums text-ink-muted">#{idx + 1}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Yukarı taşı"
+                    disabled={idx === 0}
+                    onClick={() => moveRow(idx, -1)}
+                    className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Aşağı taşı"
+                    disabled={idx === rows.length - 1}
+                    onClick={() => moveRow(idx, 1)}
+                    className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Kartı sil"
+                    disabled={rows.length <= 1}
+                    onClick={() => removeRow(row.localId)}
+                    className="rounded-lg p-1.5 text-status-repeat hover:bg-status-repeat/15 disabled:opacity-30"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink-muted">{tr.sets.termLabel}</span>
+                  <Input
+                    value={row.term}
+                    onChange={(e) => updateRow(row.localId, "term", e.target.value)}
+                    placeholder="Örn. Precision (Kesinlik)"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink-muted">{tr.sets.defLabel}</span>
+                  <Input
+                    value={row.definition}
+                    onChange={(e) => updateRow(row.localId, "definition", e.target.value)}
+                    placeholder="Örn. TP / (TP + FP)"
+                  />
+                </label>
+              </div>
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-muted">{tr.sets.termLabel}</span>
+                <span className="text-xs font-semibold text-ink-muted">{tr.sets.hintLabel}</span>
                 <Input
-                  value={row.term}
-                  onChange={(e) => updateRow(row.localId, "term", e.target.value)}
-                  placeholder="Örn. Precision (Kesinlik)"
+                  value={row.hint}
+                  onChange={(e) => updateRow(row.localId, "hint", e.target.value)}
+                  placeholder="Örn. Yanlış alarmın maliyetli olduğu durumlarda önceliklidir"
                 />
               </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-muted">{tr.sets.defLabel}</span>
-                <Input
-                  value={row.definition}
-                  onChange={(e) => updateRow(row.localId, "definition", e.target.value)}
-                  placeholder="Örn. TP / (TP + FP)"
-                />
-              </label>
-            </div>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">{tr.sets.hintLabel}</span>
-              <Input
-                value={row.hint}
-                onChange={(e) => updateRow(row.localId, "hint", e.target.value)}
-                placeholder="Örn. Yanlış alarmın maliyetli olduğu durumlarda önceliklidir"
-              />
-            </label>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap justify-between gap-3">
-        <Button variant="secondary" onClick={() => setRows((prev) => [...prev, makeEmptyRow()])}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setPage(Math.floor(rows.length / PAGE_SIZE));
+            setRows((prev) => [...prev, makeEmptyRow()]);
+          }}
+        >
           <Plus className="h-4 w-4" />
           {tr.sets.addCardBtn}
         </Button>
@@ -360,4 +383,3 @@ export function SetEditor({
     </form>
   );
 }
-

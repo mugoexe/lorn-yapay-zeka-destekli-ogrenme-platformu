@@ -1,27 +1,18 @@
 "use client";
 
+import { streamQuestion, type Preview } from "./stream";
+import { AnalysisView } from "./analysis-view";
+import { Tutor } from "./tutor";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowUp,
-  Bookmark,
-  Copy,
-  FileText,
-  Loader2,
-  Sparkles,
-  ThumbsDown,
-  ThumbsUp,
-} from "lucide-react";
+import { ArrowUp, Bookmark, Copy, Loader2, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tr } from "@/lib/i18n/tr";
 import type { CitationItem } from "@/server/ai/provider";
-import type {
-  NotebookMessageItem,
-  NotebookSourceMeta,
-} from "@/features/notebook-studio/service";
+import type { NotebookMessageItem, NotebookSourceMeta } from "@/features/notebook-studio/service";
 import type { StudioArtifactItem } from "@/features/notebook-studio/studio-service";
 import {
-  askNotebookQuestionAction,
+  topicAction,
   deleteNotebookSourceAction,
   generateNotebookSummaryAction,
   toggleAllNotebookSourcesAction,
@@ -29,7 +20,9 @@ import {
   toggleNotebookSourceAction,
 } from "@/features/notebook-studio/actions";
 import { SourcesPanel } from "@/features/notebook-studio/sources-panel";
+import { Evidence } from "./evidence";
 import { CitationRichText } from "@/features/notebook-studio/citation-text";
+import { Coverage } from "./coverage";
 import { StudioPanel } from "@/features/notebook-studio/studio-panel";
 import { ShareResourceButton } from "@/features/social/share-resource-button";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +37,7 @@ interface NotebookWorkspaceProps {
   canEdit: boolean;
   isAuthenticated: boolean;
   initialSources: NotebookSourceMeta[];
+  initialNotes: NotebookMessageItem[];
   initialMessages: NotebookMessageItem[];
   initialArtifacts: StudioArtifactItem[];
 }
@@ -55,14 +49,27 @@ export function NotebookWorkspace({
   canEdit,
   isAuthenticated,
   initialSources,
+  initialNotes,
   initialMessages,
   initialArtifacts,
 }: NotebookWorkspaceProps) {
+  const ongoing = React.useRef<AbortController | null>(null);
+  const [preview, setPreview] = React.useState<Preview | null>(null);
+  React.useEffect(() => () => ongoing.current?.abort(), []);
   const router = useRouter();
   const { notify } = useToast();
 
   const [sources, setSources] = React.useState<NotebookSourceMeta[]>(initialSources);
+  const conversation = React.useRef<HTMLDivElement>(null);
   const [messages, setMessages] = React.useState<NotebookMessageItem[]>(initialMessages);
+  const [resetContext, reset] = React.useState(false);
+  const [topics, updateTopics] = React.useState<{ topic: string; id: string; question: string }[]>(
+    [],
+  );
+  const [topicId, selectTopic] = React.useState("");
+  const [confirmClear, confirm] = React.useState(false);
+  const [subject, remember] = React.useState<string | null>(null);
+  const [summaryStyle, setSummaryStyle] = React.useState("detailed");
   const [question, setQuestion] = React.useState("");
   const [busyMode, setBusyMode] = React.useState<"SUMMARY" | "QA" | null>(null);
   const [activeCitation, setActiveCitation] = React.useState<CitationItem | null>(null);
@@ -73,28 +80,54 @@ export function NotebookWorkspace({
     setSources(initialSources);
   }, [initialSources]);
 
-  const selectedCount = React.useMemo(
-    () => sources.filter((s) => s.isSelected).length,
-    [sources],
-  );
+  const selectedCount = React.useMemo(() => sources.filter((s) => s.isSelected).length, [sources]);
 
-  const savedNotes = React.useMemo(
-    () => messages.filter((m) => m.isSavedNote),
-    [messages],
-  );
+  React.useEffect(() => {
+    const box = conversation.current;
+    if (box && messages.length)
+      box.scrollTop = (box.lastElementChild as HTMLElement)?.offsetTop - box.offsetTop || 0;
+  }, [messages.length]);
+  React.useEffect(() => {
+    let active = true;
+    updateTopics([]);
+    selectTopic("");
+    remember(null);
+    confirm(false);
+    if (isAuthenticated)
+      void topicAction(notebookId).then((res) => {
+        if (active) updateTopics(res.topics);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notebookId, initialSources, isAuthenticated]);
+  const [savedNotes, setNotes] = React.useState(initialNotes);
+  React.useEffect(() => setNotes(initialNotes), [initialNotes]);
 
   async function handleToggleSource(sourceId: string, nextSelected: boolean) {
     setSources((prev) =>
       prev.map((s) => (s.id === sourceId ? { ...s, isSelected: nextSelected } : s)),
     );
     if (!canEdit) return;
-    await toggleNotebookSourceAction({ notebookId, sourceId, isSelected: nextSelected });
+    const res = await toggleNotebookSourceAction({
+      notebookId,
+      sourceId,
+      isSelected: nextSelected,
+    });
+    if (!res.ok) {
+      notify(res.error ?? "Seçim kaydedilemedi.", "error");
+      router.refresh();
+    }
   }
 
   async function handleToggleAll(nextSelected: boolean) {
     setSources((prev) => prev.map((s) => ({ ...s, isSelected: nextSelected })));
     if (!canEdit) return;
-    await toggleAllNotebookSourcesAction({ notebookId, isSelected: nextSelected });
+    const res = await toggleAllNotebookSourcesAction({ notebookId, isSelected: nextSelected });
+    if (!res.ok) {
+      notify(res.error ?? "Seçim kaydedilemedi.", "error");
+      router.refresh();
+    }
   }
 
   async function handleDeleteSource(sourceId: string) {
@@ -112,15 +145,25 @@ export function NotebookWorkspace({
       return;
     }
     setBusyMode("SUMMARY");
-    const res = await generateNotebookSummaryAction({ notebookId });
+    const res = await generateNotebookSummaryAction({ notebookId, summaryStyle });
     setBusyMode(null);
     if (!res.ok || !res.data) {
       notify(res.error ?? "Özet oluşturulamadı.", "error");
       return;
     }
+    notify(
+      res.data.model === "lorn-fallback"
+        ? "Model yanıtı alınamadı veya doğrulanamadı. Kaynak taraması kullanıldı."
+        : res.data.model === "lorn-lesson"
+          ? "Kaynaklı konu anlatımı"
+          : res.data.model === "lorn-extract"
+            ? "Kaynak metni üzerinden kontrol edildi."
+            : "Model · " + res.data.model,
+      "info",
+    );
     setMessages((prev) => [...prev, res.data!.message]);
     if (res.data.cacheHit) {
-      notify("Özet SHA-256 önbelleğinden anında yüklendi.", "info");
+      notify("Kayıtlı özet yüklendi.", "info");
     }
   }
 
@@ -145,12 +188,50 @@ export function NotebookWorkspace({
     setQuestion("");
     setBusyMode("QA");
 
-    const res = await askNotebookQuestionAction({ notebookId, question: q });
+    const ctl = new AbortController();
+    ongoing.current = ctl;
+    const res = await streamQuestion(
+      {
+        notebookId,
+        question: q,
+        summaryStyle,
+        resetContext,
+        topicId: resetContext ? undefined : topicId || undefined,
+      },
+      ctl.signal,
+      setPreview,
+    );
+    ongoing.current = null;
+    setPreview(null);
     setBusyMode(null);
     if (!res.ok || !res.data) {
-      notify(res.error ?? "Yanıt alınamadı.", "error");
+      setMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+      setQuestion(q);
+      notify(res.error ?? "Yanıt alınamadı.", ctl.signal.aborted ? "info" : "error");
       return;
     }
+    const notices = {
+      cache: "Kayıtlı yanıt gösteriliyor.",
+      missing: "Seçili kaynaklarda yeterli kanıt bulunamadı.",
+      lesson: "Kaynaklı konu anlatımı",
+      extract: "Yanıt kaynak metninden çıkarıldı.",
+      model: "Model yanıtı kaynakla karşılaştırıldı · " + res.data.model,
+      unavailable: "Model yanıt vermedi. Kaynak metni gösteriliyor.",
+      invalid: "Modelin yanıt biçimi okunamadı. Kaynak metni gösteriliyor.",
+      unverified: "Model yanıtı eksik veya atıfları doğrulanamadı. Kaynak metni gösteriliyor.",
+    };
+    const trace = res.data.trace;
+    const planning =
+      trace?.planner === "model"
+        ? "Planı model hazırladı. "
+        : trace?.planner === "fallback"
+          ? "Yerel plan kullanıldı. "
+          : "";
+    notify(planning + notices[res.data.route], "info");
+    remember(res.data.subject ?? null);
+    selectTopic("");
+    void topicAction(notebookId).then((r) => updateTopics(r.topics));
+    reset(false);
     setMessages((prev) => [...prev, res.data!.message]);
   }
 
@@ -165,9 +246,15 @@ export function NotebookWorkspace({
       isSavedNote: nextSaved,
     });
     if (!res.ok) {
+      setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
       notify(res.error ?? "Not kaydı güncellenemedi.", "error");
       return;
     }
+    setNotes((prev) =>
+      nextSaved
+        ? [{ ...msg, isSavedNote: true }, ...prev.filter((n) => n.id !== msg.id)]
+        : prev.filter((n) => n.id !== msg.id),
+    );
     notify(nextSaved ? "Yanıt notlara kaydedildi." : "Notlardan çıkarıldı.", "success");
   }
 
@@ -179,9 +266,32 @@ export function NotebookWorkspace({
           {description ? <p className="text-xs text-ink-muted">{description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canEdit ? (
-            <ShareResourceButton resourceType="NOTEBOOK" resourceId={notebookId} />
-          ) : null}
+          {isAuthenticated && (
+            <AnalysisView
+              key={sources
+                .filter((s) => s.isSelected)
+                .map((s) => s.id)
+                .join(":")}
+              notebookId={notebookId}
+              sources={sources}
+            />
+          )}
+          {canEdit ? <ShareResourceButton resourceType="NOTEBOOK" resourceId={notebookId} /> : null}
+          <label className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
+            Özet türü
+            <select
+              value={summaryStyle}
+              disabled={busyMode !== null}
+              onChange={(e) => setSummaryStyle(e.target.value)}
+              className="rounded-xl border border-line bg-card px-2 py-2 text-sm text-ink"
+            >
+              <option value="short">Kısa</option>
+              <option value="detailed">Detaylı</option>
+              <option value="linked">Bağlantılı ders</option>
+              <option value="academic">Akademik</option>
+              <option value="exam">Sınava hazırlık</option>
+            </select>
+          </label>
           <Button
             variant="primary"
             size="sm"
@@ -245,7 +355,7 @@ export function NotebookWorkspace({
             mobilePane !== "chat" && "hidden lg:flex",
           )}
         >
-          <div className="max-h-[58vh] flex-1 space-y-5 overflow-y-auto pr-1">
+          <div ref={conversation} className="max-h-[58vh] flex-1 space-y-5 overflow-y-auto pr-1">
             {messages.length === 0 ? (
               <div className="py-16 text-center">
                 <Sparkles className="mx-auto h-10 w-10 text-accent" />
@@ -253,8 +363,8 @@ export function NotebookWorkspace({
                   Kaynak Temelli Ders Sentezine Hazır
                 </h2>
                 <p className="mx-auto mt-1 max-w-md text-xs text-ink-muted">
-                  Sol panelden PDF kaynaklarınızı seçin, üstteki özet butonuna tıklayın veya aşağıdan
-                  kaynaklarınıza doğrudan soru sorun.
+                  Sol panelden PDF kaynaklarınızı seçin, üstteki özet butonuna tıklayın veya
+                  aşağıdan kaynaklarınıza doğrudan soru sorun.
                 </p>
               </div>
             ) : (
@@ -272,16 +382,72 @@ export function NotebookWorkspace({
                   >
                     <div className="flex items-center justify-between">
                       <Badge variant={msg.role === "SUMMARY" ? "accent" : "default"}>
-                        {msg.role === "SUMMARY" ? "Atıflı Ders Özeti" : "Kaynak Yanıtı"}
+                        {msg.role === "SUMMARY" ||
+                        /^### (Ana fikir|Ders özeti|Çalışma sırası|Kısa özet|Akademik özet|Sınava hazırlık)/.test(
+                          msg.content,
+                        )
+                          ? "Atıflı Ders Özeti"
+                          : "Kaynak Yanıtı"}
                       </Badge>
                       {msg.isSavedNote ? (
                         <Badge variant="success">{tr.notebook.savedInNotesBadge}</Badge>
                       ) : null}
                     </div>
 
+                    {msg.role === "SUMMARY" && selectedCount > 1 && (
+                      <Coverage
+                        sources={sources.filter((s) => s.isSelected)}
+                        proofs={msg.citations}
+                        compact
+                      />
+                    )}
+                    {msg.processing && (
+                      <details className="text-xs text-ink-muted">
+                        <summary className="cursor-pointer font-medium hover:text-accent">
+                          {msg.processing.strategy === "cache"
+                            ? "Kayıtlı yanıt"
+                            : msg.processing.accepted
+                              ? "Model destekli"
+                              : msg.processing.calls
+                                ? "Kaynak denetimi sonrası yerel yanıt"
+                                : "Yerel yanıt"}
+                        </summary>
+                        <p className="mt-1 leading-relaxed">
+                          {msg.processing.strategy &&
+                            {
+                              cache: "Önceki yanıt bu kaynak sürümleriyle eşleşti.",
+                              "local-tool": "Kaynaklardaki bilgiler yerel araçlarla işlendi.",
+                              "local-extract": "İlgili ifade doğrudan kaynakta bulundu.",
+                              "no-evidence": "İstenilen bilgi kaynakta doğrulanamadı.",
+                              clarify: "Belirsiz ifadeler için ek değerlendirme istendi.",
+                              interpret: "Modelden kaynaklara dayanarak açıklama istendi.",
+                              synthesize:
+                                "Modelden birden fazla belgeyi birlikte değerlendirmesi istendi.",
+                              "deep-summary": "Ders özeti için ilgili bölümler modele gönderildi.",
+                              template: "Seçtiğin biçim doğrudan kaynaklardan hazırlandı.",
+                              offline: "Dil modeli kapalı. Kaynak metni kullanıldı.",
+                            }[msg.processing.strategy]}{" "}
+                          {msg.processing.expanded && "Anlamsal aramayla tekrar tarandı."} Dil
+                          modeli çağrısı · {msg.processing.calls}
+                          {msg.processing.timing && (
+                            <span className="block">
+                              Arama {msg.processing.timing.retrieval} ms · Yerel işlem{" "}
+                              {msg.processing.timing.local} ms · Model {msg.processing.timing.model}{" "}
+                              ms · Kontrol {msg.processing.timing.verify} ms · Toplam{" "}
+                              {msg.processing.timing.total} ms
+                            </span>
+                          )}
+                          {msg.processing.reason && (
+                            <span className="block">{msg.processing.reason}</span>
+                          )}
+                        </p>
+                      </details>
+                    )}
                     <CitationRichText
                       content={msg.content}
-                      citations={msg.citations}
+                      citations={msg.citations.filter((c) =>
+                        sources.some((s) => s.id === c.sourceId && s.isSelected),
+                      )}
                       onSelectCitation={setActiveCitation}
                     />
 
@@ -339,6 +505,107 @@ export function NotebookWorkspace({
             )}
           </div>
 
+          {busyMode === "QA" && (
+            <div className="flex items-center gap-3 mt-2 text-xs">
+              <div className="min-w-0 flex-1" aria-live="polite">
+                {preview && (
+                  <>
+                    <strong>
+                      İlk kaynak adayı · {preview.title} · s. {preview.page}
+                    </strong>
+                    <p className="break-words line-clamp-2">{preview.excerpt}</p>
+                  </>
+                )}
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => ongoing.current?.abort()}
+                type="button"
+              >
+                Durdur
+              </Button>
+            </div>
+          )}
+          <p role="status" className="mt-2 text-xs text-ink-muted">
+            {busyMode
+              ? "Seçili kaynaklar inceleniyor…"
+              : "Yanıtı kontrol etmek için numaralı alıntıyı açın. OCR ile okunan sayılarda hata olabilir."}
+          </p>
+          {isAuthenticated && (
+            <div className="mt-2 flex justify-between gap-2 text-xs text-ink-muted">
+              <span>
+                {resetContext
+                  ? "Sonraki soruda önceki konu kullanılmayacak."
+                  : subject
+                    ? "Önceki konu · " + subject
+                    : "Takip sorularında seçili kaynaklara ait geçmiş kullanılır."}
+              </span>
+              <button
+                type="button"
+                className="shrink-0 font-semibold text-accent"
+                disabled={!!busyMode}
+                onClick={() => reset(!resetContext)}
+              >
+                {resetContext ? "Vazgeç" : "Yeni konu"}
+              </button>
+            </div>
+          )}
+          {isAuthenticated && topics.length > 0 && (
+            <div className="mt-2 space-y-2 text-xs">
+              <label className="block font-semibold text-ink-muted">
+                Sohbet hafızası
+                <select
+                  className="mt-1 w-full min-w-0 rounded-lg border border-line bg-card p-2 text-ink"
+                  value={topicId}
+                  disabled={resetContext || !!busyMode}
+                  onChange={(e) => selectTopic(e.target.value)}
+                >
+                  <option value="">Otomatik · Konuya göre</option>
+                  {topics.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.topic}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {topicId && (
+                <p className="break-words">
+                  Önceki soru · {topics.find((t) => t.id === topicId)?.question}
+                </p>
+              )}
+              {confirmClear ? (
+                <div className="flex flex-wrap gap-3">
+                  <span>Konular unutulacak, mesajlar kalacak.</span>
+                  <button
+                    className="text-rose-500"
+                    onClick={async () => {
+                      const r = await topicAction(notebookId, true);
+                      if (r.ok) {
+                        remember(null);
+                        selectTopic("");
+                        updateTopics([]);
+                        reset(false);
+                        notify("Konu hafızası temizlendi.", "success");
+                      } else notify("Hafıza temizlenemedi.", "error");
+                      confirm(false);
+                    }}
+                  >
+                    Onayla
+                  </button>
+                  <button onClick={() => confirm(false)}>İptal</button>
+                </div>
+              ) : (
+                <button
+                  disabled={!!busyMode}
+                  className="text-ink-muted underline"
+                  onClick={() => confirm(true)}
+                >
+                  Konuları unut
+                </button>
+              )}
+            </div>
+          )}
           <form onSubmit={handleAskQuestion} className="mt-4 pt-2">
             <div className="flex items-center gap-2 rounded-full border border-line bg-studio-tile px-4 py-2">
               <input
@@ -347,7 +614,7 @@ export function NotebookWorkspace({
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder={tr.notebook.askPlaceholder}
                 aria-label={tr.notebook.askPlaceholder}
-                className="h-9 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
+                className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
               />
               <span className="shrink-0 text-xs font-semibold tabular-nums text-ink-muted">
                 {selectedCount} {tr.notebook.activeSourcesSuffix}
@@ -373,6 +640,7 @@ export function NotebookWorkspace({
           <StudioPanel
             notebookId={notebookId}
             isAuthenticated={isAuthenticated}
+            sources={sources.filter((s) => s.isSelected)}
             selectedSourceCount={selectedCount}
             initialArtifacts={initialArtifacts}
             savedNotes={savedNotes}
@@ -385,27 +653,13 @@ export function NotebookWorkspace({
         open={Boolean(activeCitation)}
         onOpenChange={(open) => !open && setActiveCitation(null)}
         title={tr.notebook.citationPreviewTitle}
-        description={
-          activeCitation
-            ? `[${activeCitation.index}] ${activeCitation.sourceTitle} • Sayfa ${activeCitation.pageNumber}`
-            : ""
-        }
+        description="Alıntıyı incele veya belgenin ilgili sayfasına git."
       >
-        {activeCitation ? (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs text-accent">
-              <FileText className="h-4 w-4" />
-              <span className="font-bold">
-                {activeCitation.sourceTitle} (Sayfa {activeCitation.pageNumber})
-              </span>
-            </div>
-            <blockquote className="rounded-xl border border-line bg-card p-4 text-xs leading-relaxed text-ink">
-              &ldquo;{activeCitation.excerpt}&rdquo;
-            </blockquote>
-          </div>
-        ) : null}
+        {activeCitation && !isAuthenticated && <Evidence proof={activeCitation} />}
+        {activeCitation?.version && isAuthenticated && (
+          <Tutor key={activeCitation.chunkId} proof={activeCitation} />
+        )}
       </Dialog>
     </div>
   );
 }
-

@@ -1,10 +1,15 @@
+import { readScans } from "./ocr";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { extractText } from "unpdf";
 import { getEnv } from "@/server/env";
 import { AppError } from "@/server/auth/guards";
-import { chunkDocumentPages, type DocumentChunkDraft, type ExtractedPage } from "@/server/documents/chunker";
+import {
+  chunkDocumentPages,
+  type DocumentChunkDraft,
+  type ExtractedPage,
+} from "@/server/documents/chunker";
 
 const PDF_MAGIC_PREFIX = Buffer.from("%PDF-", "ascii"); // 25 50 44 46 2D
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".txt", ".md"]);
@@ -16,6 +21,7 @@ export interface IngestedDocumentResult {
   mimeType: string;
   byteSize: number;
   pageCount: number;
+  ocrPages?: number[];
   contentHash: string;
   storagePath: string | null;
   chunks: DocumentChunkDraft[];
@@ -30,21 +36,36 @@ export function hasValidPdfMagicBytes(buffer: Buffer): boolean {
 
 function getPrivateUploadDirectory(): string {
   // Web kökünün (public/) dışında izole depolama dizini
-  return path.join(process.cwd(), "storage", "uploads");
+  return path.join(process.env.LORN_STORAGE_ROOT ?? path.join(process.cwd(), "storage"), "uploads");
 }
 
 function extractFallbackPdfLiterals(buffer: Buffer): string {
   const rawLatin = buffer.toString("utf8");
   const matches = Array.from(rawLatin.matchAll(/\(([^()]{3,400})\)\s*Tj/g));
-  return matches.map((m) => m[1]?.trim() ?? "").filter(Boolean).join("\n");
+  return matches
+    .map((m) => m[1]?.trim() ?? "")
+    .filter(Boolean)
+    .join("\n");
 }
 
-async function extractPagesFromPdfBuffer(buffer: Buffer): Promise<ExtractedPage[]> {
+async function extractPagesFromPdfBuffer(
+  buffer: Buffer,
+  file: string,
+  ocrPages: number[],
+): Promise<ExtractedPage[]> {
   try {
     const { text, totalPages } = await extractText(new Uint8Array(buffer), {
       mergePages: false,
     });
     const pageArray = Array.isArray(text) ? text : [String(text ?? "")];
+    const missing = pageArray.flatMap((text, i) => (text?.trim() ? [] : [i + 1]));
+    if (missing.length) {
+      const scans = await readScans(file, missing);
+      for (const [page, text] of scans) {
+        pageArray[page - 1] = text;
+        ocrPages.push(page);
+      }
+    }
     const pages: ExtractedPage[] = pageArray
       .map((pageText, idx) => ({
         pageNumber: idx + 1,
@@ -86,7 +107,10 @@ async function extractPagesFromPdfBuffer(buffer: Buffer): Promise<ExtractedPage[
   throw new AppError(422, "EMPTY_PDF_TEXT", "PDF içeriği boş.");
 }
 
-function splitPlainTextIntoLogicalPages(rawText: string, charsPerPage: number = 2200): ExtractedPage[] {
+function splitPlainTextIntoLogicalPages(
+  rawText: string,
+  charsPerPage: number = 2200,
+): ExtractedPage[] {
   const cleaned = rawText.replace(/\u0000/g, "").trim();
   if (!cleaned) {
     throw new AppError(422, "EMPTY_DOCUMENT", "Belge içeriği boş olamaz.");
@@ -154,25 +178,32 @@ export async function ingestUploadedFileBuffer(params: {
   const fullStoragePath = path.join(uploadDir, safeStoredName);
   await fs.writeFile(fullStoragePath, params.buffer);
 
-  const pages = isPdf
-    ? await extractPagesFromPdfBuffer(params.buffer)
-    : splitPlainTextIntoLogicalPages(params.buffer.toString("utf8"));
+  const ocrPages: number[] = [];
+  try {
+    const pages = isPdf
+      ? await extractPagesFromPdfBuffer(params.buffer, fullStoragePath, ocrPages)
+      : splitPlainTextIntoLogicalPages(params.buffer.toString("utf8"));
 
-  const chunks = chunkDocumentPages(pages, 800, 120);
-  if (chunks.length === 0) {
-    throw new AppError(422, "NO_TEXT_CHUNKS", "Belgeden anlamlı metin parçası çıkarılamadı.");
+    const chunks = chunkDocumentPages(pages, 800, 120);
+    if (chunks.length === 0) {
+      throw new AppError(422, "NO_TEXT_CHUNKS", "Belgeden anlamlı metin parçası çıkarılamadı.");
+    }
+
+    return {
+      title: cleanFilename.slice(0, 140),
+      sourceType: isPdf ? "PDF" : "TEXT",
+      mimeType: isPdf ? "application/pdf" : "text/plain",
+      byteSize: params.buffer.byteLength,
+      pageCount: pages.at(-1)?.pageNumber ?? pages.length,
+      ocrPages,
+      contentHash,
+      storagePath: safeStoredName,
+      chunks,
+    };
+  } catch (error) {
+    await fs.unlink(fullStoragePath).catch(() => {});
+    throw error;
   }
-
-  return {
-    title: cleanFilename.slice(0, 140),
-    sourceType: isPdf ? "PDF" : "TEXT",
-    mimeType: isPdf ? "application/pdf" : "text/plain",
-    byteSize: params.buffer.byteLength,
-    pageCount: pages.length,
-    contentHash,
-    storagePath: safeStoredName,
-    chunks,
-  };
 }
 
 export function ingestPastedTextOrUrlSource(params: {
@@ -206,4 +237,3 @@ export function ingestPastedTextOrUrlSource(params: {
     chunks,
   };
 }
-

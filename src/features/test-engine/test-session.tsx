@@ -8,7 +8,6 @@ import { tr } from "@/lib/i18n/tr";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import {
   generateTestQuestions,
-  getEnabledQuestionTypes,
   gradeTestSubmission,
   type GeneratedTestQuestion,
   type GradedTestSummary,
@@ -17,7 +16,7 @@ import {
   type TestSourceCard,
   type UserQuestionResponse,
 } from "@/features/test-engine/generator";
-import { saveTestAttemptAction } from "@/features/test-engine/actions";
+import { startExamAction, saveTestAttemptAction } from "@/features/test-engine/actions";
 import { StudyHeader } from "@/features/study/study-header";
 import { TestSetupModal } from "@/features/test-engine/test-setup-modal";
 import { TestPrintSheet } from "@/features/test-engine/test-print-sheet";
@@ -32,6 +31,7 @@ interface TestSessionProps {
   setTitle: string;
   isAuthenticated: boolean;
   cards: TestSourceCard[];
+  count: number;
 }
 
 const typeNames: Record<QuestionType, string> = {
@@ -41,20 +41,20 @@ const typeNames: Record<QuestionType, string> = {
   WRITTEN: tr.testMode.typeWritten,
 };
 
-export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSessionProps) {
+export function TestSession({ setId, setTitle, isAuthenticated, cards, count }: TestSessionProps) {
   const { notify } = useToast();
   const { speak } = useSpeechSynthesis();
 
   const defaultConfig: TestSetupConfig = React.useMemo(
     () => ({
-      questionCount: Math.min(20, cards.length),
+      questionCount: Math.min(20, count),
       answerWith: "BOTH",
-      includeTrueFalse: cards.length >= 4,
+      includeTrueFalse: count >= 4,
       includeMultipleChoice: true,
-      includeMatching: cards.length >= 4,
-      includeWritten: cards.length >= 3,
+      includeMatching: count >= 4,
+      includeWritten: count >= 3,
     }),
-    [cards.length],
+    [count],
   );
 
   const [config, setConfig] = React.useState<TestSetupConfig>(defaultConfig);
@@ -76,20 +76,39 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
     [questions, responses],
   );
 
-  function rebuildTest(nextConfig: TestSetupConfig) {
-    setConfig(nextConfig);
-    setQuestions(generateTestQuestions(cards, nextConfig, `${Date.now()}-${Math.random()}`));
-    setResponses({});
-    setSummary(null);
+  const [sessionId, setSessionId] = React.useState("");
+  async function rebuildTest(nextConfig: TestSetupConfig) {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      if (isAuthenticated) {
+        const result = await startExamAction(setId, nextConfig);
+        if (!result.data) {
+          notify(result.error ?? "Başlatılamadı", "error");
+          setSetupOpen(true);
+          return;
+        }
+        setSessionId(result.data.id);
+        setQuestions(result.data.questions);
+      } else setQuestions(generateTestQuestions(cards, nextConfig, crypto.randomUUID()));
+      setConfig(nextConfig);
+      setResponses({});
+      setSummary(null);
+    } catch {
+      notify("Bağlantı kesildi.", "error");
+      setSetupOpen(true);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function setAnswer(questionId: string, answer: string) {
-    if (summary) return;
+    if (summary || submitting) return;
     setResponses((prev) => ({ ...prev, [questionId]: { answer, dontKnow: false } }));
   }
 
   function setDontKnow(questionId: string) {
-    if (summary) return;
+    if (summary || submitting) return;
     setResponses((prev) => ({ ...prev, [questionId]: { answer: "", dontKnow: true } }));
   }
 
@@ -99,25 +118,28 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
   }
 
   async function handleFinishTest() {
-    const graded = gradeTestSubmission(questions, responses);
-    setSummary(graded);
+    if (submitting) return;
+    if (isAuthenticated) {
+      setSubmitting(true);
+      try {
+        const result = await saveTestAttemptAction({
+          sessionId,
+          answers: Object.entries(responses).map(([questionId, r]) => ({ questionId, ...r })),
+        });
+        if (!result.data) {
+          notify(result.error ?? "Kaydedilemedi", "error");
+          return;
+        }
+        setSummary(result.data.summary);
+        setQuestions(result.data.questions);
+      } catch {
+        notify("Bağlantı kesildi. Aynı yanıtlarla tekrar deneyin.", "error");
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    } else setSummary(gradeTestSubmission(questions, responses));
     window.scrollTo({ top: 0, behavior: "smooth" });
-
-    if (!isAuthenticated) return;
-    setSubmitting(true);
-    const res = await saveTestAttemptAction({
-      setId,
-      totalQuestions: graded.totalQuestions,
-      correctCount: graded.correctCount,
-      dontKnowCount: graded.dontKnowCount,
-      scorePercent: graded.scorePercent,
-      questionTypes: getEnabledQuestionTypes(config),
-      details: graded.details,
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      notify(res.error ?? "Sınav sonucu kaydedilemedi.", "error");
-    }
   }
 
   return (
@@ -149,10 +171,20 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
           </div>
         </div>
 
+        {!questions.length && (
+          <Button disabled={submitting} onClick={() => setSetupOpen(true)}>
+            {submitting ? "Hazırlanıyor…" : "Sınavı ayarla"}
+          </Button>
+        )}
         {summary ? (
           <Card className="space-y-5 bg-surface-elevated p-6 sm:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
+                {isAuthenticated && (
+                  <Link className="font-bold text-accent" href="/today">
+                    Yanlış defterime git →
+                  </Link>
+                )}
                 <h2 className="text-2xl font-extrabold text-ink">{tr.testMode.resultTitle}</h2>
                 <p className="mt-1 text-sm text-ink-muted">
                   Başarı Skoru: <strong className="text-ink">%{summary.scorePercent}</strong>{" "}
@@ -167,7 +199,8 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
                   {tr.testMode.wrongLabel}: {summary.wrongCount}
                 </Badge>
                 <Badge variant="default">
-                  {tr.testMode.dontKnowLabel}: {summary.dontKnowCount}
+                  Bilmiyorum: {summary.details.filter((d) => d.dontKnow && !d.blank).length} · Boş:{" "}
+                  {summary.details.filter((d) => d.blank).length}
                 </Badge>
               </div>
             </div>
@@ -351,7 +384,9 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
                         onClick={() => setDontKnow(q.id)}
                         className={cn(
                           "text-xs font-semibold transition-colors",
-                          resp?.dontKnow ? "text-status-warn underline" : "text-accent hover:underline",
+                          resp?.dontKnow
+                            ? "text-status-warn underline"
+                            : "text-accent hover:underline",
                         )}
                       >
                         {resp?.dontKnow ? "Bilmiyorum olarak işaretlendi" : tr.testMode.dontKnowBtn}
@@ -374,9 +409,13 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
                       <div>
                         <p className="font-bold">
                           {detail.isCorrect
-                            ? "Doğru yanıt!"
+                            ? detail.uncertain
+                              ? "Yaklaşık eşleşme"
+                              : "Doğru yanıt!"
                             : detail.dontKnow
-                              ? "Boş / Bilmiyorum bırakıldı"
+                              ? detail.blank
+                                ? "Boş bırakıldı"
+                                : "Bilmiyorum"
                               : `Yanıtınız: ${detail.userAnswer}`}
                         </p>
                         {!detail.isCorrect ? (
@@ -393,7 +432,12 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
 
             {!summary && questions.length > 0 ? (
               <div className="flex justify-center pt-4">
-                <Button variant="primary" size="lg" onClick={handleFinishTest}>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={submitting}
+                  onClick={handleFinishTest}
+                >
                   {tr.testMode.submitTestBtn}
                 </Button>
               </div>
@@ -405,7 +449,7 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
           open={setupOpen}
           onOpenChange={setSetupOpen}
           setTitle={setTitle}
-          maxQuestions={cards.length}
+          maxQuestions={count}
           initialConfig={config}
           onStartTest={rebuildTest}
         />
@@ -415,4 +459,3 @@ export function TestSession({ setId, setTitle, isAuthenticated, cards }: TestSes
     </>
   );
 }
-

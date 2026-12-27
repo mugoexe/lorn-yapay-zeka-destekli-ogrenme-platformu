@@ -53,24 +53,25 @@ export function TestPrintSheet({ setTitle, questions }: TestPrintSheetProps) {
         ))}
       </ol>
 
-      <div className="break-before-page pt-6">
-        <h2 className="border-b-2 border-black pb-2 text-lg font-extrabold">
-          Cevap Anahtarı — {setTitle}
-        </h2>
-        <ol className="mt-4 grid grid-cols-2 gap-2 text-xs">
-          {questions.map((q) => (
-            <li key={`ans-${q.id}`}>
-              <strong>{q.index}.</strong>{" "}
-              {q.type === "TRUE_FALSE"
-                ? q.correctAnswer === "TRUE"
-                  ? "Doğru"
-                  : `Yanlış (Doğrusu: ${q.truePairAnswer ?? ""})`
-                : q.correctAnswer}
-            </li>
-          ))}
-        </ol>
-      </div>
+      {questions[0]?.correctAnswer && (
+        <div className="break-before-page pt-6">
+          <h2 className="border-b-2 border-black pb-2 text-lg font-extrabold">
+            Cevap Anahtarı — {setTitle}
+          </h2>
+          <ol className="mt-4 grid grid-cols-2 gap-2 text-xs">
+            {questions.map((q) => (
+              <li key={`ans-${q.id}`}>
+                <strong>{q.index}.</strong>{" "}
+                {q.type === "TRUE_FALSE"
+                  ? q.correctAnswer === "TRUE"
+                    ? "Doğru"
+                    : `Yanlış (Doğrusu: ${q.truePairAnswer ?? ""})`
+                  : q.correctAnswer}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </section>
   );
 }
-

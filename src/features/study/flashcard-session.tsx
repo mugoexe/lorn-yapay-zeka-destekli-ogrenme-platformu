@@ -1,4 +1,5 @@
 "use client";
+import { Evidence } from "@/features/notebook-studio/evidence";
 
 import * as React from "react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ interface FlashcardSessionProps {
   setTitle: string;
   isAuthenticated: boolean;
   initialCards: StudyCardItem[];
+  onlyScheduled?: boolean;
 }
 
 export function FlashcardSession({
@@ -29,41 +31,32 @@ export function FlashcardSession({
   setTitle,
   isAuthenticated,
   initialCards,
+  onlyScheduled = false,
 }: FlashcardSessionProps) {
   const router = useRouter();
   const { notify } = useToast();
   const { supported: ttsSupported, speaking, speak, stop } = useSpeechSynthesis();
 
+  const [earned, setEarned] = React.useState(0);
   const [deck, setDeck] = React.useState<StudyCardItem[]>(initialCards);
   const [index, setIndex] = React.useState(0);
   const [flipped, setFlipped] = React.useState(false);
   const [showHint, setShowHint] = React.useState(false);
   const [definitionFirst, setDefinitionFirst] = React.useState(false);
-  const [dueOnly, setDueOnly] = React.useState(false);
+  const [dueOnly, setDueOnly] = React.useState(onlyScheduled);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [completedSession, setCompletedSession] = React.useState(false);
   const [liveStatus, setLiveStatus] = React.useState("");
   const [reducedMotion, setReducedMotion] = React.useState(false);
   const [, startTransition] = React.useTransition();
 
-  const [optimisticDeck, applyOptimisticCard] = React.useOptimistic(
-    deck,
-    (state: StudyCardItem[], update: { cardId: string; rating: Sm2Rating }) =>
-      state.map((c) => {
-        if (c.id !== update.cardId) return c;
-        const next = calculateSm2(c.sm2, update.rating);
-        return {
-          ...c,
-          sm2: {
-            easeFactor: next.easeFactor,
-            intervalDays: next.intervalDays,
-            repetitions: next.repetitions,
-            nextReviewAt: next.nextReviewAt.toISOString(),
-            lastRating: update.rating,
-            isDue: update.rating === 0,
-          },
-        };
-      }),
+  const [dueIds, setDueIds] = React.useState(
+    () =>
+      new Set(
+        initialCards
+          .filter((c) => c.sm2.isDue && (!onlyScheduled || c.sm2.nextReviewAt))
+          .map((c) => c.id),
+      ),
   );
 
   React.useEffect(() => {
@@ -76,8 +69,8 @@ export function FlashcardSession({
   }, []);
 
   const activeCards = React.useMemo(
-    () => (dueOnly ? optimisticDeck.filter((c) => c.sm2.isDue) : optimisticDeck),
-    [optimisticDeck, dueOnly],
+    () => (dueOnly ? deck.filter((c) => dueIds.has(c.id)) : deck),
+    [deck, dueOnly, dueIds],
   );
 
   const safeIndex = Math.min(index, Math.max(0, activeCards.length - 1));
@@ -88,17 +81,10 @@ export function FlashcardSession({
       ? currentCard.definition
       : currentCard.term
     : "";
-  const backText = currentCard
-    ? definitionFirst
-      ? currentCard.term
-      : currentCard.definition
-    : "";
+  const backText = currentCard ? (definitionFirst ? currentCard.term : currentCard.definition) : "";
   const visibleText = flipped ? backText : frontText;
 
-  const intervals = React.useMemo(
-    () => previewSm2Intervals(currentCard?.sm2),
-    [currentCard?.sm2],
-  );
+  const intervals = React.useMemo(() => previewSm2Intervals(currentCard?.sm2), [currentCard?.sm2]);
 
   const handleSpeak = React.useCallback(() => {
     if (!visibleText) return;
@@ -148,7 +134,7 @@ export function FlashcardSession({
                   repetitions: nextLocal.repetitions,
                   nextReviewAt: nextLocal.nextReviewAt.toISOString(),
                   lastRating: rating,
-                  isDue: rating === 0,
+                  isDue: false,
                 },
               }
             : c,
@@ -158,21 +144,39 @@ export function FlashcardSession({
       if (!isAuthenticated) return;
 
       startTransition(async () => {
-        applyOptimisticCard({ cardId: targetCard.id, rating });
-        const res = await rateStudyCardAction({ cardId: targetCard.id, rating });
+        const res = await rateStudyCardAction({
+          eventId: crypto.randomUUID(),
+          cardId: targetCard.id,
+          rating,
+        }).catch(() => ({
+          ok: false,
+          error: "Bağlantı kesildi. Kaydı kontrol edin.",
+        }));
+
+        if (res.ok) setEarned((value) => value + 5);
         if (!res.ok) {
+          setDeck((prev) =>
+            prev.map((c) =>
+              c.id === targetCard.id && c.sm2.nextReviewAt === nextLocal.nextReviewAt.toISOString()
+                ? targetCard
+                : c,
+            ),
+          );
+          setCompletedSession(false);
+          setIndex(safeIndex);
           notify(res.error ?? "SM-2 puanı kaydedilemedi.", "error");
         }
       });
     },
     [
       currentCard,
+      safeIndex,
       completedSession,
       activeCards.length,
       intervals,
       advanceNext,
       isAuthenticated,
-      applyOptimisticCard,
+
       notify,
     ],
   );
@@ -265,6 +269,15 @@ export function FlashcardSession({
           <div>
             <h2 className="text-2xl font-extrabold text-ink">{tr.study.sessionDoneTitle}</h2>
             <p className="mt-1 text-sm text-ink-muted">{tr.study.sessionDoneSubtitle}</p>
+            {isAuthenticated && (
+              <Link
+                href="/progress"
+                className="mt-3 inline-flex rounded-full bg-status-easy/10 px-4 py-2 text-sm font-bold text-status-easy"
+                aria-live="polite"
+              >
+                +{earned} XP · Gelişimimi gör
+              </Link>
+            )}
           </div>
           <div className="flex flex-wrap justify-center gap-3">
             <Button
@@ -422,6 +435,11 @@ export function FlashcardSession({
             </div>
           </div>
 
+          {flipped && currentCard.evidence && (
+            <div className="mx-auto max-w-xl">
+              <Evidence proof={currentCard.evidence} />
+            </div>
+          )}
           {/* 4 Kademeli SM-2 Aralıklı Tekrar Derecelendirme Çubuğu (Referans Görsel 2) */}
           <div className="mx-auto max-w-xl space-y-2">
             <div className="grid grid-cols-4 overflow-hidden rounded-full border border-line bg-card shadow-card">
@@ -466,11 +484,7 @@ export function FlashcardSession({
             <p className="hidden text-center text-[11px] text-ink-muted md:block">
               {tr.study.shortcutsLegend}
             </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => advanceNext(activeCards.length)}
-            >
+            <Button variant="ghost" size="sm" onClick={() => advanceNext(activeCards.length)}>
               Sonraki
               <ArrowRight className="h-4 w-4" />
             </Button>
@@ -478,11 +492,7 @@ export function FlashcardSession({
         </>
       ) : null}
 
-      <Dialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        title={tr.study.settingsTitle}
-      >
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen} title={tr.study.settingsTitle}>
         <div className="space-y-4">
           <div className="flex items-center justify-between rounded-xl border border-line bg-card px-4 py-3">
             <span className="text-sm font-medium">Önce Tanımı Göster</span>
@@ -500,7 +510,20 @@ export function FlashcardSession({
             <Switch
               checked={dueOnly}
               onCheckedChange={(v) => {
+                if (v)
+                  setDueIds(
+                    new Set(
+                      deck
+                        .filter(
+                          (c) =>
+                            !c.sm2.nextReviewAt || Date.parse(c.sm2.nextReviewAt) <= Date.now(),
+                        )
+                        .map((c) => c.id),
+                    ),
+                  );
                 setDueOnly(v);
+                setFlipped(false);
+                setShowHint(false);
                 setIndex(0);
                 setCompletedSession(false);
               }}
@@ -529,4 +552,3 @@ export function FlashcardSession({
     </div>
   );
 }
-

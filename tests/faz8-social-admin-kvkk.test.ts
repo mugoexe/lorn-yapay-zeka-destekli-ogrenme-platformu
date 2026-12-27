@@ -4,10 +4,7 @@ import type { AuthenticatedActor } from "@/server/auth";
 import { registerUser } from "@/features/auth/service";
 import { createClassGroupForUser } from "@/features/library/service";
 import { createStudySetForUser } from "@/features/sets/service";
-import {
-  addPastedSourceForUser,
-  createNotebookForUser,
-} from "@/features/notebook-studio/service";
+import { addPastedSourceForUser, createNotebookForUser } from "@/features/notebook-studio/service";
 import {
   assignResourceToClass,
   getClassDetailForUser,
@@ -39,15 +36,26 @@ import { deleteAccountKvkkSchema } from "@/features/account/schemas";
 import { joinClassByCodeSchema } from "@/features/social/schemas";
 import { resetRateLimitsForTests } from "@/server/security/rate-limit";
 
+async function testInstructor(data: {
+  name: string;
+  email: string;
+  password: string;
+  role: "INSTRUCTOR";
+}): Promise<AuthenticatedActor> {
+  const actor = await registerUser({ ...data, role: "STUDENT" });
+  await db.user.update({ where: { id: actor.id }, data: { role: data.role } });
+  return { ...actor, role: data.role };
+}
+
 describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildirimler, Admin RBAC ve KVKK", () => {
   beforeEach(() => {
     resetRateLimitsForTests();
   });
 
   it(".strict() Zod şemaları tanımsız yabancı alanları reddeder", () => {
-    expect(
-      joinClassByCodeSchema.safeParse({ inviteCode: "ABCD1234", extra: true }).success,
-    ).toBe(false);
+    expect(joinClassByCodeSchema.safeParse({ inviteCode: "ABCD1234", extra: true }).success).toBe(
+      false,
+    );
     expect(
       adminUpdateUserSchema.safeParse({
         userId: "u1",
@@ -66,7 +74,7 @@ describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildi
 
   it("Sınıf/grup oluşturma, davet koduyla katılım, materyal atama ve bildirim akışı uçtan uca çalışır", async () => {
     const tag = `${Date.now()}-social`;
-    const instructor = await registerUser({
+    const instructor = await testInstructor({
       name: "Öğr. Gör. Celal Test",
       email: `faz8-inst-${tag}@lorn.test`,
       password: "Password123!",
@@ -209,10 +217,7 @@ describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildi
     }
 
     // Başka öğrenci kendi kütüphanesine klonlar
-    const cloned = await cloneSharedResourceToLibrary(
-      { shareToken: shareInfo.shareToken },
-      cloner,
-    );
+    const cloned = await cloneSharedResourceToLibrary({ shareToken: shareInfo.shareToken }, cloner);
     expect(cloned.resourceType).toBe("SET");
     const clonedDb = await db.studySet.findUnique({
       where: { id: cloned.clonedId },
@@ -240,10 +245,7 @@ describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildi
       { resourceType: "NOTEBOOK", resourceId: nb.id, visibility: "PUBLIC" },
       author,
     );
-    const clonedNb = await cloneSharedResourceToLibrary(
-      { shareToken: nbShare.shareToken },
-      cloner,
-    );
+    const clonedNb = await cloneSharedResourceToLibrary({ shareToken: nbShare.shareToken }, cloner);
     expect(clonedNb.resourceType).toBe("NOTEBOOK");
 
     await db.user.deleteMany({ where: { id: { in: [author.id, cloner.id] } } });
@@ -257,7 +259,7 @@ describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildi
       password: "Password123!",
       role: "STUDENT",
     });
-    const instructor = await registerUser({
+    const instructor = await testInstructor({
       name: "Normal Eğitmen",
       email: `faz8-ins-${tag}@lorn.test`,
       password: "Password123!",
@@ -357,9 +359,9 @@ describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildi
     expect(exported.studySets).toHaveLength(1);
 
     // Yanlış onay metni reddedilir (400)
-    await expect(
-      deleteUserAccountKvkk({ confirmationText: "SIL" }, user),
-    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(deleteUserAccountKvkk({ confirmationText: "SIL" }, user)).rejects.toMatchObject({
+      statusCode: 400,
+    });
 
     // Doğru onay metniyle kalıcı silme
     const del = await deleteUserAccountKvkk({ confirmationText: "HESABIMI SIL" }, user);
@@ -372,4 +374,3 @@ describe("Faz 8 — Sınıflar, Çalışma Grupları, Paylaşım/Klonlama, Bildi
     expect(remainingSets).toBe(0);
   });
 });
-

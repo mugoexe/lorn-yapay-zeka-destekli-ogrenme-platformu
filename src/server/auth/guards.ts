@@ -1,3 +1,4 @@
+import { canManageGroup, canAssign } from "@/server/auth/class-policy";
 import { cache } from "react";
 import { db } from "@/server/db";
 import { auth, type AuthenticatedActor } from "@/server/auth";
@@ -52,7 +53,9 @@ export async function getOptionalActor(
   return resolveFreshSessionActor();
 }
 
-export async function requireAuth(override?: AuthenticatedActor | null): Promise<AuthenticatedActor> {
+export async function requireAuth(
+  override?: AuthenticatedActor | null,
+): Promise<AuthenticatedActor> {
   const actor = await getOptionalActor(override);
   if (!actor) {
     throw new AppError(401, "UNAUTHORIZED", "Bu işlem için oturum açmanız gerekiyor.");
@@ -88,21 +91,18 @@ export async function assertFolderOwnership(folderId: string, actor: Authenticat
 export async function assertClassOwnership(classId: string, actor: AuthenticatedActor) {
   const group = await db.classGroup.findUnique({
     where: { id: classId },
-    select: { id: true, ownerId: true, name: true, inviteCode: true },
+    select: { id: true, ownerId: true, name: true, isStudyGroup: true },
   });
   if (!group) {
     throw new AppError(404, "NOT_FOUND", "Sınıf veya çalışma grubu bulunamadı.");
   }
-  if (group.ownerId !== actor.id && actor.role !== "ADMIN") {
+  if (!canManageGroup(actor, group)) {
     throw new AppError(403, "FORBIDDEN", "Bu sınıfı yönetme yetkiniz yok.");
   }
   return group;
 }
 
-export async function assertSetReadAccess(
-  setId: string,
-  actor: AuthenticatedActor | null,
-) {
+export async function assertSetReadAccess(setId: string, actor: AuthenticatedActor | null) {
   const studySet = await db.studySet.findUnique({
     where: { id: setId },
     select: {
@@ -220,3 +220,15 @@ export async function assertNotebookWriteAccess(notebookId: string, actor: Authe
   return notebook;
 }
 
+export async function assertMaterialAccess(classId: string, actor: AuthenticatedActor) {
+  const group = await db.classGroup.findUnique({
+    where: { id: classId },
+    select: {
+      ownerId: true,
+      isStudyGroup: true,
+      members: { where: { userId: actor.id }, select: { id: true } },
+    },
+  });
+  if (!group || !canAssign(actor, group, group.members.length > 0))
+    throw new AppError(403, "FORBIDDEN", "Bu alana materyal atama yetkiniz yok.");
+}

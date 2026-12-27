@@ -1,9 +1,9 @@
+import { readingNotes, sampleNotes, type Note } from "./reading";
+import { spread } from "./course";
+import { conceptMap, podcastScript } from "./study-material";
 import DOMPurify from "isomorphic-dompurify";
 import { assertAndRecordAiQuota } from "@/server/ai/provider";
-import {
-  invokeStructuredJsonWithConfig,
-  resolveUserAiConfig,
-} from "@/server/ai/runtime-client";
+import { invokeStructuredJsonWithConfig, resolveUserAiConfig } from "@/server/ai/runtime-client";
 import {
   sanitizeUntrustedChunkText,
   wrapChunksInSourceContextXml,
@@ -17,6 +17,7 @@ import {
 } from "@/server/ai/schemas/studio";
 
 interface ExtractedConcept {
+  note?: Note;
   term: string;
   definition: string;
   hint: string;
@@ -44,6 +45,15 @@ function extractConceptsFromChunks(
   notebookTitle: string,
   chunks: readonly PromptChunkContext[],
 ): ExtractedConcept[] {
+  const shared = readingNotes(chunks);
+  if (shared.length >= 2)
+    return sampleNotes(shared, 40).map((p) => ({
+      term: p.title,
+      definition: p.definition.slice(0, 420),
+      hint: p.why.slice(0, 260),
+      sourceRef: p.c.sourceTitle.slice(0, 124) + " (s." + p.c.pageNumber + ")",
+      note: p,
+    }));
   const concepts: ExtractedConcept[] = [];
   const seenTerms = new Set<string>();
 
@@ -67,7 +77,10 @@ function extractConceptsFromChunks(
       } else {
         const words = sentence.replace(/^[-•*]\s*/, "").split(/\s+/);
         if (words.length >= 5) {
-          term = words.slice(0, 3).join(" ").replace(/[.,;:]/g, "");
+          term = words
+            .slice(0, 3)
+            .join(" ")
+            .replace(/[.,;:]/g, "");
           definition = sentence;
         }
       }
@@ -102,8 +115,7 @@ function extractConceptsFromChunks(
       {
         term: `${notebookTitle.slice(0, 50)} — Uygulama İlkesi`,
         definition:
-          text.slice(120, 420).trim() ||
-          `${text.slice(0, 220)} (Uygulama ve değerlendirme boyutu)`,
+          text.slice(120, 420).trim() || `${text.slice(0, 220)} (Uygulama ve değerlendirme boyutu)`,
         hint: fallbackRef,
         sourceRef: fallbackRef,
       },
@@ -117,8 +129,28 @@ function buildLocalStudioPayload(
   artifactType: StudioArtifactType,
   notebookTitle: string,
   chunks: readonly PromptChunkContext[],
+  collect?: (p: Note) => void,
 ): StudioOutputUnion {
-  const concepts = extractConceptsFromChunks(notebookTitle, chunks);
+  if (artifactType === "MIND_MAP") {
+    const map = conceptMap(chunks, notebookTitle, collect);
+    if (map) return map;
+  }
+  if (artifactType === "AUDIO_OVERVIEW") {
+    const script = podcastScript(chunks, notebookTitle, collect);
+    if (script) return script;
+  }
+  const all = extractConceptsFromChunks(notebookTitle, chunks);
+  const deck = artifactType === "FLASHCARDS" || artifactType === "TEST";
+  const notes = all.flatMap((c) => (c.note ? [c.note] : []));
+  const count = artifactType === "VIDEO_OVERVIEW" ? 8 : 10;
+  const chosen = new Set(sampleNotes(notes, count));
+  const concepts = deck
+    ? all
+    : notes.length
+      ? all.filter((c) => c.note && chosen.has(c.note))
+      : spread(all, count);
+  for (const p of concepts) if (p.note) collect?.(p.note);
+
   const shortTitle = notebookTitle.slice(0, 75);
 
   switch (artifactType) {
@@ -139,7 +171,7 @@ function buildLocalStudioPayload(
       };
 
     case "AUDIO_OVERVIEW": {
-      const turns = concepts.slice(0, 6).flatMap((c, idx) => [
+      const turns = spread(concepts, 6).flatMap((c, idx) => [
         {
           speaker: "OGRENCI" as const,
           text:
@@ -164,13 +196,10 @@ function buildLocalStudioPayload(
     case "SLIDE_DECK":
       return {
         deckTitle: `${shortTitle} — Ders Sunumu`,
-        slides: concepts.slice(0, 6).map((c, idx) => ({
+        slides: concepts.map((c, idx) => ({
           slideNumber: idx + 1,
           heading: c.term,
-          bullets: [
-            c.definition,
-            `Kaynak Referansı: ${c.sourceRef}`,
-          ],
+          bullets: [c.definition.slice(0, 320), `Kaynak Referansı: ${c.sourceRef}`],
           speakerNote: `Bu slaytta ${c.term} kavramının tanımını ve kaynak bağlamını vurgulayın.`,
           sourceRef: c.sourceRef,
         })),
@@ -179,11 +208,11 @@ function buildLocalStudioPayload(
     case "VIDEO_OVERVIEW":
       return {
         title: `${shortTitle} — Videolu Görsel Özet`,
-        scenes: concepts.slice(0, 5).map((c, idx) => ({
+        scenes: concepts.map((c, idx) => ({
           sceneNumber: idx + 1,
           visualBadge: `Sahne ${idx + 1}`,
           headline: c.term,
-          keyTakeaway: c.definition,
+          keyTakeaway: c.definition.slice(0, 360),
           narration: `${idx + 1}. bölümde ${c.term} kavramını inceliyoruz. ${c.definition}`,
           sourceRef: c.sourceRef,
         })),
@@ -191,11 +220,11 @@ function buildLocalStudioPayload(
 
     case "MIND_MAP": {
       const grouped = new Map<string, string[]>();
-      for (const c of concepts.slice(0, 10)) {
-        const key = c.sourceRef.slice(0, 70);
+      for (const c of spread(concepts, 6)) {
+        const key = c.term.length >= 2 && c.term.length <= 90 ? c.term : c.sourceRef.slice(0, 70);
         const list = grouped.get(key) ?? [];
         if (list.length < 5) {
-          list.push(`${c.term}: ${c.definition.slice(0, 65)}`);
+          list.push((key === c.term ? c.definition : c.term + " · " + c.definition).slice(0, 110));
         }
         grouped.set(key, list);
       }
@@ -227,10 +256,13 @@ function buildLocalStudioPayload(
       return {
         reportTitle: `${shortTitle} — Kapsamlı Çalışma Kılavuzu`,
         executiveOverview: `Bu rapor, not defterinizdeki seçili kaynaklardan (${chunks.length} metin parçası) doğrulanabilir alıntılarla sentezlenmiştir.`,
-        sections: concepts.slice(0, 6).map((c) => ({
+        sections: concepts.map((c) => ({
           heading: c.term,
           summary: c.definition,
-          keyPoints: [c.definition, `Doğrulama Kaynağı: ${c.sourceRef}`],
+          keyPoints: [
+            c.hint || c.note?.question || "Bu bilgiyi bir örnekte nasıl kullanırsın?",
+            "Kaynak · " + c.sourceRef,
+          ],
           sourceRef: c.sourceRef,
         })),
       };
@@ -239,8 +271,10 @@ function buildLocalStudioPayload(
       return {
         headline: `${shortTitle} — Hızlı Kavram İnfografiği`,
         subtitle: "Sınav öncesi kritik terimler, formüller ve kaynak özeti",
-        blocks: concepts.slice(0, 6).map((c, idx) => ({
-          tag: c.sourceRef.slice(0, 45),
+        blocks: concepts.map((c, idx) => ({
+          tag: c.note
+            ? c.note.c.sourceTitle.slice(0, 32) + " · s." + c.note.c.pageNumber
+            : c.sourceRef.slice(-45),
           symbolOrMetric: `#0${idx + 1}`,
           title: c.term.slice(0, 85),
           explanation: c.definition.slice(0, 280),
@@ -254,11 +288,16 @@ export async function synthesizeStudioOutput(params: {
   artifactType: StudioArtifactType;
   notebookTitle: string;
   chunks: readonly PromptChunkContext[];
+  collect?: (p: Note) => void;
+  onProduction?: (label: string) => void;
 }): Promise<StudioOutputUnion> {
   const aiCfg = await resolveUserAiConfig(params.userId);
   const activeModel = aiCfg.modelLabel;
 
-  const xmlContext = wrapChunksInSourceContextXml(params.chunks);
+  const plan = sampleNotes(readingNotes(params.chunks), 10);
+  const xmlContext = wrapChunksInSourceContextXml(
+    plan.length >= 2 ? plan.map((n) => n.c) : spread([...params.chunks], 10),
+  );
   await assertAndRecordAiQuota(
     params.userId,
     `STUDIO_${params.artifactType}`,
@@ -272,19 +311,30 @@ export async function synthesizeStudioOutput(params: {
   let rawCandidate: unknown;
 
   try {
-    const rawJsonText = await invokeStructuredJsonWithConfig(
-      aiCfg,
-      buildStudioSystemPrompt(params.artifactType),
-      `${xmlContext}\n\nNot Defteri Başlığı: ${params.notebookTitle}\nİstenen Studio Çıktısı: ${params.artifactType}`,
-    );
+    const rawJsonText =
+      params.artifactType === "TEST"
+        ? null
+        : await invokeStructuredJsonWithConfig(
+            aiCfg,
+            buildStudioSystemPrompt(params.artifactType),
+            `${xmlContext}\n\nNot Defteri Başlığı: ${params.notebookTitle}\nİstenen Studio Çıktısı: ${params.artifactType}`,
+          );
+    params.onProduction?.(rawJsonText ? "Model · " + activeModel : "Kaynak metninden yerel üretim");
     rawCandidate = rawJsonText
       ? JSON.parse(rawJsonText)
-      : buildLocalStudioPayload(params.artifactType, params.notebookTitle, params.chunks);
+      : buildLocalStudioPayload(
+          params.artifactType,
+          params.notebookTitle,
+          params.chunks,
+          params.collect,
+        );
   } catch {
+    params.onProduction?.("Model yanıtı alınamadı. Kaynak metni kullanıldı.");
     rawCandidate = buildLocalStudioPayload(
       params.artifactType,
       params.notebookTitle,
       params.chunks,
+      params.collect,
     );
   }
 
@@ -295,10 +345,15 @@ export async function synthesizeStudioOutput(params: {
   try {
     return validateStudioPayloadByType(params.artifactType, sanitized);
   } catch {
+    params.onProduction?.("Model çıktısı doğrulanamadı. Kaynak metni kullanıldı.");
     const fallback = sanitizeDeepValue(
-      buildLocalStudioPayload(params.artifactType, params.notebookTitle, params.chunks),
+      buildLocalStudioPayload(
+        params.artifactType,
+        params.notebookTitle,
+        params.chunks,
+        params.collect,
+      ),
     );
     return validateStudioPayloadByType(params.artifactType, fallback);
   }
 }
-

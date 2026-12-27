@@ -3,22 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  BookOpen,
-  Copy,
-  Layers,
-  LogOut,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, Copy, Layers, LogOut, Plus, Trash2, Users } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { deleteClassGroupAction } from "@/features/library/actions";
-import {
-  assignResourceToClassAction,
-  leaveClassGroupAction,
-} from "@/features/social/actions";
+import { assignResourceToClassAction, leaveClassGroupAction } from "@/features/social/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +23,8 @@ interface ClassDetailViewProps {
     owner: { name: string; role: string };
   };
   isOwner: boolean;
+  canAssign: boolean;
+  canLeave: boolean;
   members: Array<{
     id: string;
     role: string;
@@ -61,6 +51,8 @@ interface ClassDetailViewProps {
 export function ClassDetailView({
   group,
   isOwner,
+  canAssign,
+  canLeave,
   members,
   studySets,
   notebooks,
@@ -150,9 +142,7 @@ export function ClassDetailView({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">{group.name}</h1>
-              <Badge variant="accent">
-                {group.isStudyGroup ? "Çalışma Grubu" : "Ders Sınıfı"}
-              </Badge>
+              <Badge variant="accent">{group.isStudyGroup ? "Çalışma Grubu" : "Ders Sınıfı"}</Badge>
             </div>
             {group.description ? (
               <p className="text-sm text-ink-muted">{group.description}</p>
@@ -163,24 +153,30 @@ export function ClassDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={handleCopyInvite}>
-              <Copy className="h-4 w-4" />
-              Kod: {group.inviteCode}
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => setAssignOpen(true)}>
-              <Plus className="h-4 w-4" />
-              {tr.social.assignMaterialBtn}
-            </Button>
+            {isOwner && (
+              <Button variant="secondary" size="sm" onClick={handleCopyInvite}>
+                <Copy className="h-4 w-4" />
+                Kod: {group.inviteCode}
+              </Button>
+            )}
+            {canAssign && (
+              <Button variant="primary" size="sm" onClick={() => setAssignOpen(true)}>
+                <Plus className="h-4 w-4" />
+                {tr.social.assignMaterialBtn}
+              </Button>
+            )}
             {isOwner ? (
               <Button variant="danger" size="sm" disabled={busy} onClick={handleDelete}>
                 <Trash2 className="h-4 w-4" />
                 Sil
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" disabled={busy} onClick={handleLeave}>
-                <LogOut className="h-4 w-4" />
-                {tr.social.leaveBtn}
-              </Button>
+              canLeave && (
+                <Button variant="ghost" size="sm" disabled={busy} onClick={handleLeave}>
+                  <LogOut className="h-4 w-4" />
+                  {tr.social.leaveBtn}
+                </Button>
+              )
             )}
           </div>
         </div>
@@ -265,7 +261,7 @@ export function ClassDetailView({
       </div>
 
       <Dialog
-        open={assignOpen}
+        open={canAssign && assignOpen}
         onOpenChange={setAssignOpen}
         title="Sınıfa Materyal Ata"
         description="Seçtiğiniz set veya not defteri tüm sınıf üyelerinin erişimine açılır ve üyelere bildirim iletilir."
@@ -295,7 +291,8 @@ export function ClassDetailView({
 
           {options.length === 0 ? (
             <p className="rounded-xl border border-line bg-card p-3 text-xs text-ink-muted">
-              Atanabilecek kayıtlı materyaliniz bulunmuyor. Önce kütüphanenizde bir materyal oluşturun.
+              Atanabilecek kayıtlı materyaliniz bulunmuyor. Önce kütüphanenizde bir materyal
+              oluşturun.
             </p>
           ) : (
             <select
@@ -329,4 +326,3 @@ export function ClassDetailView({
     </div>
   );
 }
-

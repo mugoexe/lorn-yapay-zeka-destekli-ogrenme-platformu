@@ -10,7 +10,7 @@ export default defineConfig({
     timeout: 15_000,
   },
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: "http://127.0.0.1:3310",
     trace: "retain-on-failure",
     headless: true,
   },
@@ -21,9 +21,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run start -- -p 3100 -H 127.0.0.1",
-    url: "http://127.0.0.1:3100/api/health",
-    reuseExistingServer: !process.env.CI,
+    command: "npm run start -- -p 3310 -H 127.0.0.1",
+    url: "http://127.0.0.1:3310/api/health",
+    reuseExistingServer: false,
     timeout: 90_000,
   },
 });

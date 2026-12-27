@@ -1,6 +1,6 @@
 // ============================================================================
-// LORN v2.0 — Açık Kaynak Masaüstü Uygulama Başlatıcısı (Electron Kabuğu)
-// Kullanıcı verilerini işletim sisteminin userData dizininde (lorn.db) izole tutar,
+// LORN v3.0 — Açık Kaynak Masaüstü Uygulama Başlatıcısı (Electron Kabuğu)
+// Kullanıcı verilerini işletim sisteminin userData dizininde (lorn-v3.db) izole tutar,
 // güncellemelerde veri kaybı yaşatmaz ve otomatik güncelleme kancasını destekler.
 // Çalıştırma: npm run build && npx electron desktop/main.cjs
 // ============================================================================
@@ -28,7 +28,7 @@ function findFreeLocalPort() {
 }
 
 function getOrCreateDesktopSecret(userDataDir) {
-  const secretFile = path.join(userDataDir, "lorn-vault.key");
+  const secretFile = path.join(userDataDir, "lorn-v3-vault.key");
   if (fs.existsSync(secretFile)) {
     return fs.readFileSync(secretFile, "utf8").trim();
   }
@@ -61,8 +61,8 @@ async function startEmbeddedLornServer() {
   }
 
   const userDataDir = app.getPath("userData");
-  const dbPath = path.join(userDataDir, "lorn.db");
-  const seedTemplateDb = path.join(rootDir, "prisma", "dev.db");
+  const dbPath = path.join(userDataDir, "lorn-v3.db");
+  const seedTemplateDb = path.join(rootDir, "prisma", "v3.db");
   if (!fs.existsSync(dbPath) && fs.existsSync(seedTemplateDb)) {
     fs.copyFileSync(seedTemplateDb, dbPath);
   }

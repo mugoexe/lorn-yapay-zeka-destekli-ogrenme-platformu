@@ -1,4 +1,5 @@
 "use server";
+import { recheckFor } from "./recheck";
 
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/server/auth/guards";
@@ -19,8 +20,12 @@ export async function rateStudyCardAction(
   rawInput: unknown,
 ): Promise<ActionResponse<Sm2ReviewActionResult>> {
   try {
+    if (!rawInput || typeof rawInput !== "object" || !("eventId" in rawInput) || !rawInput.eventId)
+      throw new AppError(400, "INVALID", "Tekrar kimliği eksik.");
     const result = await recordCardSm2Review(rawInput);
     revalidatePath("/library");
+    revalidatePath("/progress");
+    revalidatePath("/today");
     revalidatePath(`/sets/${result.setId}`);
     return {
       ok: true,
@@ -42,3 +47,12 @@ export async function rateStudyCardAction(
   }
 }
 
+export async function checkAction(raw: unknown) {
+  try {
+    const result = await recheckFor(raw);
+    revalidatePath("/today");
+    return result;
+  } catch (e) {
+    return { message: e instanceof AppError ? e.message : "Kontrol kaydedilemedi." };
+  }
+}

@@ -1,0 +1,35 @@
+import { test, expect } from "@playwright/test";
+
+test("V3 sınav, yanlış defteri ve günlük tur", async ({ page }) => {
+  await page.goto("/register");
+  await page.getByPlaceholder("Örn. Muharrem Ünal").fill("Plan Öğrencisi");
+  await page.getByPlaceholder("ogrenci@lorn.edu.tr").fill(`plan-${Date.now()}@lorn.test`);
+  await page.getByPlaceholder("En az 8 karakter (harf ve rakam)").fill("Lorn2026!");
+  await page.getByRole("button", { name: "Hesap Oluştur" }).click();
+  const plan = page.getByRole("region", { name: "Günlük çalışma planı" });
+  await plan.getByRole("link", { name: "Set oluştur" }).click();
+  const title = page.getByPlaceholder("Örn. Makine Öğrenmesi — Model Başarı Metrikleri");
+  await title.fill("Plan testi");
+  await page.getByPlaceholder("Örn. Precision (Kesinlik)").first().fill("Kavram");
+  await page.getByPlaceholder("Örn. TP / (TP + FP)").first().fill("Tanım");
+  await page.getByRole("button", { name: "Seti Oluştur" }).first().click();
+  await expect(page).toHaveURL(/\/sets\/(?!new$)[^/]+$/);
+  await page.goto(page.url() + "/test");
+  await page.getByRole("button", { name: "Testi Başlat" }).click();
+  await page.getByRole("button", { name: "Bilmiyorum" }).first().click();
+  await page.getByRole("button", { name: "Testi Bitir ve Değerlendir" }).click();
+  await page.getByRole("link", { name: /Yanlış defterime/ }).click();
+  await expect(page.getByText(/Sonraki kontrol/)).toBeVisible();
+  await expect(page.getByText(/Yanlış defteri · 1/)).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.getByRole("button", { name: "Tura başla" }).click();
+  await expect(page.getByRole("button", { name: "Cevabı göster" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /Devam et · 1 kart/ }).click();
+  await page.getByRole("button", { name: "Cevabı göster" }).click();
+  await page.getByRole("button", { name: "İyi", exact: true }).click();
+  await expect(page.getByText("Tur tamamlandı")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Bugünkü planın boş")).toBeVisible();
+});

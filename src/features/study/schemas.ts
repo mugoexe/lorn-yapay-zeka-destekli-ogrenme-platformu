@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const rateStudyCardSchema = z
   .object({
+    eventId:z.string().uuid().optional(),
     cardId: z.string().min(1, "Kart kimliği zorunludur"),
     rating: z
       .number()

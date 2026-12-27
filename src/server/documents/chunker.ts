@@ -80,7 +80,6 @@ export function chunkDocumentPages(
   overlap: number = 120,
 ): DocumentChunkDraft[] {
   const chunks: DocumentChunkDraft[] = [];
-  const step = Math.max(200, targetSize - overlap);
 
   for (const page of pages) {
     const cleanPage = page.text
@@ -132,10 +131,9 @@ export function chunkDocumentPages(
       if (end >= cleanPage.length) {
         break;
       }
-      cursor = Math.max(cursor + step, end - overlap);
+      cursor = Math.max(cursor + 1, end - Math.min(overlap, Math.floor((end - cursor) / 2)));
     }
   }
 
   return chunks;
 }
-

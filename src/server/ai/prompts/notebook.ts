@@ -1,7 +1,13 @@
-export const NOTEBOOK_PROMPT_VERSION = "v1.0-rag-grounded";
+export const NOTEBOOK_PROMPT_VERSION = "v3.10-scoped";
 
 export interface PromptChunkContext {
   refIndex: number; // 1..K ([1], [2])
+  similarity?: number;
+  section?: string;
+  excerpt?: string;
+  sampled?: boolean;
+  version?: string;
+  pdf?: boolean;
   chunkId: string;
   sourceId: string;
   sourceTitle: string;
@@ -68,4 +74,3 @@ export function buildSocraticSystemPrompt(): string {
     'Yanıtı yalnızca geçerli JSON olarak döndür: {"answerMarkdown": "..."}',
   ].join(" ");
 }
-

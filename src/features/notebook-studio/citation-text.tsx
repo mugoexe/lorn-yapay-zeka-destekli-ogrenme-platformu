@@ -34,8 +34,8 @@ function renderInlineSegments(
           <button
             key={idx}
             type="button"
-            title={`${found.sourceTitle} — Sayfa ${found.pageNumber}`}
-            onClick={() => onSelectCitation(found)}
+            title={found.sourceTitle + (found.pdf ? " — Sayfa " + found.pageNumber : "")}
+            onClick={() => onSelectCitation({ ...found, claim: line })}
             className="mx-0.5 inline-flex min-w-[22px] items-center justify-center rounded-md border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums text-accent transition-colors hover:bg-accent hover:text-ink-on"
           >
             {refNum}
@@ -47,18 +47,54 @@ function renderInlineSegments(
   });
 }
 
-export function CitationRichText({
-  content,
-  citations,
-  onSelectCitation,
-}: CitationTextProps) {
-  const citationMap = React.useMemo(
-    () => new Map(citations.map((c) => [c.index, c])),
-    [citations],
-  );
+export function CitationRichText({ content, citations, onSelectCitation }: CitationTextProps) {
+  const citationMap = React.useMemo(() => new Map(citations.map((c) => [c.index, c])), [citations]);
 
-  const lines = content.split(/\r?\n/);
+  const [questions, answers] = content.startsWith("### Sınava hazırlık")
+    ? content.split("\n### Cevap anahtarı\n")
+    : [content];
+  const lines = (questions ?? "").split(/\r?\n/);
 
+  if (lines.length >= 3 && lines[0]?.startsWith("| ") && lines[1]?.startsWith("| ---")) {
+    const cells = (s: string) =>
+      s
+        .trim()
+        .slice(1, -1)
+        .split("|")
+        .map((c) => c.trim());
+    const headers = cells(lines[0]);
+    const body = lines.slice(2);
+    if (
+      body.every((l) => l.startsWith("|") && l.endsWith("|") && cells(l).length === headers.length)
+    ) {
+      return (
+        <div className="max-w-full overflow-x-auto">
+          <table className="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr>
+                {headers.map((v, i) => (
+                  <th key={i} scope="col" className="p-2 bg-card border border-line">
+                    {v}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {body.map((line, i) => (
+                <tr key={i}>
+                  {cells(line).map((v, j) => (
+                    <td key={j} className="align-top border border-line p-2">
+                      {renderInlineSegments(v, citationMap, onSelectCitation)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+  }
   return (
     <div className="space-y-2.5 text-sm leading-relaxed text-ink/95">
       {lines.map((rawLine, idx) => {
@@ -81,11 +117,18 @@ export function CitationRichText({
             </div>
           );
         }
-        return (
-          <p key={idx}>{renderInlineSegments(trimmed, citationMap, onSelectCitation)}</p>
-        );
+        return <p key={idx}>{renderInlineSegments(trimmed, citationMap, onSelectCitation)}</p>;
       })}
+      {answers && (
+        <details className="rounded-xl border border-line bg-card p-3">
+          <summary className="cursor-pointer font-bold text-accent">Cevap anahtarı</summary>
+          <CitationRichText
+            content={answers}
+            citations={citations}
+            onSelectCitation={onSelectCitation}
+          />
+        </details>
+      )}
     </div>
   );
 }
-

@@ -44,6 +44,7 @@ export function SourcesPanel({
   const [webTitle, setWebTitle] = React.useState("");
   const [webTranscript, setWebTranscript] = React.useState("");
 
+  const [limit, show] = React.useState(20);
   const filtered = React.useMemo(() => {
     const q = filter.trim().toLowerCase();
     return q ? sources.filter((s) => s.title.toLowerCase().includes(q)) : sources;
@@ -63,11 +64,20 @@ export function SourcesPanel({
         method: "POST",
         body: formData,
       });
-      const payload = (await res.json()) as { ok?: boolean; error?: string };
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        source?: { ocrPages?: number[] };
+      };
       if (!res.ok || !payload.ok) {
         notify(payload.error ?? "Dosya yüklenemedi.", "error");
       } else {
-        notify(`"${file.name}" ayrıştırıldı ve kaynaklara eklendi.`, "success");
+        notify(
+          payload.source?.ocrPages?.length
+            ? `OCR ile okunan sayfalar ${payload.source.ocrPages.join(", ")}. Sayıları asıl PDF ile kontrol edin.`
+            : `"${file.name}" ayrıştırıldı ve kaynaklara eklendi.`,
+          "success",
+        );
         setUploadOpen(false);
         onSourceAdded();
       }
@@ -131,7 +141,9 @@ export function SourcesPanel({
         <h2 className="text-sm font-extrabold tracking-wide text-ink">
           {tr.notebook.sourcesHeading}
         </h2>
-        <span className="text-xs tabular-nums text-ink-muted">{sources.length} dosya</span>
+        <span className="text-xs tabular-nums text-ink-muted">
+          {sources.filter((s) => s.isSelected).length} / {sources.length} seçili
+        </span>
       </div>
 
       {canEdit ? (
@@ -146,12 +158,7 @@ export function SourcesPanel({
               {tr.notebook.addNoteBtn}
             </Button>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={() => setWebOpen(true)}
-          >
+          <Button variant="secondary" size="sm" className="w-full" onClick={() => setWebOpen(true)}>
             <Video className="h-3.5 w-3.5 text-status-repeat" />
             <Globe className="h-3.5 w-3.5 text-accent" />
             <span>+ YouTube Videosu / Web Makalesi</span>
@@ -164,7 +171,10 @@ export function SourcesPanel({
         <input
           type="search"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            show(20);
+          }}
           placeholder={tr.notebook.searchSourcesPlaceholder}
           aria-label={tr.notebook.searchSourcesPlaceholder}
           className="h-9 w-full rounded-xl border border-line bg-studio-tile pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
@@ -176,6 +186,7 @@ export function SourcesPanel({
           <span>{tr.notebook.selectAllSources}</span>
           <input
             type="checkbox"
+            disabled={!canEdit}
             checked={allSelected}
             onChange={(e) => onToggleAll(e.target.checked)}
             className="h-4 w-4 rounded accent-accent"
@@ -185,11 +196,9 @@ export function SourcesPanel({
 
       <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
         {filtered.length === 0 ? (
-          <p className="py-8 text-center text-xs text-ink-muted">
-            {tr.notebook.emptySourcesHint}
-          </p>
+          <p className="py-8 text-center text-xs text-ink-muted">{tr.notebook.emptySourcesHint}</p>
         ) : (
-          filtered.map((src) => (
+          filtered.slice(0, limit).map((src) => (
             <div
               key={src.id}
               className="flex items-center justify-between gap-2 rounded-xl border border-line/60 bg-studio-tile px-3 py-2.5"
@@ -226,6 +235,7 @@ export function SourcesPanel({
                 ) : null}
                 <input
                   type="checkbox"
+                  disabled={!canEdit}
                   checked={src.isSelected}
                   aria-label={`${src.title} kaynağını aktif bağlama dahil et`}
                   onChange={(e) => onToggleSource(src.id, e.target.checked)}
@@ -235,13 +245,18 @@ export function SourcesPanel({
             </div>
           ))
         )}
+        {filtered.length > limit && (
+          <Button size="sm" variant="secondary" onClick={() => show(limit + 20)}>
+            Daha fazla kaynak · {filtered.length - limit}
+          </Button>
+        )}
       </div>
 
       <Dialog
         open={uploadOpen}
         onOpenChange={setUploadOpen}
         title="PDF veya Ders Belgesi Yükle"
-        description="Maksimum 20 MB boyutunda .pdf, .txt veya .md dosyası yükleyin (%PDF- imza doğrulamalı)."
+        description="PDF, TXT veya Markdown · 20 MB. Metinsiz PDF sayfaları Türkçe ve İngilizce OCR ile yerel olarak okunur (en fazla 20 tarama sayfası)."
       >
         <div className="space-y-4">
           <label className="flex min-h-[130px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-card p-6 text-center hover:border-accent">
@@ -251,7 +266,9 @@ export function SourcesPanel({
               <FileUp className="h-7 w-7 text-accent" />
             )}
             <span className="mt-2 text-sm font-semibold text-ink">
-              {uploading ? "Belge ayrıştırılıyor..." : "Dosya Seçmek İçin Tıklayın (.pdf, .txt, .md)"}
+              {uploading
+                ? "Belge ayrıştırılıyor..."
+                : "Dosya Seçmek İçin Tıklayın (.pdf, .txt, .md)"}
             </span>
             <input
               type="file"
@@ -289,7 +306,11 @@ export function SourcesPanel({
             <Button variant="ghost" onClick={() => setNoteOpen(false)}>
               {tr.common.cancel}
             </Button>
-            <Button type="submit" variant="primary" disabled={uploading || noteBody.trim().length < 20}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={uploading || noteBody.trim().length < 20}
+            >
               Kaynağı Ekle
             </Button>
           </div>
@@ -339,4 +360,3 @@ export function SourcesPanel({
     </section>
   );
 }
-

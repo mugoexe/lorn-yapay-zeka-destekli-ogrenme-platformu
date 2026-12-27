@@ -5,11 +5,9 @@ import {
   validateStudioPayloadByType,
   type StudioArtifactType,
 } from "@/server/ai/schemas/studio";
+import { addPastedSourceForUser, createNotebookForUser } from "@/features/notebook-studio/service";
 import {
-  addPastedSourceForUser,
-  createNotebookForUser,
-} from "@/features/notebook-studio/service";
-import {
+  approveDeck,
   generateStudioArtifactForUser,
   listNotebookStudioArtifacts,
 } from "@/features/notebook-studio/studio-service";
@@ -77,7 +75,10 @@ describe("Faz 7 — Studio 8 Dönüşüm Aracı, PDF -> SM-2 Kart/Test Köprüs�
 
     // IDOR: Yetkisiz kullanıcı başkasının özel defterinden Studio üretimi yapamaz (403)
     await expect(
-      generateStudioArtifactForUser({ notebookId: notebook.id, artifactType: "MIND_MAP" }, intruder),
+      generateStudioArtifactForUser(
+        { notebookId: notebook.id, artifactType: "MIND_MAP" },
+        intruder,
+      ),
     ).rejects.toMatchObject({ statusCode: 403 });
 
     // 8 Studio aracının tamamını üret ve doğrula
@@ -92,6 +93,24 @@ describe("Faz 7 — Studio 8 Dönüşüm Aracı, PDF -> SM-2 Kart/Test Köprüs�
       // DOMPurify <script> etiketlerini tamamen temizlemiş olmalı
       expect(JSON.stringify(created.artifact.payload)).not.toContain("<script>");
 
+      if (aType === "FLASHCARDS" || aType === "TEST") {
+        expect(created.artifact.linkedSetId).toBeNull();
+        const indices = created.artifact.proofs!.map((_, i) => i);
+        await expect(approveDeck(created.artifact.id, indices, intruder)).rejects.toMatchObject({
+          statusCode: 404,
+        });
+        const [id, same] = await Promise.all([
+          approveDeck(created.artifact.id, indices, owner),
+          approveDeck(created.artifact.id, indices, owner),
+        ]);
+        expect(same).toBe(id);
+        const existing = await generateStudioArtifactForUser(
+          { notebookId: notebook.id, artifactType: aType },
+          owner,
+        );
+        expect(existing.artifact.linkedSetId).toBe(id);
+        created.artifact = existing.artifact;
+      }
       if (aType === "FLASHCARDS") {
         expect(created.artifact.linkedSetId).toBeTruthy();
         expect(created.artifact.targetUrl).toBe(`/sets/${created.artifact.linkedSetId}/study`);
@@ -130,4 +149,3 @@ describe("Faz 7 — Studio 8 Dönüşüm Aracı, PDF -> SM-2 Kart/Test Köprüs�
     await db.user.deleteMany({ where: { id: { in: [owner.id, intruder.id] } } });
   }, 25_000);
 });
-

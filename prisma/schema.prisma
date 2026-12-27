@@ -12,6 +12,8 @@ datasource db {
 }
 
 model User {
+  notebookMessages NotebookMessage[]
+  rechecks Recheck[]
   id            String   @id @default(cuid())
   name          String
   email         String   @unique
@@ -33,6 +35,10 @@ model User {
   memberships     ClassMember[]
   studySets       StudySet[]
   studyProgress   StudyProgress[]
+  reviewDays      ReviewDay[]
+  events ReviewEvent[]
+  exams ExamSession[]
+  mistakes Mistake[]
   testAttempts    TestAttempt[]
   gameScores      GameScore[]
   notebooks       Notebook[]
@@ -111,6 +117,7 @@ model StudySet {
   classGroup ClassGroup?   @relation(fields: [classId], references: [id], onDelete: SetNull)
   cards      Flashcard[]
   attempts   TestAttempt[]
+  exams ExamSession[]
   gameScores GameScore[]
 
   @@index([ownerId, updatedAt])
@@ -120,6 +127,9 @@ model StudySet {
 }
 
 model Flashcard {
+  alternateJson String?
+  rechecks Recheck[]
+  evidenceJson String?
   id            String   @id @default(cuid())
   setId         String
   position      Int
@@ -132,11 +142,23 @@ model Flashcard {
 
   studySet StudySet        @relation(fields: [setId], references: [id], onDelete: Cascade)
   progress StudyProgress[]
+  events ReviewEvent[]
+  mistakes Mistake[]
 
   @@index([setId, position])
 }
 
+model ReviewDay {
+  userId String
+  day    String // UTC YYYY-MM-DD
+  count  Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+}
+
 model StudyProgress {
+  countedInHistory Boolean @default(false)
   id           String   @id @default(cuid())
   userId       String
   cardId       String
@@ -252,6 +274,11 @@ model SourceChunk {
 }
 
 model NotebookMessage {
+  actorId String?
+  actor User? @relation(fields:[actorId],references:[id],onDelete:Cascade)
+  contextKey String?
+  topic String?
+  @@index([notebookId,actorId,createdAt])
   id            String   @id @default(cuid())
   notebookId    String
   role          String   // USER | ASSISTANT | SUMMARY
@@ -266,6 +293,7 @@ model NotebookMessage {
 }
 
 model StudioArtifact {
+  evidenceJson String?
   id           String   @id @default(cuid())
   notebookId   String
   userId       String
@@ -327,3 +355,64 @@ model AuditLog {
   @@index([action, createdAt])
 }
 
+
+model ReviewEvent {
+  userId String
+  eventId String
+  cardId String
+  rating Int
+  createdAt DateTime @default(now())
+  algorithm String @default("sm2-v1")
+  result String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  card Flashcard @relation(fields:[cardId],references:[id],onDelete:Cascade)
+  @@id([userId,eventId])
+  @@index([userId,cardId,createdAt])
+}
+model ExamSession {
+  id String @id @default(cuid())
+  userId String
+  setId String
+  version String @default("v3.1")
+  questions String
+  submission String?
+  attemptId String? @unique
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  studySet StudySet @relation(fields:[setId],references:[id],onDelete:Cascade)
+  @@index([userId,createdAt])
+}
+model Mistake {
+  userId String
+  cardId String
+  kind String
+  misses Int @default(1)
+  reason String
+  status String @default("OPEN")
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  card Flashcard @relation(fields:[cardId],references:[id],onDelete:Cascade)
+  @@id([userId,cardId,kind])
+  @@index([userId,status,updatedAt])
+}
+
+model Recheck {
+  paired Boolean @default(false)
+  id String @id @default(cuid())
+  userId String
+  cardId String
+  kind String
+  attemptId String
+  question String
+  expected String
+  version String
+  dueAt DateTime
+  expiresAt DateTime
+  status String @default("WAITING")
+  hinted Boolean @default(false)
+  answeredAt DateTime?
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  card Flashcard @relation(fields:[cardId],references:[id],onDelete:Cascade)
+  @@unique([attemptId,cardId])
+  @@index([userId,status,dueAt])
+}

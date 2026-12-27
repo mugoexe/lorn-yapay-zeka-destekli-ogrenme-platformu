@@ -1,26 +1,21 @@
 "use server";
-
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/server/auth/guards";
-import { saveTestAttemptForUser } from "@/features/test-engine/service";
-import type { ActionResponse } from "@/features/auth/actions";
-
-export async function saveTestAttemptAction(
-  rawInput: unknown,
-): Promise<ActionResponse<{ id: string; scorePercent: number }>> {
+import { startExam, saveTestAttemptForUser } from "./service";
+export async function startExamAction(setId: string, config: unknown) {
   try {
-    const attempt = await saveTestAttemptForUser(rawInput);
-    revalidatePath("/library");
-    revalidatePath(`/sets/${attempt.setId}`);
-    return {
-      ok: true,
-      data: { id: attempt.id, scorePercent: attempt.scorePercent },
-    };
-  } catch (err) {
-    if (err instanceof AppError) {
-      return { ok: false, error: err.message };
-    }
-    return { ok: false, error: "Sınav sonucu kaydedilemedi." };
+    return { data: await startExam(setId, config) };
+  } catch (e) {
+    return { error: e instanceof AppError ? e.message : "Sınav başlatılamadı." };
   }
 }
-
+export async function saveTestAttemptAction(input: unknown) {
+  try {
+    const data = await saveTestAttemptForUser(input);
+    for (const path of ["/today", "/library", "/progress", "/sets/" + data.setId])
+      revalidatePath(path);
+    return { data };
+  } catch (e) {
+    return { error: e instanceof AppError ? e.message : "Sınav kaydedilemedi." };
+  }
+}

@@ -1,3 +1,4 @@
+import { canManageGroup, canAssign, directoryEntry } from "@/server/auth/class-policy";
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import {
@@ -39,13 +40,10 @@ export async function listClassesOrGroupsForUser(
     },
   });
 
-  return items;
+  return items.map((group) => directoryEntry(actor, group));
 }
 
-export async function joinClassByInviteCode(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function joinClassByInviteCode(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = joinClassByCodeSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -68,7 +66,11 @@ export async function joinClassByInviteCode(
   });
 
   if (!group) {
-    throw new AppError(404, "NOT_FOUND", "Bu davet koduna ait sınıf veya çalışma grubu bulunamadı.");
+    throw new AppError(
+      404,
+      "NOT_FOUND",
+      "Bu davet koduna ait sınıf veya çalışma grubu bulunamadı.",
+    );
   }
 
   const existing = await db.classMember.findUnique({
@@ -77,7 +79,12 @@ export async function joinClassByInviteCode(
   });
 
   if (existing) {
-    return { classId: group.id, name: group.name, isStudyGroup: group.isStudyGroup, alreadyMember: true };
+    return {
+      classId: group.id,
+      name: group.name,
+      isStudyGroup: group.isStudyGroup,
+      alreadyMember: true,
+    };
   }
 
   await db.classMember.create({
@@ -96,13 +103,15 @@ export async function joinClassByInviteCode(
     });
   }
 
-  return { classId: group.id, name: group.name, isStudyGroup: group.isStudyGroup, alreadyMember: false };
+  return {
+    classId: group.id,
+    name: group.name,
+    isStudyGroup: group.isStudyGroup,
+    alreadyMember: false,
+  };
 }
 
-export async function leaveClassGroup(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function leaveClassGroup(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = classIdSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -126,17 +135,15 @@ export async function leaveClassGroup(
     );
   }
 
-  await db.classMember.deleteMany({
+  const removed = await db.classMember.deleteMany({
     where: { classId: group.id, userId: actor.id },
   });
 
+  if (!removed.count) throw new AppError(403, "FORBIDDEN", "Bu alana üye değilsiniz.");
   return { leftClassId: group.id };
 }
 
-export async function getClassDetailForUser(
-  classId: string,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function getClassDetailForUser(classId: string, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
 
   const group = await db.classGroup.findUnique({
@@ -166,6 +173,9 @@ export async function getClassDetailForUser(
     throw new AppError(403, "FORBIDDEN", "Bu sınıfın içeriklerini görüntüleme yetkiniz yok.");
   }
 
+  const manage = canManageGroup(actor, group);
+  const assign = canAssign(actor, group, Boolean(membership));
+  const shared = { classId: group.id, visibility: { in: ["CLASS_ONLY", "PUBLIC"] } };
   const [members, studySets, notebooks, mySets, myNotebooks] = await Promise.all([
     db.classMember.findMany({
       where: { classId: group.id },
@@ -179,7 +189,7 @@ export async function getClassDetailForUser(
       },
     }),
     db.studySet.findMany({
-      where: { classId: group.id },
+      where: shared,
       orderBy: { updatedAt: "desc" },
       take: 30,
       select: {
@@ -193,7 +203,7 @@ export async function getClassDetailForUser(
       },
     }),
     db.notebook.findMany({
-      where: { classId: group.id },
+      where: shared,
       orderBy: { updatedAt: "desc" },
       take: 30,
       select: {
@@ -206,23 +216,29 @@ export async function getClassDetailForUser(
         _count: { select: { sources: true } },
       },
     }),
-    db.studySet.findMany({
-      where: { ownerId: actor.id },
-      orderBy: { updatedAt: "desc" },
-      take: 30,
-      select: { id: true, title: true, classId: true },
-    }),
-    db.notebook.findMany({
-      where: { ownerId: actor.id },
-      orderBy: { updatedAt: "desc" },
-      take: 30,
-      select: { id: true, title: true, classId: true },
-    }),
+    !assign
+      ? []
+      : db.studySet.findMany({
+          where: { ownerId: actor.id },
+          orderBy: { updatedAt: "desc" },
+          take: 30,
+          select: { id: true, title: true, classId: true },
+        }),
+    !assign
+      ? []
+      : db.notebook.findMany({
+          where: { ownerId: actor.id },
+          orderBy: { updatedAt: "desc" },
+          take: 30,
+          select: { id: true, title: true, classId: true },
+        }),
   ]);
 
   return {
-    group,
-    isOwner: group.ownerId === actor.id || actor.role === "ADMIN",
+    group: directoryEntry(actor, group),
+    isOwner: manage,
+    canAssign: assign,
+    canLeave: group.ownerId !== actor.id && !!membership,
     members,
     studySets,
     notebooks,
@@ -231,10 +247,7 @@ export async function getClassDetailForUser(
   };
 }
 
-export async function assignResourceToClass(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
+export async function assignResourceToClass(rawInput: unknown, actorOverride?: AuthenticatedActor) {
   const actor = await requireAuth(actorOverride);
   const parsed = assignResourceToClassSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -249,6 +262,7 @@ export async function assignResourceToClass(
       id: true,
       ownerId: true,
       name: true,
+      isStudyGroup: true,
       members: { select: { userId: true } },
     },
   });
@@ -257,13 +271,14 @@ export async function assignResourceToClass(
     throw new AppError(404, "NOT_FOUND", "Sınıf bulunamadı.");
   }
 
-  const isMember =
-    group.ownerId === actor.id ||
-    actor.role === "ADMIN" ||
-    group.members.some((m) => m.userId === actor.id);
-
-  if (!isMember) {
-    throw new AppError(403, "FORBIDDEN", "Yalnızca sınıf üyeleri materyal paylaşabilir.");
+  if (
+    !canAssign(
+      actor,
+      group,
+      group.members.some((m) => m.userId === actor.id),
+    )
+  ) {
+    throw new AppError(403, "FORBIDDEN", "Bu alana materyal atama yetkiniz yok.");
   }
 
   let resourceTitle = "";
@@ -297,9 +312,7 @@ export async function assignResourceToClass(
     linkUrl = `/notebooks/${owned.id}`;
   }
 
-  const recipientIds = group.members
-    .map((m) => m.userId)
-    .filter((uid) => uid !== actor.id);
+  const recipientIds = group.members.map((m) => m.userId).filter((uid) => uid !== actor.id);
 
   await createNotificationForUsers(recipientIds, {
     title: `"${group.name}" Sınıfına Yeni Materyal Eklendi`,
@@ -309,4 +322,3 @@ export async function assignResourceToClass(
 
   return { classId: group.id, resourceType, resourceId, resourceTitle };
 }
-

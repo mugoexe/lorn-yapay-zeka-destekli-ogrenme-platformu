@@ -6,7 +6,7 @@ import {
   gradeTestSubmission,
   type TestSourceCard,
 } from "@/features/test-engine/generator";
-import { saveTestAttemptForUser } from "@/features/test-engine/service";
+import { startExam, saveTestAttemptForUser } from "@/features/test-engine/service";
 import { registerUser } from "@/features/auth/service";
 import { createStudySetForUser } from "@/features/sets/service";
 import { getLibraryViewData } from "@/features/library/service";
@@ -137,27 +137,38 @@ describe("Faz 4 — Özelleştirilebilir Sınav Motoru, Yazılı Değerlendirme 
       owner,
     );
 
+    const session = await startExam(
+      privateSet.id,
+      {
+        questionCount: 2,
+        answerWith: "TERM",
+        includeMultipleChoice: true,
+        includeTrueFalse: false,
+        includeWritten: false,
+        includeMatching: false,
+      },
+      owner,
+    );
     const validPayload = {
-      setId: privateSet.id,
-      totalQuestions: 2,
-      correctCount: 2,
-      dontKnowCount: 0,
-      scorePercent: 100,
-      questionTypes: ["MULTIPLE_CHOICE" as const],
-      details: [
-        {
-          questionId: "q-1",
-          cardId: "c-1",
-          type: "MULTIPLE_CHOICE" as const,
-          promptText: "PLC",
-          correctAnswer: "Programlanabilir Mantıksal Denetleyici",
-          userAnswer: "Programlanabilir Mantıksal Denetleyici",
-          dontKnow: false,
-          isCorrect: true,
-        },
-      ],
+      sessionId: session.id,
+      answers: session.questions.map((q) => ({
+        questionId: q.id,
+        answer: q.promptText.startsWith("Program") ? "PLC" : "HMI",
+      })),
     };
-
+    expect(session.questions.every((q) => !q.correctAnswer)).toBe(true);
+    await expect(
+      saveTestAttemptForUser(
+        { ...validPayload, answers: [validPayload.answers[0], validPayload.answers[0]] },
+        owner,
+      ),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      saveTestAttemptForUser(
+        { ...validPayload, answers: [{ questionId: "foreign", answer: "PLC" }] },
+        owner,
+      ),
+    ).rejects.toMatchObject({ statusCode: 400 });
     // Başka kullanıcının PRIVATE setine sınav sonucu kaydetme girişimi (IDOR -> 403)
     await expect(saveTestAttemptForUser(validPayload, intruder)).rejects.toMatchObject({
       statusCode: 403,
@@ -172,10 +183,13 @@ describe("Faz 4 — Özelleştirilebilir Sınav Motoru, Yazılı Değerlendirme 
     const saved = await saveTestAttemptForUser(validPayload, owner);
     expect(saved.scorePercent).toBe(100);
 
+    expect((await saveTestAttemptForUser(validPayload, owner)).id).toBe(saved.id);
+    await expect(
+      saveTestAttemptForUser({ ...validPayload, answers: [] }, owner),
+    ).rejects.toMatchObject({ statusCode: 409 });
     const lib = await getLibraryViewData({ tab: "tests" }, owner);
     expect(lib.testAttempts.some((a) => a.id === saved.id)).toBe(true);
 
     await db.user.deleteMany({ where: { id: { in: [owner.id, intruder.id] } } });
   }, 20_000);
 });
-

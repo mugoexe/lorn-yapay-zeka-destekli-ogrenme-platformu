@@ -74,124 +74,137 @@ describe("Faz 6 — Güvenli PDF Ayrıştırma, <source_context> İzolasyonu, At
     expect(xml).toContain("Precision = TP / (TP + FP)");
   });
 
-  it("PDF yükleme, seçili kaynak filtreli RAG, [1] atıf üretimi, SHA-256 önbellek, Notlara kaydet ve IDOR korumasını doğrular", async () => {
-    const tag = `${Date.now()}`;
-    const owner = await registerUser({
-      name: "Faz6 Öğrenci",
-      email: `faz6-owner-${tag}@lorn.test`,
-      password: "Password123!",
-      role: "STUDENT",
-    });
-    const intruder = await registerUser({
-      name: "Faz6 Yetkisiz",
-      email: `faz6-intruder-${tag}@lorn.test`,
-      password: "Password123!",
-      role: "STUDENT",
-    });
+  it(
+    "PDF yükleme, seçili kaynak filtreli RAG, [1] atıf üretimi, SHA-256 önbellek, Notlara kaydet ve IDOR korumasını doğrular",
+    async () => {
+      const tag = `${Date.now()}`;
+      const owner = await registerUser({
+        name: "Faz6 Öğrenci",
+        email: `faz6-owner-${tag}@lorn.test`,
+        password: "Password123!",
+        role: "STUDENT",
+      });
+      const intruder = await registerUser({
+        name: "Faz6 Yetkisiz",
+        email: `faz6-intruder-${tag}@lorn.test`,
+        password: "Password123!",
+        role: "STUDENT",
+      });
 
-    const notebook = await createNotebookForUser(
-      {
-        title: `Makine Öğrenmesi Defteri ${tag}`,
-        description: "Test RAG defteri",
-        folderId: null,
-      },
-      owner,
-    );
+      const notebook = await createNotebookForUser(
+        {
+          title: `Makine Öğrenmesi Defteri ${tag}`,
+          description: "Test RAG defteri",
+          folderId: null,
+        },
+        owner,
+      );
 
-    // 1. Geçerli PDF yükle
-    const pdfBuf = makeMinimalValidPdfBuffer(
-      "Precision yani kesinlik formulu TP bolu TP arti FP olarak tanimlanir ve spam tespitinde onemlidir.",
-    );
-    const pdfSource = await uploadFileSourceToNotebook(
-      {
-        notebookId: notebook.id,
-        originalFilename: "Siniflandirma_Metrikleri.pdf",
-        mimeType: "application/pdf",
-        buffer: pdfBuf,
-      },
-      owner,
-    );
-    expect(pdfSource.sourceType).toBe("PDF");
-    expect(pdfSource.isSelected).toBe(true);
+      // 1. Geçerli PDF yükle
+      const pdfBuf = makeMinimalValidPdfBuffer(
+        "Precision yani kesinlik formulu TP bolu TP arti FP olarak tanimlanir ve spam tespitinde onemlidir.",
+      );
+      const pdfSource = await uploadFileSourceToNotebook(
+        {
+          notebookId: notebook.id,
+          originalFilename: "Siniflandirma_Metrikleri.pdf",
+          mimeType: "application/pdf",
+          buffer: pdfBuf,
+        },
+        owner,
+      );
+      expect(pdfSource.sourceType).toBe("PDF");
+      expect(pdfSource.isSelected).toBe(true);
 
-    // 2. İkinci metin kaynağını ekle
-    const regSource = await addPastedSourceForUser(
-      {
-        notebookId: notebook.id,
-        title: "Regresyon_Notlari.txt",
-        content:
-          "RMSE kok ortalama kare hata metrigi buyuk sapmalara karesel agirlik vererek ceza uygular.",
-        sourceType: "TEXT",
-      },
-      owner,
-    );
+      // 2. İkinci metin kaynağını ekle
+      const regSource = await addPastedSourceForUser(
+        {
+          notebookId: notebook.id,
+          title: "Regresyon_Notlari.txt",
+          content:
+            "RMSE kok ortalama kare hata metrigi buyuk sapmalara karesel agirlik vererek ceza uygular.",
+          sourceType: "TEXT",
+        },
+        owner,
+      );
 
-    // IDOR kontrolü: Başka kullanıcı özel defteri okuyamaz ve özet isteyemez (403)
-    await expect(getNotebookWorkspaceData(notebook.id, intruder)).rejects.toMatchObject({
-      statusCode: 403,
-    });
-    await expect(
-      generateNotebookSummaryForUser({ notebookId: notebook.id }, intruder),
-    ).rejects.toMatchObject({ statusCode: 403 });
+      // IDOR kontrolü: Başka kullanıcı özel defteri okuyamaz ve özet isteyemez (403)
+      await expect(getNotebookWorkspaceData(notebook.id, intruder)).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      await expect(
+        generateNotebookSummaryForUser({ notebookId: notebook.id }, intruder),
+      ).rejects.toMatchObject({ statusCode: 403 });
 
-    // 3. Seçili kaynaklardan özet üret -> [1] atfı dönmeli, ikinci çağrıda SHA-256 önbellekten dönmeli
-    const sum1 = await generateNotebookSummaryForUser({ notebookId: notebook.id }, owner);
-    expect(sum1.cacheHit).toBe(false);
-    expect(sum1.message.citations.length).toBeGreaterThanOrEqual(1);
-    expect(sum1.message.content).toContain("[1]");
+      // 3. Seçili kaynaklardan özet üret -> [1] atfı dönmeli, ikinci çağrıda SHA-256 önbellekten dönmeli
+      const sum1 = await generateNotebookSummaryForUser({ notebookId: notebook.id }, owner);
+      expect(sum1.cacheHit).toBe(false);
+      expect(sum1.message.citations.length).toBeGreaterThanOrEqual(1);
+      expect(sum1.message.content).toContain("[1]");
 
-    const sum2 = await generateNotebookSummaryForUser({ notebookId: notebook.id }, owner);
-    expect(sum2.cacheHit).toBe(true);
+      const sum2 = await generateNotebookSummaryForUser({ notebookId: notebook.id }, owner);
+      // A failed model call deliberately leaves no cache entry. Test both branches
+      // and always require a cache hit for a validated local summary.
+      expect(sum2.cacheHit).toBe(sum1.model !== "lorn-fallback");
+      if (sum1.model === "lorn-fallback") {
+        expect(sum1.message.content).toContain("Modelden doğrulanabilir yanıt alınamadı");
+      } else {
+        expect(sum2.message.content).toEqual(sum1.message.content);
+      }
+      const local = { notebookId: notebook.id, summaryStyle: "short" };
+      expect((await generateNotebookSummaryForUser(local, owner)).cacheHit).toBe(false);
+      expect((await generateNotebookSummaryForUser(local, owner)).cacheHit).toBe(true);
 
-    // 4. Notlara kaydet işaretlemesi
-    const pinned = await toggleMessageSavedNoteForUser(
-      {
-        notebookId: notebook.id,
-        messageId: sum1.message.id,
-        isSavedNote: true,
-      },
-      owner,
-    );
-    expect(pinned.isSavedNote).toBe(true);
+      // 4. Notlara kaydet işaretlemesi
+      const pinned = await toggleMessageSavedNoteForUser(
+        {
+          notebookId: notebook.id,
+          messageId: sum1.message.id,
+          isSavedNote: true,
+        },
+        owner,
+      );
+      expect(pinned.isSavedNote).toBe(true);
 
-    // 5. Regresyon kaynağının seçimini kaldır -> RMSE sorulduğunda halüsinasyon yapmadan kaynakta olmadığını belirtmeli
-    await toggleNotebookSourceForUser(
-      {
-        notebookId: notebook.id,
-        sourceId: regSource.id,
-        isSelected: false,
-      },
-      owner,
-    );
+      // 5. Regresyon kaynağının seçimini kaldır -> RMSE sorulduğunda halüsinasyon yapmadan kaynakta olmadığını belirtmeli
+      await toggleNotebookSourceForUser(
+        {
+          notebookId: notebook.id,
+          sourceId: regSource.id,
+          isSelected: false,
+        },
+        owner,
+      );
 
-    const outOfScopeQa = await askNotebookQuestionForUser(
-      {
-        notebookId: notebook.id,
-        question: "RMSE regresyon metriği nedir?",
-      },
-      owner,
-    );
-    expect(outOfScopeQa.message.citations).toHaveLength(0);
-    expect(outOfScopeQa.message.content).toContain("bulunamadı");
+      const outOfScopeQa = await askNotebookQuestionForUser(
+        {
+          notebookId: notebook.id,
+          question: "RMSE regresyon metriği nedir?",
+        },
+        owner,
+      );
+      expect(outOfScopeQa.message.citations).toHaveLength(0);
+      expect(outOfScopeQa.message.content).toContain("bulunamadı");
 
-    // Aktif PDF kaynağındaki Precision sorulduğunda [1] sayfa atfıyla yanıtlamalı
-    const inScopeQa = await askNotebookQuestionForUser(
-      {
-        notebookId: notebook.id,
-        question: "Precision kesinlik formulu nedir?",
-      },
-      owner,
-    );
-    expect(inScopeQa.message.citations.length).toBeGreaterThanOrEqual(1);
-    expect(inScopeQa.message.citations[0]?.sourceTitle).toBe("Siniflandirma_Metrikleri.pdf");
+      // Aktif PDF kaynağındaki Precision sorulduğunda [1] sayfa atfıyla yanıtlamalı
+      const inScopeQa = await askNotebookQuestionForUser(
+        {
+          notebookId: notebook.id,
+          question: "Precision kesinlik formulu nedir?",
+        },
+        owner,
+      );
+      expect(inScopeQa.message.citations.length).toBeGreaterThanOrEqual(1);
+      expect(inScopeQa.message.citations[0]?.sourceTitle).toBe("Siniflandirma_Metrikleri.pdf");
 
-    // 6. Hiçbir kaynak seçili değilken (0 kaynak) özet isteği 400 NO_SELECTED_SOURCES döndürmeli
-    await toggleAllNotebookSourcesForUser({ notebookId: notebook.id, isSelected: false }, owner);
-    await expect(
-      generateNotebookSummaryForUser({ notebookId: notebook.id }, owner),
-    ).rejects.toMatchObject({ statusCode: 400, code: "NO_SELECTED_SOURCES" });
+      // 6. Hiçbir kaynak seçili değilken (0 kaynak) özet isteği 400 NO_SELECTED_SOURCES döndürmeli
+      await toggleAllNotebookSourcesForUser({ notebookId: notebook.id, isSelected: false }, owner);
+      await expect(
+        generateNotebookSummaryForUser({ notebookId: notebook.id }, owner),
+      ).rejects.toMatchObject({ statusCode: 400, code: "NO_SELECTED_SOURCES" });
 
-    await db.user.deleteMany({ where: { id: { in: [owner.id, intruder.id] } } });
-  }, 25_000);
+      await db.user.deleteMany({ where: { id: { in: [owner.id, intruder.id] } } });
+    },
+    process.env.LORN_NOTEBOOK_AI === "1" ? 180_000 : 25_000,
+  );
 });
-

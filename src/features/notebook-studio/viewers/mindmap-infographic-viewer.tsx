@@ -1,15 +1,29 @@
 "use client";
 
 import * as React from "react";
-import type {
-  StudioInfographicOutput,
-  StudioMindMapOutput,
-} from "@/server/ai/schemas/studio";
+import type { StudioInfographicOutput, StudioMindMapOutput } from "@/server/ai/schemas/studio";
 import { Badge } from "@/components/ui/badge";
 
 export function MindMapViewer({ data }: { data: StudioMindMapOutput }) {
   const [selectedBranchId, setSelectedBranchId] = React.useState<string | null>(null);
   const branches = data.branches;
+  const selected = branches.find((b) => b.id === selectedBranchId);
+  const [chosen, choose] = React.useState("");
+  const links = data.links?.filter(
+    (l) =>
+      !selected || selected.children.some((c) => [l.from, l.to].includes(c.split(" · s.")[0]!)),
+  );
+  const concepts = [...new Set(links?.flatMap((l) => [l.from, l.to]))];
+  const focus = concepts.includes(chosen)
+    ? chosen
+    : concepts
+        .slice()
+        .sort(
+          (a, b) =>
+            (links?.filter((l) => l.from === b || l.to === b).length ?? 0) -
+            (links?.filter((l) => l.from === a || l.to === a).length ?? 0),
+        )[0];
+  const near = links?.filter((l) => l.from === focus || l.to === focus) ?? [];
   const svgHeight = Math.max(300, branches.length * 88);
   const rootY = svgHeight / 2;
 
@@ -39,20 +53,8 @@ export function MindMapViewer({ data }: { data: StudioMindMapOutput }) {
 
           {/* Kök Düğüm */}
           <g transform={`translate(24, ${rootY - 28})`}>
-            <rect
-              width="206"
-              height="56"
-              rx="14"
-              fill="#4255FF"
-            />
-            <text
-              x="103"
-              y="33"
-              textAnchor="middle"
-              fill="#F6F7FB"
-              fontSize="13"
-              fontWeight="700"
-            >
+            <rect width="206" height="56" rx="14" fill="#4255FF" />
+            <text x="103" y="33" textAnchor="middle" fill="#F6F7FB" fontSize="13" fontWeight="700">
               {data.rootTopic.slice(0, 26)}
             </text>
           </g>
@@ -68,6 +70,16 @@ export function MindMapViewer({ data }: { data: StudioMindMapOutput }) {
                 onClick={() =>
                   setSelectedBranchId((prev) => (prev === branch.id ? null : branch.id))
                 }
+                tabIndex={0}
+                role="button"
+                aria-pressed={active}
+                aria-label={branch.label}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedBranchId(active ? null : branch.id);
+                  }
+                }}
                 className="cursor-pointer"
               >
                 <rect
@@ -87,6 +99,90 @@ export function MindMapViewer({ data }: { data: StudioMindMapOutput }) {
         </svg>
       </div>
 
+      {data.links?.length ? (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">
+              Kavram bağlantıları · {near.length} / {links?.length}
+            </h3>
+            {selected && (
+              <button
+                type="button"
+                className="text-xs text-accent"
+                onClick={() => setSelectedBranchId(null)}
+              >
+                Tüm bağlantıları göster
+              </button>
+            )}
+          </div>
+          {focus && (
+            <div className="rounded-xl border border-line bg-canvas p-3">
+              <label className="text-xs font-semibold">
+                Bağlantıları incele
+                <select
+                  className="ml-2 max-w-full rounded-lg border border-line bg-card px-2 py-1 text-ink"
+                  value={focus}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  {concepts.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="mt-3 space-y-2">
+                {near.map((link, i) => (
+                  <div
+                    key={i}
+                    className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-center text-xs"
+                  >
+                    {[link.from, link.to].map((name, j) => (
+                      <React.Fragment key={name}>
+                        {j === 1 && <span className="text-ink-muted">{link.kind} →</span>}
+                        <button
+                          type="button"
+                          aria-pressed={name === focus}
+                          onClick={() => choose(name)}
+                          className={
+                            "rounded-lg border border-line px-1 py-2 break-words " +
+                            (name === focus ? "bg-accent text-ink-on" : "bg-card text-ink")
+                          }
+                        >
+                          {name}
+                        </button>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {!links?.length && (
+            <p className="text-xs">Bu dal için metinde açık bağlantı bulunamadı.</p>
+          )}
+          {near.map((l, i) => (
+            <details
+              key={l.from + l.to + i}
+              className="rounded-xl border border-line bg-card px-3 py-2 text-xs"
+            >
+              <summary className="cursor-pointer font-semibold leading-6">
+                {l.from}{" "}
+                <span className="text-accent">
+                  →{" "}
+                  {l.kind === "Tanım"
+                    ? "tanımında"
+                    : l.kind === "Örnek"
+                      ? "örneğinde"
+                      : "gerekçesinde"}{" "}
+                  geçiyor →
+                </span>{" "}
+                {l.to}
+              </summary>
+              <p className="my-2 leading-relaxed">{l.evidence}</p>
+              <p className="break-all text-ink-muted">{l.sourceRef}</p>
+            </details>
+          ))}
+        </section>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {branches
           .filter((b) => !selectedBranchId || b.id === selectedBranchId)
@@ -143,4 +239,3 @@ export function InfographicViewer({ data }: { data: StudioInfographicOutput }) {
 }
 
 export default MindMapViewer;
-

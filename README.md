@@ -5,13 +5,14 @@
 
 ---
 
-# LORN `v2.0`
-### Yapay Zekâ Destekli Açık Kaynak Öğrenme ve Kaynak Sentez Platformu
+# LORN V3 `3.0.0-alpha.17`
+### Yapay Zekâ Destekli Açık Kaynak Öğrenme ve Kanıt Doğrulamalı Kaynak Sentez Platformu
 
-*Quizlet Aktif Öğrenme Ekosistemi ile Google NotebookLM Kaynak Temelli Sentez Stüdyosunu Tek Çatı Altında Birleştiren, Yerel LLM (Ollama) & BYOK Destekli, Kurulabilir Açık Kaynak Eğitim Platformu*
+*Quizlet Aktif Öğrenme Ekosistemi ile Google NotebookLM Kaynak Temelli Sentez Stüdyosunu Tek Çatı Altında Birleştiren, Kanıt Denetimli Hibrit RAG, Yerel LLM (Ollama) & BYOK Destekli Açık Kaynak Eğitim Platformu*
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-mugoexe%2Florn--yapay--zeka--destekli--ogrenme--platformu-4255FF?style=for-the-badge&logo=github)](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu)
-[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.0.0-38BDF8?style=for-the-badge)](#3-lorn-v20-acik-kaynak-ekosistem-yenilikleri)
+[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.0.0--alpha.17-38BDF8?style=for-the-badge)](#21-lorn-v30-kanit-dogrulamali-kaynak-defteri--aktif-ogrenme-yenilikleri)
+[![Alfa Raporları](https://img.shields.io/badge/Deney%20Raporlar%C4%B1-Alfa%201..17-A855F7?style=for-the-badge)](./docs/alfa-raporlari/README.md)
 [![Lisans](https://img.shields.io/badge/Lisans-MIT-18AE79?style=for-the-badge)](./LICENSE)
 [![Proje Makalesi](https://img.shields.io/badge/Dok%C3%BCman-PROJE__MAKALESI.md-18AE79?style=for-the-badge)](./PROJE_MAKALESI.md)
 [![Yol Haritası](https://img.shields.io/badge/Yol%20Haritas%C4%B1-ROADMAP.md-F59E0B?style=for-the-badge)](./ROADMAP.md)
@@ -32,28 +33,35 @@
 | **Resmî GitHub Deposu** | [https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu) |
 | **Temel Proje Makalesi** | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
 | **Geliştirme Yol Haritası** | [`ROADMAP.md`](./ROADMAP.md) |
+| **V3 Alfa Deney Arşivi** | [`docs/alfa-raporlari/README.md`](./docs/alfa-raporlari/README.md) |
 
 ---
 
 ## 2. Proje Vizyonu ve Kısa Özet
 
-**LORN**, öğrencilerin ve eğitmenlerin yüzlerce sayfalık PDF ders notlarını, akademik makaleleri ve çalışma kaynaklarını **anlama**, **sentezleme** ve **kalıcı hafızaya aktarma** süreçlerini uçtan uca birleştiren bütünleşik bir öğrenme platformudur.
+**LORN**, öğrencilerin ve eğitmenlerin yüzlerce sayfalık PDF ders notlarını, taranmış belgeleri, akademik makaleleri ve çalışma kaynaklarını **anlama**, **kanıtlarıyla doğrulama**, **sentezleme** ve **kalıcı hafızaya aktarma** süreçlerini uçtan uca birleştiren bütünleşik bir öğrenme platformudur.
 
 Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
-1. **Google NotebookLM Tarzı Kaynak Temelli PDF Stüdyosu (Anlama & Sentez):** Çoklu PDF ve belge yükleme, aktif kaynak seçimi, satır içi kaynak atıflı (`[1]`, `[2]`) halüsinasyonsuz ders özeti çıkarma, kaynaklarla sohbet (RAG) ve sağ paneldeki **Studio** üzerinden tek tıkla içerik üretimi (*Bilgi Kartları, Test, Sesli Özet, Zihin Haritası, Slayt Sunusu, Raporlar, İnfografik*).
-2. **Quizlet Tarzı Aktif Hatırlama ve Aralıklı Tekrar Ekosistemi (Pekiştirme & Kalıcılık):** Kişisel kütüphane, klasör ve sınıf organizasyonu, sesli telaffuz destekli bilgi kartları (*Flashcards*), **SM-2 Aralıklı Tekrar** derecelendirmesi (*Tekrar Et, Zor, İyi, Kolay*), adaptif *Öğren (Learn)* modu, oyunlaştırılmış *Eşleştir (Match) / Bloklar (Blocks) / Blast* modları ve özelleştirilebilir/yazdırılabilir *Test* motoru (*Doğru/Yanlış, Çoktan Seçmeli, Eşleştirme, Yazılı*).
+1. **Google NotebookLM Tarzı Kanıt Doğrulamalı PDF & RAG Stüdyosu (Anlama & Sentez):** Çoklu PDF, YouTube transkripti ve web makalesi yükleme, aktif kaynak seçimi, fiziksel PDF sayfası üzerinde **sarı cümle vurgulu** satır içi atıflar (`[1]`, `[2]`), halüsinasyon ve olumsuzluk denetimli hibrit RAG, tablo/grafik okuma, kişisel öğretmen ve sağ paneldeki **Studio** üzerinden tek tıkla içerik üretimi (*Onaylı Bilgi Kartları, Gerekçeli & Karma Sınav, Türkçe MP3 Podcast / Sesli Özet, Kavram İlişkili Zihin Haritası, Slayt Sunusu, Raporlar, İnfografik*).
+2. **Quizlet Tarzı Aktif Hatırlama, Yanlış Defteri ve Aralıklı Tekrar Ekosistemi (Pekiştirme & Kalıcılık):** Kişisel kütüphane, klasör ve sınıf/grup organizasyonu, sesli telaffuz destekli bilgi kartları (*Flashcards*), **SM-2 Aralıklı Tekrar** derecelendirmesi, sunucu güvenceli sınav oturumu (`ExamSession`), **Yanlış Defteri** (`Mistake`), **48–96 saat gecikmeli hatırlama kontrolü** (`Recheck`), [`/today`](http://127.0.0.1:3300/today) günlük çalışma turu ve oyunlaştırılmış *Eşleştir (Match) / Bloklar (Blocks) / Blast* modları.
 
 ---
 
-## 2.1. LORN v2.0 Açık Kaynak Ekosistem Yenilikleri
+## 2.1. LORN v3.0 Kanıt Doğrulamalı Kaynak Defteri & Aktif Öğrenme Yenilikleri
 
-> **Güvenli Sürüm Kontrol Noktası:** İlk kararlı sürüm `v1.0.0-stable` etiketi ve `backup/v1-stable` dalı altında korunmaktadır.
+> **Sürüm Geçmişi:** Önceki kararlı sürümler Git geçmişinde `v1.0.0-stable` (`backup/v1-stable`), `v2.0.0` ve `v2.1.0` etiketleriyle korunmaktadır. V3 geliştirme süreci boyunca yürütülen 17 deneysel iterasyonun tamamı [`docs/alfa-raporlari/`](./docs/alfa-raporlari/README.md) altında belgelenmiştir.
 
-- **Çoklu Yapay Zekâ Sağlayıcısı, Şifreli BYOK & %100 Çevrimdışı Ollama (`/settings`):** Kullanıcılar sistem varsayılanına ek olarak kendi **Google Gemini API** anahtarlarını, **OpenAI / Groq / OpenRouter / LM Studio** uç noktalarını veya bilgisayarlarında çalışan **yerel Ollama** (`llama3.2`, `qwen2.5`, `gemma2`) modellerini AES-256-GCM şifreli kasayla bağlayıp canlı bağlantı testi yapabilir.
-- **YouTube Ders Videosu Transkripti ve Web Makalesi Kaynak Sentezi:** 3 sütunlu Not Defteri Stüdyosuna PDF/MD/TXT belgelerinin yanı sıra doğrudan **YouTube video bağlantısı** (zaman damgalı `[MM:SS]` altyazı çekimi + manuel transkript desteği) ve SSRF korumalı **Web makalesi** eklenebilir; tümü `[1]`, `[2]` kaynak atıflarıyla özetlenir ve Studio çıktılarına dönüşür.
-- **Anki (`.txt`) ve Quizlet Çift Yönlü Deste Taşınabilirliği:** Her çalışma seti resmi Anki yönergeleriyle (`#separator:tab`, `#deck:...`, `#tags:LORN`), CSV, Quizlet TSV panosu veya `.lorn.json` olarak dışa aktarılabilir; Anki ve CSV desteleri tek adımda LORN'a içe aktarılır.
-- **12 Haftalık (84 Gün) Çalışma Isı Haritası & SM-2 Hafıza Olgunluğu:** Kütüphane ve ana ekranda GitHub tarzı 84 günlük aktivite ızgarası ile kartların **Öğreniliyor (<3 gün)**, **Genç (3–20 gün)** ve **Kalıcı (21+ gün)** hafıza dağılım çubuğu yer alır.
-- **Kurulabilir PWA, Anında Otomatik Güncelleme & Electron Masaüstü Kabuğu:** Web App Manifest + Service Worker ile tek tıkla telefona/masaüstüne uygulama olarak kurulur; yeni sürüm yayınlandığında *"Yeni LORN Güncellemesi Hazır — Güncelle"* bildirimiyle kesintisiz güncellenir; `desktop/main.cjs` üzerinden izole yerel SQLite veritabanıyla bağımsız masaüstü uygulaması (`npm run desktop:start`) olarak çalışır.
+- **Yerel-Öncelikli Hibrit RAG, Kanıt Denetimi & Canlı İptal (`Alfa 4–17`):** Türkçe ek/eş anlamlı farkındalıklı BM25 + karakter benzerliği + `EmbeddingGemma` yeniden sıralama ile önce yerel arama ve hesap araçları çalışır; gerektiğinde yerel `Qwen 2.5 7B` (veya kullanıcının BYOK sağlayıcısı) devreye girer. Yanıtlarda sayı, birim, tarih, yer, koşul ve olumsuzluk (*"yer almalıdır"* vs. *"yer almamalıdır"*) denetlenir; kanıt yoksa sistem atıfsız çekimser kalır, belgeler arası çelişkileri ayrı kanıtlarla gösterir. Uzun sorgularda canlı kanıt önizlemesi ve **Durdur** düğmesi bulunur.
+- **Fiziksel PDF Sayfa Vurgusu, Tesseract OCR, Grafik & Tablo Hesap Motoru:** Atıf numarasına tıklandığında Poppler sözcük koordinatlarıyla PDF sayfası üzerinde ilgili cümle vurgulanarak açılır. Metin katmanı boş taranmış sayfalar Türkçe/İngilizce **Tesseract OCR** ile okunur; OpenCV/NumPy tabanlı grafik okuyucu sütun/çizgi/pasta grafikleri eksen ölçeğinden çözümler. Tablo ve takip sorularında oran, fark, ranj, ağırlıklı ortalama, Z-puanı ve birim maliyet sunucuda deterministik hesaplanır.
+- **5 Özet Modu, Kişisel Öğretmen ve Alıntıyla Çalışma:** *Kısa, Detaylı, Akademik, Sınava Hazırlık* ve çoklu PDF'ler arası ortak ilkeleri bağlayan *Bağlantılı Ders* özetlerine ek olarak konu/biçim kısıtlı özetleme desteklenir. Seçilen bir alıntı üzerinden öğrencinin açık hatalarına duyarlı (*Temel / Sınav / İleri*) öğretmen desteği alınabilir; *"Bu alıntıyla çalış · 3 soru"* ve *"Bu yanlışla çalış"* ile anında mini alıştırma başlatılır.
+- **Gerekçeli & Karma Studio Sınavı, Taslak Onayı ve Türkçe MP3 Podcast:** Studio kartları kaynak kapsamı (`coverage`) ve sayfa kanıtı doğrulanarak seçmeli onaylanır. Studio sınavı şık bazlı gerekçeler, karşılaştırma, hata bulma, kısa cevap, çoklu seçim ve boşluk doldurma soruları üretir; belirsiz yanıtta puan kırmadan netleştirme ister ve yanlışı tek tıkla SM-2 tekrar planına bağlar. **Sesli Özet**, yerel Türkçe **Piper TTS** + FFmpeg ile teknik kısaltmaları Türkçe telaffuzla açarak indirilebilir **MP3 podcast** üretir.
+- **Sunucu Sınavı, Yanlış Defteri, 48–96 Saat Gecikmeli Kontrol & `/today` Turu:** Oturum açmış öğrencinin sınavı sunucuda 24 saat geçerli üretilir (`ExamSession`). Yanlış veya *"Bilmiyorum"* yanıtları `Mistake` tablosuna işlenir ve **48–96 saat** sonrası için yardımsız `Recheck` kontrolü planlar. `/today` ekranı zamanı gelen SM-2 kartları ile açık hataları `2:1` oranında harmanlar. Ders sınıfı kurma yetkisi eğitmen/yöneticilere, çalışma grubu kurma yetkisi ise tüm öğrencilere ayrıştırılmıştır ([`YETKILER.md`](./docs/alfa-raporlari/YETKILER.md)).
+
+### LORN v2.x Ekosistem Özellikleri (Korunan Yetenekler)
+
+- **Çoklu Yapay Zekâ Sağlayıcısı, AES-256-GCM BYOK & Çevrimdışı Ollama (`/settings`):** Google Gemini, OpenAI / Groq / OpenRouter / LM Studio ve yerel Ollama desteği.
+- **YouTube Transkripti, Web Makalesi & Anki / Quizlet Deste Taşınabilirliği:** Zaman damgalı `[MM:SS]` YouTube altyazıları, SSRF korumalı web makalesi ekleme; Anki (`.txt`), CSV, Quizlet TSV ve `.lorn.json` çift yönlü aktarım.
+- **84 Günlük Çalışma Isı Haritası, `/progress` Gelişim Paneli, PWA & Electron Masaüstü Kabuğu:** XP, seviye, 4 rozet ve AI çalışma koçu (`/progress`); çevrimdışı önbellekli Service Worker ve Electron masaüstü kabuğu (`desktop/main.cjs`).
 
 ---
 
@@ -61,59 +69,35 @@ Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
 
 ```text
 lorn-yapay-zeka-destekli-ogrenme-platformu/
-├── README.md                         # Proje kapak sayfası, künye, klasör ağacı ve aşama takibi
-├── LICENSE                           # MIT Açık Kaynak Yazılım Lisansı
-├── CONTRIBUTING.md                   # Açık kaynak katkı ve geliştirici rehberi
-├── desktop/
-│   └── main.cjs                      # Electron masaüstü uygulama kabuğu (izole userData/lorn.db)
-├── public/
-│   ├── sw.js                         # Çevrimdışı önbellek ve anında oto-güncelleme Service Worker'ı
-│   └── icons/lorn-icon.svg           # PWA ve masaüstü vektörel uygulama ikonu
+├── README.md                         # Proje kapak sayfası, V3 mimari özeti ve kurulum rehberi
+├── ROADMAP.md                        # V3 Alfa yol haritası, kalite sınırları ve doğrulama durumu
 ├── PROJE_MAKALESI.md                 # Problem tanımı, çözüm mimarisi, hedef kitle ve kazanımlar makalesi
-├── ROADMAP.md                        # Sabit teknoloji sürümleri, 4 ilke matrisi ve aktif faz takip merkezi
-├── .cursorignore                     # Bağlam şişmesini önleyen AI indeksleme filtresi
-├── .gitignore                        # Güvenlik, ortam değişkenleri ve derleme çıktıları filtresi
-├── .cursor/
-│   └── rules/                        # Glob tabanlı AI mühendislik kuralları
-│       ├── README.md                 # 4 temel ilke ve token tasarrufu rehberi
-│       ├── 00-project-core.mdc       # Her zaman aktif çekirdek kurallar ve tek faz disiplini
-│       ├── 01-security.mdc           # (i) Güvenlik kuralları
-│       ├── 02-performance.mdc        # (ii) Performans ve Hız kuralları
-│       ├── 03-user-experience.mdc    # (iii) Kullanıcı Deneyimi (UX) kuralları
-│       ├── 04-frontend-design.mdc    # (iv) Front-End Tasarım Kalitesi kuralları
-│       ├── 05-ai-and-rag.mdc         # Kaynak atıflı RAG ve Studio Zod şema kuralları
-│       └── 06-token-budget.mdc       # Bağlam penceresi ve token bütçesi disiplini
-├── docs/                             # Teknik mimari, kalite denetimi ve canlı dağıtım dokümanları
+├── CONTRIBUTING.md                   # Açık kaynak katkı ve geliştirici rehberi
+├── LICENSE                           # MIT Açık Kaynak Yazılım Lisansı
+├── desktop/
+│   └── main.cjs                      # Electron masaüstü uygulama kabuğu
+├── public/
+│   ├── sw.js                         # Çevrimdışı önbellek ve oto-güncelleme Service Worker'ı
+│   └── icons/lorn-icon.svg           # PWA ve masaüstü vektörel uygulama ikonu
+├── docs/                             # Teknik mimari, kalite denetimi, dağıtım ve V3 deney raporları
 │   ├── ARCHITECTURE_OVERVIEW.md      # Katmanlı sistem mimarisi ve RAG + SM-2 entegrasyon özeti
-│   ├── UI_UX_DESIGN_SPEC.md          # Koyu tema tasarım tokenları ve ekran spesifikasyonları
-│   ├── TEST_VE_KALITE_RAPORU.md      # Faz 9 birim, E2E, güvenlik, WCAG 2.2 AA ve performans raporu
-│   └── CANLI_DAGITIM_REHBERI.md      # Faz 10 PostgreSQL 16, Docker/Podman ve Caddy SSL kurulum rehberi
-├── deploy/                           # Üretim sunucusu ters vekil, CI ve konteyner başlangıç betikleri
-│   ├── Caddyfile                     # Otomatik Let's Encrypt SSL/HTTPS ve güvenlik başlıkları
-│   ├── docker-entrypoint.sh          # PostgreSQL 16 şema senkronizasyonu ve standalone başlatıcı
-│   └── github-actions-ci.yml         # GitHub Actions CI iş akışı şablonu (.github/workflows/ci.yml)
+│   ├── UI_UX_DESIGN_SPEC.md          # Çoklu tema tasarım tokenları ve ekran spesifikasyonları
+│   ├── TEST_VE_KALITE_RAPORU.md      # Güvenlik, WCAG 2.2 AA ve performans temel denetim raporu
+│   ├── CANLI_DAGITIM_REHBERI.md      # PostgreSQL 16, Docker/Podman ve Caddy SSL kurulum rehberi
+│   └── alfa-raporlari/               # LORN V3 Alfa 1..17 geliştirme planları ve deney raporları
+├── phases/                           # Temel 10 fazlık modüler görev arşivi (faz-1.md .. faz-10.md)
+├── scripts/                          # V3 ilklendirme, izole test, PDF grafik okuma ve Piper TTS betikleri
+├── deploy/                           # Caddyfile, Docker başlangıç betiği ve GitHub Actions CI şablonu
 ├── Dockerfile                        # Çok aşamalı, non-root (USER nextjs) Node 22 Alpine imajı
 ├── docker-compose.prod.yml           # PostgreSQL 16 + Next.js Standalone + Caddy SSL üretim yığını
-├── phases/                           # Token-dostu modüler TODO faz dosyaları (10 Faz)
-│   ├── README.md                     # Fazlar dizin indeksi
-│   ├── faz-1.md                      # Faz 1: Altyapı, Prisma şeması ve koyu tema uygulama kabuğu
-│   ├── faz-2.md                      # Faz 2: Auth/RBAC ve Kütüphane / Klasör / Bilgi Kartı Seti CRUD
-│   ├── faz-3.md                      # Faz 3: Bilgi kartları, TTS sesli telaffuz, SM-2 ve Learn modu
-│   ├── faz-4.md                      # Faz 4: Özelleştirilebilir Test motoru ve Testi Yazdır (Print test)
-│   ├── faz-5.md                      # Faz 5: Oyunlaştırma modları (Match, Blocks, Blast) ve liderlik
-│   ├── faz-6.md                      # Faz 6: Çoklu PDF yükleme ve satır içi atıflı RAG Not Defteri
-│   ├── faz-7.md                      # Faz 7: Studio (PDF'ten tek tıkla Kart, Test, Zihin Haritası, Sesli Özet)
-│   ├── faz-8.md                      # Faz 8: Sınıflar, Çalışma Grupları, Paylaşım, Bildirimler ve Admin/KVKK
-│   ├── faz-9.md                      # Faz 9: Fonksiyonel testler, uç durum denemeleri ve WCAG/performans
-│   └── faz-10.md                     # Faz 10: Production build, veritabanı göçü ve SSL canlı dağıtım
-├── prisma/                           # Veritabanı şeması ve göç (migration) yönetimi dizini
-├── src/                              # Uygulama kaynak kodları ana dizini
-│   ├── app/                          # Sayfa rotaları, API uç noktaları ve yerleşimler
-│   ├── components/                   # Yeniden kullanılabilir arayüz bileşenleri
-│   ├── features/                     # Modüler özellikler (library, flashcards, test-engine, notebook-studio, games)
-│   ├── lib/                          # Çekirdek algoritmalar (SM-2, şema doğrulamaları, yardımcılar)
-│   └── server/                       # Veritabanı, kimlik doğrulama, PDF ayrıştırma ve RAG servis katmanı
-└── tests/                            # Birim (Unit), entegrasyon ve uçtan uca (E2E) testleri
+├── prisma/                           # SQLite / PostgreSQL 16 şemaları ve V3 göç (migration) dosyaları
+├── src/                              # Uygulama kaynak kodları (Next.js 15 App Router + React 19 + TS 5.8)
+│   ├── app/                          # Sayfa rotaları (/today, /notebooks, /progress, /admin) ve API'ler
+│   ├── components/                   # Erişilebilir arayüz bileşenleri ve uygulama kabuğu
+│   ├── features/                     # Modüler özellikler (notebook-studio, study, test-engine, games, ...)
+│   ├── lib/                          # Çekirdek algoritmalar (SM-2, güvenlik başlıkları, Türkçe i18n)
+│   └── server/                       # Auth/RBAC, hibrit AI/RAG kanıt motoru, OCR ve belge işleme katmanı
+└── tests/                            # 244+ Vitest birim/entegrasyon testi ve Playwright E2E senaryoları
 ```
 
 ---
@@ -122,53 +106,45 @@ lorn-yapay-zeka-destekli-ogrenme-platformu/
 
 | Doküman | Açıklama | Bağlantı |
 | :--- | :--- | :--- |
-| **Proje Makalesi** | Problem tanımı, çözüm mimarisi, hedef kitle, kazanımlar ve karşılaştırmalı analiz | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
-| **Ana Yol Haritası** | Sabit teknoloji sürümleri, 4 temel ilke matrisi ve aktif faz takip tablosu | [`ROADMAP.md`](./ROADMAP.md) |
-| **Faz Görev Dosyaları** | Token-dostu modüler TODO faz dosyaları (`faz-1.md` .. `faz-10.md`) | [`phases/README.md`](./phases/README.md) |
-| **AI Mühendislik Kuralları** | Güvenlik, performans, UX ve front-end kalitesini koruyan `.mdc` kuralları | [`.cursor/rules/README.md`](./.cursor/rules/README.md) |
+| **V3 Alfa Deney Raporları** | Alfa 1'den Alfa 17'ye kadar kanıt denetimi, hız, OCR, ses ve sınav deneyleri | [`docs/alfa-raporlari/README.md`](./docs/alfa-raporlari/README.md) |
+| **Son Deney Raporu (Alfa 17)** | Konu odaklı özet, takip hesabı, ortak ilke çıkarımı ve 14,2x hızlanma raporu | [`docs/alfa-raporlari/KAYNAK-DEFTERI-ALFA17.md`](./docs/alfa-raporlari/KAYNAK-DEFTERI-ALFA17.md) |
+| **Rol ve Sınıf Yetkileri** | Öğrenci, Eğitmen ve Yönetici yetki matrisi (Sınıf vs. Çalışma Grubu) | [`docs/alfa-raporlari/YETKILER.md`](./docs/alfa-raporlari/YETKILER.md) |
+| **Ana Yol Haritası** | V3 geliştirme durumu, doğrulama sınırları ve mimari ilkeler | [`ROADMAP.md`](./ROADMAP.md) |
+| **Proje Makalesi** | Problem tanımı, çözüm mimarisi, hedef kitle ve karşılaştırmalı analiz | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
 | **Sistem Mimarisi Özeti** | Katmanlı yazılım mimarisi, RAG belge işleme hattı ve SM-2 motoru diyagramı | [`docs/ARCHITECTURE_OVERVIEW.md`](./docs/ARCHITECTURE_OVERVIEW.md) |
-| **UI/UX Tasarım Rehberi** | Koyu tema renk tokenları, kütüphane, bilgi kartı, test ve 3 sütunlu stüdyo düzeni | [`docs/UI_UX_DESIGN_SPEC.md`](./docs/UI_UX_DESIGN_SPEC.md) |
-| **Test ve Kalite Raporu** | Vitest uç durum, Playwright E2E, `npm audit`, WCAG 2.2 AA ve JS bütçesi denetimi | [`docs/TEST_VE_KALITE_RAPORU.md`](./docs/TEST_VE_KALITE_RAPORU.md) |
-| **Canlı Dağıtım ve SSL Rehberi** | PostgreSQL 16 göçü, Docker/Podman + Caddy otomatik SSL kurulumu ve duman testi | [`docs/CANLI_DAGITIM_REHBERI.md`](./docs/CANLI_DAGITIM_REHBERI.md) |
+| **UI/UX Tasarım Rehberi** | Renk tokenları, kütüphane, bilgi kartı, test ve 3 sütunlu stüdyo düzeni | [`docs/UI_UX_DESIGN_SPEC.md`](./docs/UI_UX_DESIGN_SPEC.md) |
+| **Canlı Dağıtım ve SSL Rehberi** | PostgreSQL 16 göçü, Docker/Podman + Caddy otomatik SSL kurulumu | [`docs/CANLI_DAGITIM_REHBERI.md`](./docs/CANLI_DAGITIM_REHBERI.md) |
 
 ---
 
-## 5. Yerel Kurulum, Test ve Canlı Sunucu Dağıtımı
+## 5. Yerel Kurulum, Doğrulama ve Canlı Sunucu Dağıtımı
 
 ```bash
-# 1. Yerel Geliştirme Ortamı (SQLite sıfır bağımlılıklı mod)
-cp .env.example .env
-npm install
-npm run db:migrate
-npm run db:seed
+# 1. Yerel Kurulum (Node 22 + SQLite sıfır bağımlılıklı mod — varsayılan port: 3300)
+npm ci
+node scripts/init-v3.mjs
+npm run db:generate
+npx prisma migrate deploy
+npm run build
+npm start
+
+# Geliştirme modu için (aynı 3300 portunu kullanır):
 npm run dev
 
-# 2. Kalite Kapıları ve Uçtan Uca Doğrulama
+# 2. Kalite Kapıları ve İzole Test Paketi (geçici SQLite ve 3310 test portu kullanır)
 npm run typecheck
 npm run lint
 npm test
 npm run test:e2e
 
 # 3. Canlı Sunucu Dağıtımı (PostgreSQL 16 + Next.js Standalone + Caddy Otomatik SSL)
+npm run db:pg:sync
 cp .env.production.example .env.production
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 LORN_SMOKE_URL="https://lorn.ornekalanadi.edu.tr" npm run smoke:verify
 ```
 
----
-
-## 6. Proje Geliştirme Aşamaları Takip Çizelgesi (A–F)
-
-Proje, Bartın MYO Elektronik ve Otomasyon Bölümü **Proje Geliştirme Aşamaları ve Onay Çizelgesi** doğrultusunda adım adım ve sırasıyla tamamlanmıştır:
-
-| Kod | Aşama Tanımı | Durum | İlgili Çıktı / Referans |
-| :---: | :--- | :---: | :--- |
-| **A** | Proje dosyası, kapak sayfası, klasör hiyerarşisi ve GitHub bağlantıları | ✅ Tamamlandı | [`README.md`](./README.md), [`docs/`](./docs/) |
-| **B** | Proje kapsam makalesi (`PROJE_MAKALESI.md`) | ✅ Tamamlandı | [`PROJE_MAKALESI.md`](./PROJE_MAKALESI.md) |
-| **C** | Token-dostu Yol Haritası (`faz-1.md`..`faz-10.md`), teknoloji sürümleri ve AI kuralları | ✅ Tamamlandı | [`ROADMAP.md`](./ROADMAP.md), [`phases/`](./phases/), [`.cursor/rules/`](./.cursor/rules/) |
-| **D** | Fazların sırayla kodlanması, yerel çalıştırma, fonksiyonel ve uç durum testleri | ✅ Tamamlandı | [`src/`](./src/), [`tests/`](./tests/), [`docs/TEST_VE_KALITE_RAPORU.md`](./docs/TEST_VE_KALITE_RAPORU.md) |
-| **E** | Üretim (Production) derlemesi, `.env.production.example` ve PostgreSQL 16 geçişi | ✅ Tamamlandı | [`next.config.mjs`](./next.config.mjs), [`prisma/schema.postgresql.prisma`](./prisma/schema.postgresql.prisma) |
-| **F** | Konteyner, otomatik SSL (`Caddyfile`), duman testi ve canlı sunucu dağıtım paketi | ✅ Tamamlandı | [`Dockerfile`](./Dockerfile), [`docker-compose.prod.yml`](./docker-compose.prod.yml), [`docs/CANLI_DAGITIM_REHBERI.md`](./docs/CANLI_DAGITIM_REHBERI.md) |
+> **İsteğe Bağlı Yerel Zenginleştirme Araçları:** Yerel varsayılan mod dış API anahtarı gerektirmeden çalışır. Yerel LLM ve gelişmiş belge araçları için sistemde `Ollama` (`qwen2.5:7b`, `embeddinggemma`), taranmış PDF OCR için `poppler-utils` + `tesseract` (`tur`, `eng`), grafik okuma için `python3` (`opencv`, `numpy`) ve indirilebilir Türkçe MP3 podcast için `piper-tts` + `ffmpeg` bulunduğunda ilgili özellikler otomatik devreye girer (ayrıntılar için bkz. [`KAYNAK-DEFTERI-ALFA6.md`](./docs/alfa-raporlari/KAYNAK-DEFTERI-ALFA6.md) ve [`KAYNAK-DEFTERI-ALFA7.md`](./docs/alfa-raporlari/KAYNAK-DEFTERI-ALFA7.md)).
 
 ---
 

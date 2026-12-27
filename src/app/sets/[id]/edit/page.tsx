@@ -1,3 +1,4 @@
+import { canCreateClass } from "@/server/auth/class-policy";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/server/db";
 import { AppError, getOptionalActor } from "@/server/auth/guards";
@@ -37,7 +38,12 @@ export default async function EditSetPage({ params }: EditSetPageProps) {
       select: { id: true, name: true },
     }),
     db.classGroup.findMany({
-      where: { ownerId: actor.id },
+      where: {
+        OR: [
+          ...(canCreateClass(actor) ? [{ ownerId: actor.id }] : []),
+          { isStudyGroup: true, members: { some: { userId: actor.id } } },
+        ],
+      },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -53,6 +59,7 @@ export default async function EditSetPage({ params }: EditSetPageProps) {
       initialFolderId={studySet.folderId}
       initialClassId={studySet.classId}
       initialCards={studySet.cards.map((c) => ({
+        id: c.id,
         term: c.term,
         definition: c.definition,
         hint: c.hint ?? "",
@@ -62,4 +69,3 @@ export default async function EditSetPage({ params }: EditSetPageProps) {
     />
   );
 }
-

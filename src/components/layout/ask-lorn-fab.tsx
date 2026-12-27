@@ -52,13 +52,13 @@ export function AskLornFab({ isAuthenticated = false }: { isAuthenticated?: bool
 
   return (
     <>
-      <div className="no-print fixed bottom-5 left-1/2 z-30 -translate-x-1/2">
+      <div className="no-print fixed bottom-5 right-5 z-30">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-canvas shadow-card transition-transform hover:scale-[1.03]"
+          className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-ink px-4 sm:px-6 py-2.5 text-sm font-bold text-canvas shadow-card transition-transform hover:scale-[1.03]"
         >
-          <span>{tr.brand.askAssistant}</span>
+          <span className="sr-only sm:not-sr-only">{tr.brand.askAssistant}</span>
           <Sparkles className="h-4 w-4 text-accent" />
         </button>
       </div>

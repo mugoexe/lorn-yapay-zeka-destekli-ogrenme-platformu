@@ -1,8 +1,8 @@
 // ============================================================================
-// LORN v2.0 — PWA Statik Önbellek ve Otomatik Güncelleme Service Worker
+// LORN v3.0 — PWA Statik Önbellek ve Otomatik Güncelleme Service Worker
 // ============================================================================
 
-const CACHE_VERSION = "lorn-pwa-v2.1.0";
+const CACHE_VERSION = "lorn-pwa-v3.0.0-alpha.10";
 const STATIC_PRECACHE_URLS = ["/icons/lorn-icon.svg", "/manifest.webmanifest"];
 
 const OFFLINE_FALLBACK_HTML = `<!doctype html>

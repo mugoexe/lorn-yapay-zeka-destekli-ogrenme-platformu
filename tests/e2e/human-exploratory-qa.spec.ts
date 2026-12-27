@@ -2,7 +2,8 @@ import fs from "node:fs";
 import { expect, test } from "@playwright/test";
 
 interface QaFinding {
-  category: "CONSOLE_ERROR" | "PAGE_ERROR" | "CSP_VIOLATION" | "HTTP_ERROR" | "UX_BUG" | "FUNCTIONAL_BUG";
+  category:
+    "CONSOLE_ERROR" | "PAGE_ERROR" | "CSP_VIOLATION" | "HTTP_ERROR" | "UX_BUG" | "FUNCTIONAL_BUG";
   route: string;
   detail: string;
 }
@@ -81,9 +82,7 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
 
   // Misafirken Ask LORN butonunu dene -> 401 konsol hatası vermeden giriş yönlendirmesi göstermeli
   await page.getByRole("button", { name: /Ask LORN/i }).click();
-  await expect(
-    page.getByText(/Sokratik yapay zekâ asistanını kullanmak/i),
-  ).toBeVisible();
+  await expect(page.getByText(/Sokratik yapay zekâ asistanını kullanmak/i)).toBeVisible();
   await page.keyboard.press("Escape");
 
   // 2. ÖĞRENCİ GİRİŞİ (Seed: ogrenci@lorn.edu.tr / Lorn2026!)
@@ -101,7 +100,8 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
     findings.push({
       category: "UX_BUG",
       route: "/library?tab=activities",
-      detail: "'Etkinlikler' sekmesi 'Bilgi Kartları' sekmesiyle birebir aynı listeyi gösteriyor; gerçek çalışma etkinlikleri (sınav/oyun/tekrar geçmişi) listelenmiyor.",
+      detail:
+        "'Etkinlikler' sekmesi 'Bilgi Kartları' sekmesiyle birebir aynı listeyi gösteriyor; gerçek çalışma etkinlikleri (sınav/oyun/tekrar geçmişi) listelenmiyor.",
     });
   }
 
@@ -122,7 +122,10 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
   }
 
   // Sol menüden Klasörler sekmesine tıklandığında sol menü aktif vurgusu doğru mu?
-  await page.locator('aside[aria-label="Ana navigasyon"]').getByRole("link", { name: "Klasörler" }).click();
+  await page
+    .locator('aside[aria-label="Ana navigasyon"]')
+    .getByRole("link", { name: "Klasörler" })
+    .click();
   await page.waitForTimeout(250);
   const flashcardsNavClasses = await page
     .locator('aside[aria-label="Ana navigasyon"]')
@@ -132,11 +135,15 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
     .locator('aside[aria-label="Ana navigasyon"]')
     .getByRole("link", { name: "Klasörler" })
     .getAttribute("class");
-  if (flashcardsNavClasses?.includes("text-accent") && !foldersNavClasses?.includes("text-accent")) {
+  if (
+    flashcardsNavClasses?.includes("text-accent") &&
+    !foldersNavClasses?.includes("text-accent")
+  ) {
     findings.push({
       category: "UX_BUG",
       route: "/library?tab=folders",
-      detail: "Sol menüden 'Klasörler' tıklandığında aktif vurgu 'Klasörler' yerine hâlâ 'Bilgi Kartları' üzerinde kalıyor.",
+      detail:
+        "Sol menüden 'Klasörler' tıklandığında aktif vurgu 'Klasörler' yerine hâlâ 'Bilgi Kartları' üzerinde kalıyor.",
     });
   }
 
@@ -222,7 +229,11 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
     const hasExpected =
       check.expectedTextOrSelector === "svg" || check.expectedTextOrSelector === "h4"
         ? (await dlg.locator(check.expectedTextOrSelector).count()) > 0
-        : await dlg.getByText(check.expectedTextOrSelector).first().isVisible().catch(() => false);
+        : await dlg
+            .getByText(check.expectedTextOrSelector)
+            .first()
+            .isVisible()
+            .catch(() => false);
     if (!hasExpected) {
       findings.push({
         category: "FUNCTIONAL_BUG",
@@ -297,6 +308,8 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
   await page.getByLabel("Davet kodu").fill(inviteCode);
   await page.getByRole("button", { name: "Katıl" }).click();
   await expect(page).toHaveURL(/\/classes\/[^/]+$/);
+  await expect(page.getByRole("button", { name: "Ayrıl", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Kod:|Materyal Ata|^Sil$/ })).toHaveCount(0);
 
   await page.goto("/library");
   const studentSeesClassSetInLibrary = await page
@@ -309,7 +322,8 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
     findings.push({
       category: "FUNCTIONAL_BUG",
       route: "/library",
-      detail: "Öğrencinin üye olduğu sınıfa atanan CLASS_ONLY bilgi kartı seti öğrencinin ana '/library' listesinde görünmüyor.",
+      detail:
+        "Öğrencinin üye olduğu sınıfa atanan CLASS_ONLY bilgi kartı seti öğrencinin ana '/library' listesinde görünmüyor.",
     });
   }
 
@@ -338,11 +352,7 @@ test("İnsan Simülasyonlu Tam Sistem Keşif ve Hata Avı (Guest, Student, Instr
   await instContext.close();
   await context.close();
 
-  fs.writeFileSync(
-    "/tmp/lorn-qa-findings.json",
-    JSON.stringify(findings, null, 2),
-    "utf8",
-  );
+  fs.writeFileSync("/tmp/lorn-qa-findings.json", JSON.stringify(findings, null, 2), "utf8");
   console.log("=== QA FINDINGS COUNT ===", findings.length);
   for (const f of findings) {
     console.log(`[${f.category}] (${f.route}) -> ${f.detail}`);

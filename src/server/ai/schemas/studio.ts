@@ -25,10 +25,80 @@ export const studioGeneratedCardSchema = z
   })
   .strict();
 
+export const mixedItem = z
+  .object({
+    kind: z.enum(["Kısa cevap", "Çoklu seçim", "Boşluk doldurma"]),
+    prompt: z.string().min(1).max(1400),
+    choices: z.array(z.string()).max(8).optional(),
+    answers: z.array(z.string()).min(1).max(4),
+    example: z.string(),
+    concept: z.string(),
+  })
+  .strict();
+const progressMap = <T extends z.ZodTypeAny>(schema: T) =>
+  z.record(z.string().regex(/^[0-9]{1,2}$/), schema);
+export const attemptSchema = z
+  .object({
+    version: z.literal(2).optional(),
+    tasks: progressMap(mixedItem).optional(),
+    responses: progressMap(
+      z.object({ input: z.array(z.string()), score: z.number().min(0).max(1) }),
+    ).optional(),
+    history: progressMap(
+      z.object({
+        concept: z.string(),
+        skill: z.string(),
+        first: z.number(),
+        last: z.number(),
+        tries: z.number(),
+        due: z.number().nullable(),
+        delayed: z.number(),
+        retained: z.number(),
+        repeated: z.number(),
+        target: z.string(),
+      }),
+    ).optional(),
+    revision: z.number().int().nonnegative(),
+    order: z.array(z.number().int().min(0).max(39)).min(1).max(40),
+    position: z.number().int().min(0).max(40),
+    answers: z.record(z.string().regex(/^[0-9]{1,2}$/), z.number().int().min(0).max(3)),
+  })
+  .strict();
+export type Attempt = z.infer<typeof attemptSchema>;
 export const studioFlashcardDeckOutputSchema = z
   .object({
     deckTitle: z.string().trim().min(2).max(120),
     deckDescription: z.string().trim().max(300),
+    progress: attemptSchema.optional(),
+    assessment: z
+      .object({
+        difficulty: z.enum(["easy", "medium", "hard"]),
+        count: z.number().int().min(2).max(40),
+        questions: z
+          .array(
+            z
+              .object({
+                prompt: z.string().min(3).max(750),
+                choices: z.array(z.string().min(1).max(420)).min(2).max(4),
+                answer: z.number().int().min(0).max(3),
+                feedback: z.array(z.string().max(600)).min(2).max(4),
+                kind: z.enum([
+                  "Kavram",
+                  "Uygulama",
+                  "Yorum",
+                  "Boşluk",
+                  "Karşılaştırma",
+                  "Hata bulma",
+                ]),
+                hint: z.string().max(500).optional(),
+              })
+              .strict(),
+          )
+          .min(2)
+          .max(40),
+      })
+      .strict()
+      .optional(),
     cards: z.array(studioGeneratedCardSchema).min(2).max(40),
   })
   .strict();
@@ -107,6 +177,20 @@ export const studioMindMapBranchSchema = z
 export const studioMindMapOutputSchema = z
   .object({
     rootTopic: z.string().trim().min(2).max(100),
+    links: z
+      .array(
+        z
+          .object({
+            from: z.string().min(1).max(80),
+            to: z.string().min(1).max(80),
+            kind: z.enum(["Tanım", "Örnek", "Gerekçe"]),
+            evidence: z.string().min(1).max(600),
+            sourceRef: z.string().min(1).max(160),
+          })
+          .strict(),
+      )
+      .max(48)
+      .optional(),
     branches: z.array(studioMindMapBranchSchema).min(2).max(8),
   })
   .strict();
@@ -192,16 +276,14 @@ export function buildStudioSystemPrompt(artifactType: StudioArtifactType): strin
   const schemaHints: Record<StudioArtifactType, string> = {
     FLASHCARDS:
       '{"deckTitle":"...","deckDescription":"...","cards":[{"term":"...","definition":"...","hint":"...","sourceRef":"Dosya s.N"}]}',
-    TEST:
-      '{"deckTitle":"...","deckDescription":"...","cards":[{"term":"...","definition":"...","hint":"...","sourceRef":"Dosya s.N"}]}',
+    TEST: '{"deckTitle":"...","deckDescription":"...","cards":[{"term":"...","definition":"...","hint":"...","sourceRef":"Dosya s.N"}]}',
     AUDIO_OVERVIEW:
       '{"title":"...","estimatedMinutes":3,"turns":[{"speaker":"ANLATICI","text":"...","sourceRef":"..."},{"speaker":"OGRENCI","text":"...","sourceRef":"..."}]}',
     SLIDE_DECK:
       '{"deckTitle":"...","slides":[{"slideNumber":1,"heading":"...","bullets":["..."],"speakerNote":"...","sourceRef":"..."}]}',
     VIDEO_OVERVIEW:
       '{"title":"...","scenes":[{"sceneNumber":1,"visualBadge":"...","headline":"...","keyTakeaway":"...","narration":"...","sourceRef":"..."}]}',
-    MIND_MAP:
-      '{"rootTopic":"...","branches":[{"id":"b1","label":"...","children":["...","..."]}]}',
+    MIND_MAP: '{"rootTopic":"...","branches":[{"id":"b1","label":"...","children":["...","..."]}]}',
     REPORT:
       '{"reportTitle":"...","executiveOverview":"...","sections":[{"heading":"...","summary":"...","keyPoints":["..."],"sourceRef":"..."}]}',
     INFOGRAPHIC:
@@ -210,4 +292,3 @@ export function buildStudioSystemPrompt(artifactType: StudioArtifactType): strin
 
   return `${baseGuard} Şema formatı: ${schemaHints[artifactType]}`;
 }
-

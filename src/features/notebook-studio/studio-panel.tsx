@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   BarChart3,
@@ -17,7 +18,11 @@ import {
 import type { StudioArtifactType } from "@/server/ai/schemas/studio";
 import type { NotebookMessageItem } from "@/features/notebook-studio/service";
 import type { StudioArtifactItem } from "@/features/notebook-studio/studio-service";
-import { generateStudioArtifactAction } from "@/features/notebook-studio/actions";
+import { Evidence } from "./evidence";
+import {
+  olderArtifactsAction,
+  generateStudioArtifactAction,
+} from "@/features/notebook-studio/actions";
 import { StudioArtifactModal } from "@/features/notebook-studio/studio-artifact-modal";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
@@ -26,6 +31,7 @@ interface StudioPanelProps {
   notebookId: string;
   isAuthenticated: boolean;
   selectedSourceCount: number;
+  sources: { id: string; title: string }[];
   initialArtifacts: StudioArtifactItem[];
   savedNotes: NotebookMessageItem[];
 }
@@ -37,7 +43,12 @@ const STUDIO_TILES: ReadonlyArray<{
   accentClass: string;
 }> = [
   { type: "AUDIO_OVERVIEW", label: "Sesli Özet", icon: Headphones, accentClass: "text-accent" },
-  { type: "SLIDE_DECK", label: "Slayt Sunusu", icon: Presentation, accentClass: "text-status-repeat" },
+  {
+    type: "SLIDE_DECK",
+    label: "Slayt Sunusu",
+    icon: Presentation,
+    accentClass: "text-status-repeat",
+  },
   { type: "VIDEO_OVERVIEW", label: "Videolu Özet", icon: Video, accentClass: "text-status-easy" },
   { type: "MIND_MAP", label: "Zihin Haritası", icon: Network, accentClass: "text-accent" },
   { type: "REPORT", label: "Raporlar", icon: FileSpreadsheet, accentClass: "text-status-warn" },
@@ -50,15 +61,46 @@ export function StudioPanel({
   notebookId,
   isAuthenticated,
   selectedSourceCount,
+  sources,
   initialArtifacts,
   savedNotes,
 }: StudioPanelProps) {
+  const [more, setMore] = React.useState(initialArtifacts.length === 25);
+  const [loading, load] = React.useState(false);
+  const [cursor, next] = React.useState(initialArtifacts.at(-1)?.id);
+  const [query, search] = React.useState("");
+  const [difficulty, setDifficulty] = React.useState("medium");
+  const [count, setCount] = React.useState(10);
   const router = useRouter();
   const { notify } = useToast();
   const [artifacts, setArtifacts] = React.useState<StudioArtifactItem[]>(initialArtifacts);
   const [pendingType, setPendingType] = React.useState<StudioArtifactType | null>(null);
   const [openArtifact, setOpenArtifact] = React.useState<StudioArtifactItem | null>(null);
 
+  const onSave = React.useCallback(
+    (id: string, progress: import("@/server/ai/schemas/studio").Attempt) => {
+      setArtifacts((previous) =>
+        previous.map((a) =>
+          a.id === id && "cards" in a.payload ? { ...a, payload: { ...a.payload, progress } } : a,
+        ),
+      );
+    },
+    [],
+  );
+  async function older() {
+    if (!cursor || loading) return;
+    load(true);
+    try {
+      const page = await olderArtifactsAction(notebookId, cursor);
+      setArtifacts((prev) => [...prev, ...page.filter((a) => !prev.some((b) => b.id === a.id))]);
+      next(page.at(-1)?.id);
+      setMore(page.length === 25);
+    } catch {
+      notify("Geçmiş alınamadı.", "error");
+    } finally {
+      load(false);
+    }
+  }
   async function handleGenerate(type: StudioArtifactType) {
     if (!isAuthenticated) {
       router.push("/login");
@@ -70,7 +112,11 @@ export function StudioPanel({
     }
 
     setPendingType(type);
-    const res = await generateStudioArtifactAction({ notebookId, artifactType: type });
+    const res = await generateStudioArtifactAction({
+      notebookId,
+      artifactType: type,
+      ...(type === "TEST" ? { difficulty, count } : {}),
+    });
     setPendingType(null);
 
     if (!res.ok || !res.data) {
@@ -79,12 +125,13 @@ export function StudioPanel({
     }
 
     const { artifact, reusedFromHistory } = res.data;
+    if (res.data.production) notify(res.data.production, "info");
     setArtifacts((prev) => {
       const filtered = prev.filter((a) => a.id !== artifact.id);
       return [artifact, ...filtered];
     });
 
-    if (artifact.targetUrl) {
+    if (artifact.targetUrl && type !== "TEST") {
       notify(
         reusedFromHistory
           ? "Hazır çalışma setine yönlendiriliyorsunuz..."
@@ -99,7 +146,7 @@ export function StudioPanel({
   }
 
   function handleOpenHistoryItem(item: StudioArtifactItem) {
-    if (item.targetUrl) {
+    if (item.targetUrl && item.artifactType !== "TEST") {
       router.push(item.targetUrl);
       return;
     }
@@ -136,6 +183,38 @@ export function StudioPanel({
           </button>
         </div>
 
+        <div className="rounded-xl border border-line bg-card p-3 text-xs">
+          <h3 className="mb-2 font-bold">Test ayarları</h3>
+          <div className="flex flex-wrap gap-2">
+            <label className="flex-1">
+              Zorluk
+              <select
+                className="mt-1 block w-full rounded-lg border border-line bg-surface p-2"
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+              >
+                <option value="easy">Kolay</option>
+                <option value="medium">Orta</option>
+                <option value="hard">Zor</option>
+              </select>
+            </label>
+            <label className="flex-1">
+              Soru hedefi
+              <select
+                className="mt-1 block w-full rounded-lg border border-line bg-surface p-2"
+                value={count}
+                onChange={(e) => setCount(Number(e.target.value))}
+              >
+                {[5, 10, 15, 20, 30, 40].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="mt-2 text-ink-muted">
+            Test düğmesiyle başla. Soru sayısı doğrulanabilen içerikle sınırlı.
+          </p>
+        </div>
         {/* 2 Sütunlu 8 Studio Üretim Kutucuğu */}
         <div className="grid grid-cols-2 gap-2">
           {STUDIO_TILES.map((tile) => {
@@ -186,7 +265,20 @@ export function StudioPanel({
                         <p className="truncate text-xs font-bold text-ink">{art.title}</p>
                         <p className="text-[10px] text-ink-muted">
                           {meta?.label ?? art.artifactType}
-                          {art.targetUrl ? " • Çalışmaya Aç →" : " • Görüntüle"}
+                          {" · " + new Date(art.createdAt).toLocaleDateString("tr-TR")}
+                          {art.proofs?.some((p) => !sources.some((s) => s.id === p.sourceId))
+                            ? " · Eski seçim"
+                            : art.artifactType === "TEST"
+                              ? " · Testi aç" +
+                                ("cards" in art.payload && art.payload.progress
+                                  ? " · " +
+                                    Object.keys(art.payload.progress.answers).length +
+                                    "/" +
+                                    art.payload.progress.order.length
+                                  : "")
+                              : art.targetUrl
+                                ? " • Çalışmaya Aç →"
+                                : " • Görüntüle"}
                         </p>
                       </div>
                     </button>
@@ -196,26 +288,68 @@ export function StudioPanel({
             </ul>
           )}
 
+          {more && (
+            <button
+              disabled={loading}
+              className="text-xs font-semibold text-accent"
+              onClick={older}
+            >
+              {loading ? "Yükleniyor…" : "Önceki materyalleri göster"}
+            </button>
+          )}
           {savedNotes.length > 0 ? (
             <div className="space-y-1.5 border-t border-line pt-3">
               <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                 Sabitlenen Notlar ({savedNotes.length})
               </h4>
-              {savedNotes.map((note) => (
-                <div
-                  key={`note-${note.id}`}
-                  className="rounded-xl border border-line bg-studio-tile p-2.5 text-[11px] text-ink"
-                >
-                  <p className="line-clamp-3 whitespace-pre-line">{note.content}</p>
-                </div>
-              ))}
+              <input
+                aria-label="Sabitlenen notlarda ara"
+                placeholder="Notlarda ara"
+                className="w-full rounded-lg bg-studio-tile p-2 text-xs"
+                type="search"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              {savedNotes
+                .filter((n) =>
+                  n.content.toLocaleLowerCase("tr").includes(query.trim().toLocaleLowerCase("tr")),
+                )
+                .map((note) => (
+                  <details
+                    key={`note-${note.id}`}
+                    className="rounded-xl border border-line bg-studio-tile p-2.5 text-[11px] text-ink"
+                  >
+                    <summary className="cursor-pointer break-words font-semibold">
+                      {note.role === "NOTE" ? "Kişisel not · " : ""}
+                      {note.content.slice(0, 85)}
+                      {note.content.length > 85 ? "…" : ""}
+                    </summary>
+                    <p className="my-2 whitespace-pre-line break-words text-sm">{note.content}</p>
+                    {note.citations.map((c) =>
+                      sources.some((s) => s.id === c.sourceId) ? (
+                        <Evidence key={c.index} proof={c} />
+                      ) : null,
+                    )}
+                    {!note.citations.some((c) => sources.some((s) => s.id === c.sourceId)) && (
+                      <p>Etkin kaynak bağlantısı yok.</p>
+                    )}
+                  </details>
+                ))}
             </div>
           ) : null}
         </div>
       </aside>
 
-      <StudioArtifactModal artifact={openArtifact} onClose={() => setOpenArtifact(null)} />
+      {openArtifact &&
+        createPortal(
+          <StudioArtifactModal
+            onSave={onSave}
+            sources={sources}
+            artifact={openArtifact}
+            onClose={() => setOpenArtifact(null)}
+          />,
+          document.body,
+        )}
     </>
   );
 }
-

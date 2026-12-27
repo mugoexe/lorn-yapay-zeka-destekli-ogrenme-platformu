@@ -1,10 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { db } from "@/server/db";
 import { getEnv } from "@/server/env";
-import {
-  decryptUserSecret,
-  validateAiBaseUrl,
-} from "@/server/security/secret-vault";
+import { decryptUserSecret, validateAiBaseUrl } from "@/server/security/secret-vault";
 
 export type UserAiProviderPref = "SYSTEM" | "GEMINI_BYOK" | "OPENAI_COMPAT" | "OLLAMA";
 
@@ -169,6 +166,8 @@ export async function invokeStructuredJsonWithConfig(
   cfg: ResolvedAiConfig,
   systemInstruction: string,
   userPrompt: string,
+  signal?: AbortSignal,
+  maxTokens?: number,
 ): Promise<string | null> {
   const isOllamaModel = cfg.provider === "OLLAMA" || cfg.modelLabel.startsWith("ollama:");
 
@@ -183,6 +182,7 @@ export async function invokeStructuredJsonWithConfig(
       model,
       contents: userPrompt,
       config: {
+        abortSignal: signal,
         systemInstruction,
         responseMimeType: "application/json",
         temperature: 0.2,
@@ -196,15 +196,16 @@ export async function invokeStructuredJsonWithConfig(
     const res = await fetch(`${cfg.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(120_000),
+      signal: signal ?? AbortSignal.timeout(120_000),
       body: JSON.stringify({
         model,
         format: "json",
         stream: false,
         keep_alive: "30m",
         options: {
-          temperature: 0.2,
+          temperature: cfg.baseUrl === "http://127.0.0.1:11439" ? 0 : 0.2,
           num_ctx: 4096,
+          ...(maxTokens ? { num_predict: maxTokens } : {}),
         },
         messages: [
           { role: "system", content: systemInstruction },
@@ -228,7 +229,7 @@ export async function invokeStructuredJsonWithConfig(
     const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
       headers,
-      signal: AbortSignal.timeout(45_000),
+      signal: signal ?? AbortSignal.timeout(45_000),
       body: JSON.stringify({
         model,
         temperature: 0.2,

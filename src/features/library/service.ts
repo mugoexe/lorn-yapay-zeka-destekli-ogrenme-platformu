@@ -1,3 +1,4 @@
+import { canCreateClass, directoryEntry } from "@/server/auth/class-policy";
 import crypto from "node:crypto";
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
@@ -24,7 +25,11 @@ export async function createFolderForUser(rawInput: unknown, actorOverride?: Aut
   const actor = await requireAuth(actorOverride);
   const parsed = createFolderSchema.safeParse(rawInput);
   if (!parsed.success) {
-    throw new AppError(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Geçersiz klasör verisi.");
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Geçersiz klasör verisi.",
+    );
   }
 
   return db.folder.create({
@@ -48,7 +53,11 @@ export async function updateFolderForUser(rawInput: unknown, actorOverride?: Aut
   const actor = await requireAuth(actorOverride);
   const parsed = updateFolderSchema.safeParse(rawInput);
   if (!parsed.success) {
-    throw new AppError(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Geçersiz klasör verisi.");
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Geçersiz klasör verisi.",
+    );
   }
 
   await assertFolderOwnership(parsed.data.id, actor);
@@ -68,7 +77,10 @@ export async function updateFolderForUser(rawInput: unknown, actorOverride?: Aut
   });
 }
 
-export async function toggleFolderPinForUser(rawInput: unknown, actorOverride?: AuthenticatedActor) {
+export async function toggleFolderPinForUser(
+  rawInput: unknown,
+  actorOverride?: AuthenticatedActor,
+) {
   const actor = await requireAuth(actorOverride);
   const parsed = toggleFolderPinSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -96,13 +108,26 @@ export async function deleteFolderForUser(rawInput: unknown, actorOverride?: Aut
   return { deletedId: parsed.data.id };
 }
 
-export async function createClassGroupForUser(rawInput: unknown, actorOverride?: AuthenticatedActor) {
+export async function createClassGroupForUser(
+  rawInput: unknown,
+  actorOverride?: AuthenticatedActor,
+) {
   const actor = await requireAuth(actorOverride);
   const parsed = createClassGroupSchema.safeParse(rawInput);
   if (!parsed.success) {
-    throw new AppError(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Geçersiz sınıf verisi.");
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Geçersiz sınıf verisi.",
+    );
   }
 
+  if (!parsed.data.isStudyGroup && !canCreateClass(actor))
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Ders sınıfını yalnızca eğitmen veya yönetici oluşturabilir.",
+    );
   const inviteCode = generateInviteCode();
   return db.$transaction(async (tx) => {
     const group = await tx.classGroup.create({
@@ -135,7 +160,10 @@ export async function createClassGroupForUser(rawInput: unknown, actorOverride?:
   });
 }
 
-export async function deleteClassGroupForUser(rawInput: unknown, actorOverride?: AuthenticatedActor) {
+export async function deleteClassGroupForUser(
+  rawInput: unknown,
+  actorOverride?: AuthenticatedActor,
+) {
   const actor = await requireAuth(actorOverride);
   const parsed = idOnlySchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -157,10 +185,7 @@ export async function getSidebarPinnedFolders(actor: AuthenticatedActor | null) 
   });
 }
 
-export async function getLibraryViewData(
-  rawFilter: unknown,
-  actor: AuthenticatedActor | null,
-) {
+export async function getLibraryViewData(rawFilter: unknown, actor: AuthenticatedActor | null) {
   const filter = libraryFilterSchema.parse(rawFilter ?? {});
   const search = filter.q;
 
@@ -170,10 +195,7 @@ export async function getLibraryViewData(
           filter.folderId ? { folderId: filter.folderId } : {},
           search
             ? {
-                OR: [
-                  { title: { contains: search } },
-                  { description: { contains: search } },
-                ],
+                OR: [{ title: { contains: search } }, { description: { contains: search } }],
               }
             : {},
           {
@@ -313,7 +335,7 @@ export async function getLibraryViewData(
         : Promise.resolve([]),
       actor
         ? db.studioArtifact.findMany({
-            where: { userId: actor.id },
+            where: { userId: actor.id, artifactType: { notIn: ["PRACTICE", "RUBRIC"] } },
             orderBy: { createdAt: "desc" },
             take: 15,
             select: {
@@ -360,6 +382,13 @@ export async function getLibraryViewData(
     .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())
     .slice(0, 25);
 
-  return { filter, sets, folders, classes, notebooks, testAttempts, activities };
+  return {
+    filter,
+    sets,
+    folders,
+    classes: actor ? classes.map((c) => directoryEntry(actor, c)) : [],
+    notebooks,
+    testAttempts,
+    activities,
+  };
 }
-

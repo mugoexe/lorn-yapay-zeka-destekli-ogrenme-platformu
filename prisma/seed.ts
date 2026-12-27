@@ -29,16 +29,12 @@ async function main() {
     },
   });
 
-  await prisma.user.upsert({
-    where: { email: "admin@lorn.edu.tr" },
-    update: { name: "LORN Sistem Yöneticisi", role: "ADMIN" },
-    create: {
-      name: "LORN Sistem Yöneticisi",
-      email: "admin@lorn.edu.tr",
-      passwordHash,
-      role: "ADMIN",
-    },
-  });
+  // Paylaşılan parola yalnızca izole tarayıcı testlerinde kullanılabilir.
+  if (/^file:.*\/lorn-tests-[^/]+\/test\.db$/.test(process.env.DATABASE_URL ?? "")) {
+    await prisma.user.create({
+      data: { name: "LORN Sistem Yöneticisi", email: "admin@lorn.edu.tr", passwordHash, role: "ADMIN" },
+    });
+  }
 
   const aiFolder = await prisma.folder.upsert({
     where: { id: "seed-folder-ai" },
@@ -117,16 +113,17 @@ async function main() {
     ["okyanus", "ocean", "Kıtaları ayıran büyük deniz"],
   ] as const;
 
-  await prisma.flashcard.deleteMany({ where: { setId: englishSet.id } });
-  await prisma.flashcard.createMany({
-    data: englishTerms.map(([term, definition, hint], idx) => ({
-      setId: englishSet.id,
-      position: idx,
-      term,
-      definition,
-      hint,
-    })),
-  });
+  if (!(await prisma.flashcard.count({ where: { setId: englishSet.id } }))) {
+    await prisma.flashcard.createMany({
+      data: englishTerms.map(([term, definition, hint], idx) => ({
+        setId: englishSet.id,
+        position: idx,
+        term,
+        definition,
+        hint,
+      })),
+    });
+  }
 
   const mlSet = await prisma.studySet.upsert({
     where: { id: "seed-set-ml-metrics" },
@@ -144,26 +141,51 @@ async function main() {
   });
 
   const mlTerms = [
-    ["Doğruluk (Accuracy)", "(TP + TN) / Toplam Veri — Dengesiz veri setlerinde yanıltıcı olabilir.", "Sınıflandırma"],
-    ["Kesinlik (Precision)", "TP / (TP + FP) — Yanlış alarmın (FP) maliyetli olduğu spam filtrelemede kritiktir.", "Pozitif tahmin başarısı"],
-    ["Duyarlılık (Recall)", "TP / (TP + FN) — Kaçırılan vakaların (FN) hayati olduğu tıbbi teşhiste önceliklidir.", "Gerçek pozitif yakalama"],
+    [
+      "Doğruluk (Accuracy)",
+      "(TP + TN) / Toplam Veri — Dengesiz veri setlerinde yanıltıcı olabilir.",
+      "Sınıflandırma",
+    ],
+    [
+      "Kesinlik (Precision)",
+      "TP / (TP + FP) — Yanlış alarmın (FP) maliyetli olduğu spam filtrelemede kritiktir.",
+      "Pozitif tahmin başarısı",
+    ],
+    [
+      "Duyarlılık (Recall)",
+      "TP / (TP + FN) — Kaçırılan vakaların (FN) hayati olduğu tıbbi teşhiste önceliklidir.",
+      "Gerçek pozitif yakalama",
+    ],
     ["F1-Skoru", "Kesinlik ve Duyarlılığın harmonik ortalamasıdır.", "Dengesiz veri özeti"],
-    ["ROC-AUC", "Modelin sınıfları ayırt etme gücünü gösterir (1.0 mükemmel, 0.5 rastgele).", "Eşik bağımsız metrik"],
-    ["RMSE", "Kök Ortalama Kare Hata — Hataların karesi alındığı için büyük hatalara ağır ceza verir.", "Regresyon"],
+    [
+      "ROC-AUC",
+      "Modelin sınıfları ayırt etme gücünü gösterir (1.0 mükemmel, 0.5 rastgele).",
+      "Eşik bağımsız metrik",
+    ],
+    [
+      "RMSE",
+      "Kök Ortalama Kare Hata — Hataların karesi alındığı için büyük hatalara ağır ceza verir.",
+      "Regresyon",
+    ],
     ["MAE", "Ortalama Mutlak Hata — Aykırı değerlere karşı daha dayanıklıdır.", "Regresyon"],
-    ["R-Kare (R²)", "Modelin bağımlı değişkendeki varyansın yüzde kaçını açıklayabildiğini gösterir.", "Açıklayıcılık oranı"],
+    [
+      "R-Kare (R²)",
+      "Modelin bağımlı değişkendeki varyansın yüzde kaçını açıklayabildiğini gösterir.",
+      "Açıklayıcılık oranı",
+    ],
   ] as const;
 
-  await prisma.flashcard.deleteMany({ where: { setId: mlSet.id } });
-  await prisma.flashcard.createMany({
-    data: mlTerms.map(([term, definition, hint], idx) => ({
-      setId: mlSet.id,
-      position: idx,
-      term,
-      definition,
-      hint,
-    })),
-  });
+  if (!(await prisma.flashcard.count({ where: { setId: mlSet.id } }))) {
+    await prisma.flashcard.createMany({
+      data: mlTerms.map(([term, definition, hint], idx) => ({
+        setId: mlSet.id,
+        position: idx,
+        term,
+        definition,
+        hint,
+      })),
+    });
+  }
 
   const mlNotebook = await prisma.notebook.upsert({
     where: { id: "seed-notebook-ml" },
@@ -250,4 +272,3 @@ main()
     await prisma.$disconnect();
     process.exit(1);
   });
-

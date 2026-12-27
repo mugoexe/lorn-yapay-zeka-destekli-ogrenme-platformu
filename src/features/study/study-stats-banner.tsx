@@ -1,3 +1,4 @@
+import { DailyPlan } from "./daily-plan";
 import { CalendarDays, Clock, Flame, Layers } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import type { StudyDashboardStats } from "@/features/study/service";
@@ -50,11 +51,15 @@ export function StudyStatsBanner({ stats }: { stats: StudyDashboardStats }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <DailyPlan stats={stats} />
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <Card key={item.label} className="flex items-center gap-3.5 bg-surface-elevated p-4">
+            <Card
+              key={item.label}
+              className="flex flex-col items-start gap-2 bg-surface-elevated p-3 sm:flex-row sm:items-center sm:gap-3.5 sm:p-4"
+            >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card">
                 <Icon className={`h-5 w-5 ${item.accent}`} />
               </div>
@@ -83,7 +88,7 @@ export function StudyStatsBanner({ stats }: { stats: StudyDashboardStats }) {
             <div
               role="img"
               aria-label="Son 12 haftalık çalışma etkinlik ısı haritası"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1"
+              className="grid grid-cols-12 gap-1.5 pb-1"
             >
               {weeks.map((week, wIdx) => (
                 <div key={wIdx} className="grid grid-rows-7 gap-1">
@@ -91,7 +96,7 @@ export function StudyStatsBanner({ stats }: { stats: StudyDashboardStats }) {
                     <div
                       key={day.date}
                       title={`${day.date}: ${day.count} çalışma etkinliği`}
-                      className={`h-3 w-3 rounded-[3px] border ${LEVEL_CLASSES[day.level]}`}
+                      className={`h-3 w-full rounded-[3px] border ${LEVEL_CLASSES[day.level]}`}
                     />
                   ))}
                 </div>
@@ -104,9 +109,7 @@ export function StudyStatsBanner({ stats }: { stats: StudyDashboardStats }) {
               <span className="font-extrabold uppercase tracking-wider text-ink">
                 SM-2 Bellek Ustalık Dağılımı
               </span>
-              <span className="tabular-nums text-ink-muted">
-                {stats.reviewedTotalCount} kart
-              </span>
+              <span className="tabular-nums text-ink-muted">{stats.reviewedTotalCount} kart</span>
             </div>
 
             <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface">
@@ -116,10 +119,7 @@ export function StudyStatsBanner({ stats }: { stats: StudyDashboardStats }) {
                     style={{ width: `${learningPct}%` }}
                     className="bg-status-warn transition-all"
                   />
-                  <div
-                    style={{ width: `${youngPct}%` }}
-                    className="bg-accent transition-all"
-                  />
+                  <div style={{ width: `${youngPct}%` }} className="bg-accent transition-all" />
                   <div
                     style={{ width: `${maturePct}%` }}
                     className="bg-status-easy transition-all"

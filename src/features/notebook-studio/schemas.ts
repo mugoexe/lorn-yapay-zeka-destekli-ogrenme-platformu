@@ -56,15 +56,17 @@ export const deleteNotebookSourceSchema = z
   })
   .strict();
 
+const summaryStyle = z.enum(["short", "detailed", "academic", "exam", "linked"]).optional();
 export const notebookSummaryRequestSchema = z
-  .object({
-    notebookId: z.string().min(1),
-  })
+  .object({ summaryStyle, notebookId: z.string().min(1) })
   .strict();
 
 export const notebookAskQuestionSchema = z
   .object({
+    summaryStyle,
     notebookId: z.string().min(1),
+    topicId: z.string().min(1).max(80).optional(),
+    resetContext: z.boolean().optional(),
     question: z
       .string()
       .trim()
@@ -87,4 +89,3 @@ export const socraticAskSchema = z
     pathname: z.string().trim().max(200).optional().default("/library"),
   })
   .strict();
-

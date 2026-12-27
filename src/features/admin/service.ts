@@ -1,11 +1,7 @@
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import { AppError, requireRole } from "@/server/auth/guards";
-import {
-  adminModerateResourceSchema,
-  adminUpdateUserSchema,
-} from "@/features/admin/schemas";
-import { createNotificationForUsers } from "@/features/social/notifications-service";
+import { adminModerateResourceSchema, adminUpdateUserSchema } from "@/features/admin/schemas";
 
 export async function getAdminDashboardData(actorOverride?: AuthenticatedActor) {
   await requireRole(["ADMIN"], actorOverride);
@@ -187,55 +183,42 @@ export async function moderatePublicResourceByAdmin(
   }
 
   const { resourceType, resourceId, reason } = parsed.data;
-  let ownerId = "";
-  let title = "";
-
-  if (resourceType === "SET") {
-    const set = await db.studySet.findUnique({
-      where: { id: resourceId },
-      select: { id: true, ownerId: true, title: true },
-    });
-    if (!set) {
-      throw new AppError(404, "NOT_FOUND", "Bilgi kartı seti bulunamadı.");
+  return db.$transaction(async (tx) => {
+    const where = { id: resourceId, visibility: "PUBLIC" };
+    const data = { visibility: "PRIVATE", shareToken: null };
+    const select = { ownerId: true, title: true };
+    const resource =
+      resourceType === "SET"
+        ? await tx.studySet.findFirst({ where, select })
+        : await tx.notebook.findFirst({ where, select });
+    if (!resource) {
+      throw new AppError(404, "NOT_FOUND", "Herkese açık içerik bulunamadı.");
     }
-    ownerId = set.ownerId;
-    title = set.title;
-    await db.studySet.update({
-      where: { id: set.id },
-      data: { visibility: "PRIVATE", shareToken: null },
-    });
-  } else {
-    const nb = await db.notebook.findUnique({
-      where: { id: resourceId },
-      select: { id: true, ownerId: true, title: true },
-    });
-    if (!nb) {
-      throw new AppError(404, "NOT_FOUND", "AI kaynak defteri bulunamadı.");
+    const result =
+      resourceType === "SET"
+        ? await tx.studySet.updateMany({ where, data })
+        : await tx.notebook.updateMany({ where, data });
+    if (result.count !== 1) {
+      throw new AppError(409, "CONFLICT", "İçeriğin görünürlüğü değişti.");
     }
-    ownerId = nb.ownerId;
-    title = nb.title;
-    await db.notebook.update({
-      where: { id: nb.id },
-      data: { visibility: "PRIVATE", shareToken: null },
+    const { title, ownerId } = resource;
+    await tx.auditLog.create({
+      data: {
+        actorId: admin.id,
+        action: "ADMIN_MODERATE_CONTENT",
+        targetType: resourceType,
+        targetId: resourceId,
+        metadataJson: JSON.stringify({ title, reason }),
+      },
     });
-  }
-
-  await db.auditLog.create({
-    data: {
-      actorId: admin.id,
-      action: "ADMIN_MODERATE_CONTENT",
-      targetType: resourceType,
-      targetId: resourceId,
-      metadataJson: JSON.stringify({ title, reason }),
-    },
+    await tx.notification.create({
+      data: {
+        userId: ownerId,
+        title: "İçerik Görünürlüğü Yönetici Tarafından Kısıtlandı",
+        body: `"${title}" içeriğiniz moderasyon incelemesi sonucu özel (PRIVATE) konuma alındı. Gerekçe: ${reason}`,
+        linkUrl: resourceType === "SET" ? `/sets/${resourceId}` : `/notebooks/${resourceId}`,
+      },
+    });
+    return { moderatedId: resourceId, resourceType };
   });
-
-  await createNotificationForUsers([ownerId], {
-    title: "İçerik Görünürlüğü Yönetici Tarafından Kısıtlandı",
-    body: `"${title}" içeriğiniz moderasyon incelemesi sonucu özel (PRIVATE) konuma alındı. Gerekçe: ${reason}`,
-    linkUrl: resourceType === "SET" ? `/sets/${resourceId}` : `/notebooks/${resourceId}`,
-  });
-
-  return { moderatedId: resourceId, resourceType };
 }
-

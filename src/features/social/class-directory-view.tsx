@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, Copy, GraduationCap, KeyRound, Layers, Plus, Users } from "lucide-react";
+import { BookOpen, Copy, GraduationCap, KeyRound, Layers, Users } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import { createClassGroupAction } from "@/features/library/actions";
 import { joinClassByCodeAction } from "@/features/social/actions";
@@ -26,6 +26,7 @@ export interface ClassDirectoryItem {
 }
 
 interface ClassDirectoryViewProps {
+  canCreateClass: boolean;
   isStudyGroup: boolean;
   actorId: string;
   items: ClassDirectoryItem[];
@@ -33,6 +34,7 @@ interface ClassDirectoryViewProps {
 
 export function ClassDirectoryView({
   isStudyGroup,
+  canCreateClass,
   actorId,
   items,
 }: ClassDirectoryViewProps) {
@@ -100,7 +102,12 @@ export function ClassDirectoryView({
   }
 
   const heading = isStudyGroup ? tr.social.groupsHeading : tr.social.classesHeading;
-  const subtitle = isStudyGroup ? tr.social.groupsSubtitle : tr.social.classesSubtitle;
+  const canCreate = isStudyGroup || canCreateClass;
+  const subtitle = isStudyGroup
+    ? tr.social.groupsSubtitle
+    : canCreateClass
+      ? tr.social.classesSubtitle
+      : "Eğitmeninin verdiği davet koduyla sınıfa katıl ve ders materyallerine ulaş.";
   const createLabel = isStudyGroup ? tr.social.createGroupBtn : tr.social.createClassBtn;
   const HeaderIcon = isStudyGroup ? Users : GraduationCap;
 
@@ -114,9 +121,11 @@ export function ClassDirectoryView({
           </div>
           <p className="text-sm text-ink-muted">{subtitle}</p>
         </div>
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
-          {createLabel}
-        </Button>
+        {canCreate && (
+          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            {createLabel}
+          </Button>
+        )}
       </div>
 
       <Card className="p-4 sm:p-5">
@@ -148,12 +157,17 @@ export function ClassDirectoryView({
           <HeaderIcon className="mx-auto h-10 w-10 text-accent" />
           <h2 className="mt-3 text-lg font-bold text-ink">{tr.library.emptyClassesTitle}</h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">
-            {tr.library.emptyClassesDesc}
+            {isStudyGroup
+              ? "Bir çalışma grubu oluştur veya arkadaşının koduyla katıl."
+              : canCreateClass
+                ? "Sınıfını oluştur ve davet kodunu öğrencilerinle paylaş."
+                : "Henüz bir sınıfa katılmadın. Çalışma gruplarını kendin oluşturabilirsin."}
           </p>
-          <Button variant="primary" className="mt-5" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {createLabel}
-          </Button>
+          {!canCreate && (
+            <Link href="/groups" className="mt-4 inline-block font-bold text-accent">
+              Çalışma gruplarına git
+            </Link>
+          )}
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -193,14 +207,16 @@ export function ClassDirectoryView({
                 </div>
 
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-                  <button
-                    type="button"
-                    onClick={() => copyInvite(item.inviteCode)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-mono font-bold text-ink hover:border-accent"
-                  >
-                    <Copy className="h-3.5 w-3.5 text-accent" />
-                    {item.inviteCode}
-                  </button>
+                  {item.inviteCode && (
+                    <button
+                      type="button"
+                      onClick={() => copyInvite(item.inviteCode)}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-mono font-bold text-ink hover:border-accent"
+                    >
+                      <Copy className="h-3.5 w-3.5 text-accent" />
+                      {item.inviteCode}
+                    </button>
+                  )}
                   <Link href={`/classes/${item.id}`}>
                     <Button variant="secondary" size="sm">
                       Aç
@@ -214,7 +230,7 @@ export function ClassDirectoryView({
       )}
 
       <Dialog
-        open={createOpen}
+        open={canCreate && createOpen}
         onOpenChange={setCreateOpen}
         title={isStudyGroup ? "Yeni Çalışma Grubu Oluştur" : "Yeni Sınıf Oluştur"}
         description="Oluşturulduğunda otomatik olarak benzersiz bir davet kodu üretilir."
@@ -250,4 +266,3 @@ export function ClassDirectoryView({
     </div>
   );
 }
-

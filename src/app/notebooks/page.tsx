@@ -31,7 +31,9 @@ export default async function NotebooksListPage() {
       description: true,
       updatedAt: true,
       owner: { select: { name: true } },
-      _count: { select: { sources: true, messages: true } },
+      _count: {
+        select: { sources: true, messages: { where: { actorId: actor?.id ?? "anonymous" } } },
+      },
     },
   });
 
@@ -85,4 +87,3 @@ export default async function NotebooksListPage() {
     </div>
   );
 }
-

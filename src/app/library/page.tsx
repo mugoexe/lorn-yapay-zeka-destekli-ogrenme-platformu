@@ -1,3 +1,4 @@
+import { canCreateClass } from "@/server/auth/class-policy";
 import { getOptionalActor } from "@/server/auth/guards";
 import { getLibraryViewData } from "@/features/library/service";
 import { getStudyDashboardStats } from "@/features/study/service";
@@ -38,62 +39,62 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
     <div className="space-y-6">
       {actor ? <StudyStatsBanner stats={studyStats} /> : null}
       <LibraryView
-      isAuthenticated={Boolean(actor)}
-      currentActorId={actor?.id ?? null}
-      initialTab={data.filter.tab as LibraryTabKey}
-      initialQuery={data.filter.q}
-      initialSort={data.filter.sort}
-      activeFolderId={folderId}
-      sets={data.sets.map((s) => ({
-        id: s.id,
-        ownerId: s.ownerId,
-        title: s.title,
-        description: s.description,
-        visibility: s.visibility,
-        updatedAt: s.updatedAt.toISOString(),
-        ownerName: s.owner.name,
-        folderName: s.folder?.name ?? null,
-        cardCount: s._count.cards,
-      }))}
-      folders={data.folders.map((f) => ({
-        id: f.id,
-        name: f.name,
-        description: f.description,
-        isPinned: f.isPinned,
-        setCount: f._count.studySets,
-      }))}
-      classes={data.classes.map((c) => ({
-        id: c.id,
-        ownerId: c.ownerId,
-        name: c.name,
-        description: c.description,
-        inviteCode: c.inviteCode,
-        isStudyGroup: c.isStudyGroup,
-        memberCount: c._count.members,
-        setCount: c._count.studySets,
-      }))}
-      notebooks={data.notebooks.map((n) => ({
-        id: n.id,
-        title: n.title,
-        description: n.description,
-        sourceCount: n._count.sources,
-      }))}
-      testAttempts={data.testAttempts.map((t) => ({
-        id: t.id,
-        setId: t.setId,
-        setTitle: t.studySet.title,
-        totalQuestions: t.totalQuestions,
-        correctCount: t.correctCount,
-        dontKnowCount: t.dontKnowCount,
-        scorePercent: t.scorePercent,
-        createdAt: t.createdAt.toISOString(),
-      }))}
-      activities={data.activities.map((a) => ({
-        ...a,
-        createdAt: a.createdAt.toISOString(),
-      }))}
-    />
+        canCreateClass={canCreateClass(actor)}
+        isAuthenticated={Boolean(actor)}
+        currentActorId={actor?.id ?? null}
+        initialTab={data.filter.tab as LibraryTabKey}
+        initialQuery={data.filter.q}
+        initialSort={data.filter.sort}
+        activeFolderId={folderId}
+        sets={data.sets.map((s) => ({
+          id: s.id,
+          ownerId: s.ownerId,
+          title: s.title,
+          description: s.description,
+          visibility: s.visibility,
+          updatedAt: s.updatedAt.toISOString(),
+          ownerName: s.owner.name,
+          folderName: s.folder?.name ?? null,
+          cardCount: s._count.cards,
+        }))}
+        folders={data.folders.map((f) => ({
+          id: f.id,
+          name: f.name,
+          description: f.description,
+          isPinned: f.isPinned,
+          setCount: f._count.studySets,
+        }))}
+        classes={data.classes.map((c) => ({
+          id: c.id,
+          ownerId: c.ownerId,
+          name: c.name,
+          description: c.description,
+          inviteCode: c.inviteCode,
+          isStudyGroup: c.isStudyGroup,
+          memberCount: c._count.members,
+          setCount: c._count.studySets,
+        }))}
+        notebooks={data.notebooks.map((n) => ({
+          id: n.id,
+          title: n.title,
+          description: n.description,
+          sourceCount: n._count.sources,
+        }))}
+        testAttempts={data.testAttempts.map((t) => ({
+          id: t.id,
+          setId: t.setId,
+          setTitle: t.studySet.title,
+          totalQuestions: t.totalQuestions,
+          correctCount: t.correctCount,
+          dontKnowCount: t.dontKnowCount,
+          scorePercent: t.scorePercent,
+          createdAt: t.createdAt.toISOString(),
+        }))}
+        activities={data.activities.map((a) => ({
+          ...a,
+          createdAt: a.createdAt.toISOString(),
+        }))}
+      />
     </div>
   );
 }
-

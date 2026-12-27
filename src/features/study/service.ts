@@ -1,3 +1,4 @@
+import { liveProofs } from "./proofs";
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import { AppError, assertSetReadAccess, requireAuth } from "@/server/auth/guards";
@@ -10,6 +11,7 @@ export interface StudyCardItem {
   term: string;
   definition: string;
   hint: string | null;
+  evidence?: import("@/features/notebook-studio/evidence").Proof;
   sm2: Sm2State & {
     nextReviewAt: string | null;
     lastRating: number | null;
@@ -35,7 +37,9 @@ function isSameUtcDay(a: Date, b: Date): boolean {
 }
 
 function isYesterdayUtc(prev: Date, now: Date): boolean {
-  const yesterday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
+  const yesterday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1),
+  );
   return isSameUtcDay(prev, yesterday);
 }
 
@@ -79,6 +83,7 @@ export async function getStudySessionDeck(
           term: true,
           definition: true,
           hint: true,
+          evidenceJson: true,
           ...(actor
             ? {
                 progress: {
@@ -103,6 +108,7 @@ export async function getStudySessionDeck(
     throw new AppError(404, "NOT_FOUND", "Çalışma seti bulunamadı.");
   }
 
+  const proofs = await liveProofs(studySet.cards, actor);
   let dueCount = 0;
   const cards: StudyCardItem[] = studySet.cards.map((card) => {
     const progList = "progress" in card && Array.isArray(card.progress) ? card.progress : [];
@@ -118,6 +124,7 @@ export async function getStudySessionDeck(
       term: card.term,
       definition: card.definition,
       hint: card.hint,
+      evidence: proofs.get(card.id),
       sm2: prog
         ? {
             easeFactor: prog.easeFactor,
@@ -161,7 +168,7 @@ export async function recordCardSm2Review(
     );
   }
 
-  const { cardId, rating } = parsed.data;
+  const { cardId, rating, eventId = crypto.randomUUID() } = parsed.data;
   const card = await db.flashcard.findUnique({
     where: { id: cardId },
     select: { id: true, setId: true },
@@ -174,35 +181,41 @@ export async function recordCardSm2Review(
   // Sunucu taraflı set okuma yetkisi denetimi (IDOR koruması)
   await assertSetReadAccess(card.setId, actor);
 
-  const [existingProgress, userRecord] = await Promise.all([
-    db.studyProgress.findUnique({
-      where: {
-        userId_cardId: {
-          userId: actor.id,
-          cardId,
-        },
-      },
-      select: {
-        easeFactor: true,
-        intervalDays: true,
-        repetitions: true,
-      },
-    }),
-    db.user.findUnique({
+  return db.$transaction(async (tx) => {
+    // Acquire the user's write lock before reading progress, including first reviews.
+    const userRecord = await tx.user.update({
       where: { id: actor.id },
+      data: { dailyStreak: { increment: 0 } },
       select: { dailyStreak: true, lastStudyAt: true },
-    }),
-  ]);
+    });
+    const prior = await tx.reviewEvent.findUnique({
+      where: { userId_eventId: { userId: actor.id, eventId } },
+    });
+    if (prior) {
+      if (prior.cardId !== cardId || prior.rating !== rating)
+        throw new AppError(409, "CONFLICT", "Tekrar kimliği farklı bir işlemde kullanılmış.");
+      return JSON.parse(prior.result) as typeof result;
+    }
+    const existingProgress = await tx.studyProgress.findUnique({
+      where: { userId_cardId: { userId: actor.id, cardId } },
+    });
+    const addReview = (day: string) =>
+      tx.reviewDay.upsert({
+        where: { userId_day: { userId: actor.id, day } },
+        create: { userId: actor.id, day, count: 1 },
+        update: { count: { increment: 1 } },
+      });
+    if (existingProgress && !existingProgress.countedInHistory)
+      await addReview(toUtcDateKey(existingProgress.updatedAt));
+    await addReview(toUtcDateKey(now));
+    const computed = calculateSm2(existingProgress, rating as Sm2Rating, now);
+    const nextStreak = computeNextDailyStreak(
+      userRecord?.dailyStreak ?? 0,
+      userRecord?.lastStudyAt ?? null,
+      now,
+    );
 
-  const computed = calculateSm2(existingProgress, rating as Sm2Rating, now);
-  const nextStreak = computeNextDailyStreak(
-    userRecord?.dailyStreak ?? 0,
-    userRecord?.lastStudyAt ?? null,
-    now,
-  );
-
-  const [savedProgress] = await db.$transaction([
-    db.studyProgress.upsert({
+    const savedProgress = await tx.studyProgress.upsert({
       where: {
         userId_cardId: {
           userId: actor.id,
@@ -212,6 +225,7 @@ export async function recordCardSm2Review(
       create: {
         userId: actor.id,
         cardId,
+        countedInHistory: true,
         easeFactor: computed.easeFactor,
         intervalDays: computed.intervalDays,
         repetitions: computed.repetitions,
@@ -219,6 +233,7 @@ export async function recordCardSm2Review(
         nextReviewAt: computed.nextReviewAt,
       },
       update: {
+        countedInHistory: true,
         easeFactor: computed.easeFactor,
         intervalDays: computed.intervalDays,
         repetitions: computed.repetitions,
@@ -233,28 +248,39 @@ export async function recordCardSm2Review(
         lastRating: true,
         nextReviewAt: true,
       },
-    }),
-    db.user.update({
+    });
+    await tx.user.update({
       where: { id: actor.id },
       data: {
         dailyStreak: nextStreak,
         lastStudyAt: now,
       },
       select: { id: true },
-    }),
-  ]);
+    });
 
-  return {
-    cardId: savedProgress.cardId,
-    setId: card.setId,
-    easeFactor: savedProgress.easeFactor,
-    intervalDays: savedProgress.intervalDays,
-    repetitions: savedProgress.repetitions,
-    lastRating: savedProgress.lastRating,
-    nextReviewAt: savedProgress.nextReviewAt.toISOString(),
-    intervalLabel: computed.intervalLabel,
-    dailyStreak: nextStreak,
-  };
+    const result = {
+      cardId: savedProgress.cardId,
+      setId: card.setId,
+      easeFactor: savedProgress.easeFactor,
+      intervalDays: savedProgress.intervalDays,
+      repetitions: savedProgress.repetitions,
+      lastRating: savedProgress.lastRating,
+      nextReviewAt: savedProgress.nextReviewAt.toISOString(),
+      intervalLabel: computed.intervalLabel,
+      dailyStreak: nextStreak,
+    };
+    await tx.reviewEvent.create({
+      data: {
+        eventId,
+        userId: actor.id,
+        cardId,
+        rating,
+        createdAt: now,
+        result: JSON.stringify(result),
+      },
+    });
+    return result;
+  });
 }
 
 export interface StudyHeatmapDay {
@@ -265,11 +291,13 @@ export interface StudyHeatmapDay {
 
 export interface Sm2MasteryBreakdown {
   learningCount: number; // intervalDays < 3
-  youngCount: number;    // 3 <= intervalDays < 21
-  matureCount: number;   // intervalDays >= 21
+  youngCount: number; // 3 <= intervalDays < 21
+  matureCount: number; // intervalDays >= 21
 }
 
 export interface StudyDashboardStats {
+  nextSet: { id: string; title: string; due: boolean } | null;
+  reviewsToday: number;
   dueTodayCount: number;
   reviewedTotalCount: number;
   dailyStreak: number;
@@ -305,6 +333,8 @@ export async function getStudyDashboardStats(
       return { date: toUtcDateKey(day), count: 0, level: 0 };
     });
     return {
+      nextSet: null,
+      reviewsToday: 0,
       dueTodayCount: 0,
       reviewedTotalCount: 0,
       dailyStreak: 0,
@@ -314,40 +344,65 @@ export async function getStudyDashboardStats(
     };
   }
 
-  const [dueTodayCount, userRecord, allProgress, recentTests, recentGames, recentStudio] =
-    await Promise.all([
-      db.studyProgress.count({
-        where: {
-          userId: actor.id,
-          nextReviewAt: { lte: now },
-        },
-      }),
-      db.user.findUnique({
-        where: { id: actor.id },
-        select: { dailyStreak: true },
-      }),
-      db.studyProgress.findMany({
-        where: { userId: actor.id },
-        select: { intervalDays: true, updatedAt: true },
-      }),
-      db.testAttempt.findMany({
-        where: { userId: actor.id, createdAt: { gte: startWindow } },
-        select: { createdAt: true },
-      }),
-      db.gameScore.findMany({
-        where: { userId: actor.id, createdAt: { gte: startWindow } },
-        select: { createdAt: true },
-      }),
-      db.studioArtifact.findMany({
-        where: { userId: actor.id, createdAt: { gte: startWindow } },
-        select: { createdAt: true },
-      }),
-    ]);
+  const accessible = {
+    OR: [
+      { ownerId: actor.id },
+      { visibility: "PUBLIC" },
+      { visibility: "CLASS_ONLY", classGroup: { members: { some: { userId: actor.id } } } },
+    ],
+  };
+  const due = { userId: actor.id, nextReviewAt: { lte: now }, card: { studySet: accessible } };
+  const [
+    firstDue,
+    latest,
+    dueTodayCount,
+    userRecord,
+    allProgress,
+    reviewDays,
+    recentTests,
+    recentGames,
+    recentStudio,
+  ] = await Promise.all([
+    db.studyProgress.findFirst({
+      where: due,
+      orderBy: { nextReviewAt: "asc" },
+      select: { card: { select: { studySet: { select: { id: true, title: true } } } } },
+    }),
+    db.studySet.findFirst({
+      where: { ownerId: actor.id, cards: { some: {} } },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, title: true },
+    }),
+    db.studyProgress.count({ where: due }),
+    db.user.findUnique({
+      where: { id: actor.id },
+      select: { dailyStreak: true },
+    }),
+    db.studyProgress.findMany({
+      where: { userId: actor.id },
+      select: { intervalDays: true, updatedAt: true, countedInHistory: true },
+    }),
+    db.reviewDay.findMany({
+      where: { userId: actor.id, day: { gte: toUtcDateKey(startWindow), lte: toUtcDateKey(now) } },
+    }),
+    db.testAttempt.findMany({
+      where: { userId: actor.id, createdAt: { gte: startWindow } },
+      select: { createdAt: true },
+    }),
+    db.gameScore.findMany({
+      where: { userId: actor.id, createdAt: { gte: startWindow } },
+      select: { createdAt: true },
+    }),
+    db.studioArtifact.findMany({
+      where: { userId: actor.id, createdAt: { gte: startWindow } },
+      select: { createdAt: true },
+    }),
+  ]);
 
   let learningCount = 0;
   let youngCount = 0;
   let matureCount = 0;
-  const countsByDay = new Map<string, number>();
+  const countsByDay = new Map<string, number>(reviewDays.map((r) => [r.day, r.count]));
 
   const bumpDay = (dt: Date) => {
     if (dt.getTime() < startWindow.getTime()) return;
@@ -359,7 +414,7 @@ export async function getStudyDashboardStats(
     if (p.intervalDays >= 21) matureCount += 1;
     else if (p.intervalDays >= 3) youngCount += 1;
     else learningCount += 1;
-    bumpDay(p.updatedAt);
+    if (!p.countedInHistory) bumpDay(p.updatedAt);
   }
   for (const t of recentTests) bumpDay(t.createdAt);
   for (const g of recentGames) bumpDay(g.createdAt);
@@ -379,6 +434,12 @@ export async function getStudyDashboardStats(
   });
 
   return {
+    nextSet: firstDue
+      ? { ...firstDue.card.studySet, due: true }
+      : latest
+        ? { ...latest, due: false }
+        : null,
+    reviewsToday: reviewDays.find((r) => r.day === toUtcDateKey(now))?.count ?? 0,
     dueTodayCount,
     reviewedTotalCount: allProgress.length,
     dailyStreak: userRecord?.dailyStreak ?? 0,
@@ -387,4 +448,3 @@ export async function getStudyDashboardStats(
     mastery: { learningCount, youngCount, matureCount },
   };
 }
-

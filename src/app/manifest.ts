@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "LORN — Yapay Zekâ Destekli Öğrenme ve Kaynak Sentez Platformu",
-    short_name: "LORN",
+    name: "LORN V3 — Yapay Zekâ Destekli Öğrenme ve Kaynak Sentez Platformu",
+    short_name: "LORN V3",
     description:
       "Quizlet aktif hatırlama ve SM-2 aralıklı tekrar ekosistemi ile Google NotebookLM kaynak atıflı PDF sentez stüdyosu.",
     start_url: "/library",

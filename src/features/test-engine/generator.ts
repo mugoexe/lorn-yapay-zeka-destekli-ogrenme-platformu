@@ -48,6 +48,8 @@ export interface GradedQuestionDetail {
   userAnswer: string;
   dontKnow: boolean;
   isCorrect: boolean;
+  blank?: boolean;
+  uncertain?: boolean;
 }
 
 export interface GradedTestSummary {
@@ -147,9 +149,9 @@ export function generateTestQuestions(
 
     if (qType === "TRUE_FALSE") {
       const canMakeFalse = otherAnswers.length > 0;
-      const shouldBeTrue = !canMakeFalse || idx % 2 === 0;
+      const shouldBeTrue = !canMakeFalse || rng() < 0.5;
       const distractor = canMakeFalse
-        ? shuffleArray(otherAnswers, rng)[0] ?? correctAnswer
+        ? (shuffleArray(otherAnswers, rng)[0] ?? correctAnswer)
         : correctAnswer;
       const pairedCandidate = shouldBeTrue ? correctAnswer : distractor;
       const actualTrue =
@@ -196,7 +198,9 @@ export function generateTestQuestions(
         0,
         Math.max(0, 4 - poolFromMatching.length),
       );
-      const uniquePool = Array.from(new Set([correctAnswer, ...poolFromMatching, ...extraFromDeck]));
+      const uniquePool = Array.from(
+        new Set([correctAnswer, ...poolFromMatching, ...extraFromDeck]),
+      );
       return {
         id: `q-${idx + 1}-${card.id}`,
         index: idx + 1,
@@ -256,15 +260,14 @@ export function gradeTestSubmission(
             : q.correctAnswer,
         userAnswer: "",
         dontKnow: true,
+        blank: !resp?.dontKnow,
         isCorrect: false,
       };
     }
 
     const rawAnswer = resp!.answer.trim();
-    const isCorrect =
-      q.type === "WRITTEN"
-        ? evaluateWrittenAnswer(rawAnswer, q.correctAnswer).correct
-        : rawAnswer === q.correctAnswer;
+    const written = q.type === "WRITTEN" ? evaluateWrittenAnswer(rawAnswer, q.correctAnswer) : null;
+    const isCorrect = written ? written.correct : rawAnswer === q.correctAnswer.trim();
 
     if (isCorrect) {
       correctCount += 1;
@@ -280,13 +283,9 @@ export function gradeTestSubmission(
         q.type === "TRUE_FALSE"
           ? `${q.pairedCandidate ?? ""} (${q.correctAnswer === "TRUE" ? "Doğru" : "Yanlış"})`
           : q.correctAnswer,
-      userAnswer:
-        q.type === "TRUE_FALSE"
-          ? rawAnswer === "TRUE"
-            ? "Doğru"
-            : "Yanlış"
-          : rawAnswer,
+      userAnswer: q.type === "TRUE_FALSE" ? (rawAnswer === "TRUE" ? "Doğru" : "Yanlış") : rawAnswer,
       dontKnow: false,
+      uncertain: written?.matchKind === "semantic_tokens" || written?.matchKind === "typo_tolerant",
       isCorrect,
     };
   });
@@ -306,4 +305,3 @@ export function gradeTestSubmission(
     details,
   };
 }
-

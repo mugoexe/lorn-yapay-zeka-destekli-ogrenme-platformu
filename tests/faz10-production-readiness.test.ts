@@ -62,12 +62,9 @@ describe("Faz 10 — Standalone Üretim Yapılandırması, PostgreSQL 16 Şemas�
     expect(validated.AI_PROVIDER).toBe("gemini");
   });
 
-  it("10.2 — PostgreSQL 16 üretim Prisma şeması tüm 17 modeli SQLite şemasıyla birebir korur", () => {
+  it("10.2 — PostgreSQL 16 üretim Prisma şeması tüm 22 modeli SQLite şemasıyla birebir korur", () => {
     const sqliteSchema = fs.readFileSync(path.join(root, "prisma", "schema.prisma"), "utf8");
-    const pgSchema = fs.readFileSync(
-      path.join(root, "prisma", "schema.postgresql.prisma"),
-      "utf8",
-    );
+    const pgSchema = fs.readFileSync(path.join(root, "prisma", "schema.postgresql.prisma"), "utf8");
 
     expect(pgSchema).toContain('provider = "postgresql"');
     const sqliteModels = Array.from(sqliteSchema.matchAll(/^model\s+(\w+)\s+\{/gm)).map(
@@ -75,7 +72,7 @@ describe("Faz 10 — Standalone Üretim Yapılandırması, PostgreSQL 16 Şemas�
     );
     const pgModels = Array.from(pgSchema.matchAll(/^model\s+(\w+)\s+\{/gm)).map((m) => m[1]);
     expect(pgModels).toEqual(sqliteModels);
-    expect(pgModels.length).toBe(17);
+    expect(pgModels.length).toBe(22);
   });
 
   it("10.3 & 10.4 — Non-root Dockerfile, Caddy SSL, docker-compose.prod.yml, CI workflow ve özel 404/500 ekranları eksiksizdir", () => {
@@ -116,4 +113,3 @@ describe("Faz 10 — Standalone Üretim Yapılandırması, PostgreSQL 16 Şemas�
     expect(trackedFiles).not.toContain(".env.production");
   });
 });
-
