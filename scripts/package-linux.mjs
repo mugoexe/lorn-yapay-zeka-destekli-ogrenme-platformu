@@ -3,7 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import tauri from "../desktop/tauri.cjs";
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 if (process.platform !== "linux" || process.arch !== "x64") throw Error("Linux x86_64 gerekli.");
 const { version } = JSON.parse(fs.readFileSync("package.json"));
@@ -57,12 +57,13 @@ try {
   }
   deps("prisma");
   copy(process.execPath, "bin/node");
-  copy(path.dirname(process.env.LORN_CHROME ?? chromium.executablePath()), "browser");
+  copy(tauri.windowBinary(process.cwd()), "bin/lorn-desktop");
   fs.writeFileSync(
     root + "/release.json",
     JSON.stringify({
       version,
       platform: "linux-x64",
+      shell: "tauri",
       build: fs.readFileSync(".next/BUILD_ID", "utf8"),
     }),
   );

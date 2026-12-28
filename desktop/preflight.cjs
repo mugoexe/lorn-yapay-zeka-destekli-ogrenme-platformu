@@ -2,7 +2,7 @@
 const path = require("node:path"),
   fs = require("node:fs"),
   net = require("node:net");
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const { preparePersistentUserData, syncStandaloneAssets } = require("./runtime.cjs");
 const root = path.resolve(__dirname, "..");
 const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "lorn-check-"));
@@ -12,7 +12,7 @@ async function test() {
     const { dbPath, authSecret, storageDir } = preparePersistentUserData(root, dir);
     const { standaloneDir, serverEntry } = syncStandaloneAssets(root);
     if (fs.existsSync(path.join(root, "release.json")))
-      execFileSync(path.join(root, "browser/chrome"), ["--version"], { timeout: 7000 });
+      require("./tauri.cjs").tauriCommand(root);
     const port = await new Promise((resolve, reject) => {
       const s = net.createServer();
       s.on("error", reject);

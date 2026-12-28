@@ -56,7 +56,7 @@ describe("Masaüstü Kalıcı Veri Çekirdeği, Atomik Yedekleme ve Yetki Sını
     try {
       process.env.LORN_USER_DATA_DIR = tempDataDir;
       const adminStatus = await getDesktopManagerStatus(admin);
-      expect(adminStatus.version).toBe("3.2.0");
+      expect(adminStatus.version).toBe("3.3.0");
       expect(adminStatus.isDesktopMode).toBe(false);
 
       // Masaüstü yönetimi de rol denetimi gerektirir.

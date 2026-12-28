@@ -1,186 +1,145 @@
 #!/usr/bin/env node
-// ============================================================================
-// LORN V3 — Evrensel Masaüstü Uygulama Başlatıcısı (Linux / KDE / GNOME)
-// 1. Electron mevcutsa doğrudan Electron kabuğunu (desktop/main.cjs) çalıştırır.
-// 2. Electron kurulu değilse gömülü LORN motorunu ~/.local/share/LORN kalıcı
-//    verisiyle ayağa kaldırır ve adres çubuksuz yerel uygulama penceresi açar;
-//    pencere kapandığında arka plan motorunu temizce kapatır.
-// ============================================================================
-
+// Node owns the local server. Tauri owns the windows and the WebKit cookie store.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
-import os from "node:os";
 import path from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import runtime from "./runtime.cjs";
+import snapshots from "./snapshots.cjs";
+import { warmSearch } from "./warmup.mjs";
+import tauri from "./tauri.cjs";
 
-const require = createRequire(import.meta.url);
-const {
-  resolveLornUserDataDir,
-  preparePersistentUserData,
-  sanitizeInternalRoute,
-  syncStandaloneAssets,
-} = require("./runtime.cjs");
+const root = fileURLToPath(new URL("../", import.meta.url));
+const packaged = fs.existsSync(path.join(root, "release.json"));
+const data = runtime.resolveLornUserDataDir();
+const profile = path.join(data, "tauri-profile");
+const portFile = path.join(data, "active-desktop.port");
+const socket = path.join(data, "window.sock");
+const arg = process.argv.find((a) => a.startsWith("--route="));
+const route = runtime.sanitizeInternalRoute(arg?.slice(8) || "/library");
+let server,
+  model,
+  windowProcess,
+  controller,
+  port,
+  stopping = false;
+const pending = [];
+const background = new AbortController();
 
-const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(scriptDir, "..");
-
-const routeArg = process.argv.find((a) => a.startsWith("--route="));
-const startRoute = sanitizeInternalRoute(routeArg ? routeArg.slice("--route=".length) : "/library");
-
-function findElectronBinary() {
-  const localElectron = path.join(rootDir, "node_modules", ".bin", "electron");
-  if (fs.existsSync(localElectron)) return localElectron;
-  for (const dir of (process.env.PATH || "").split(path.delimiter)) {
-    const candidate = path.join(dir, "electron");
-    if (fs.existsSync(candidate)) return candidate;
+async function forwardToWindow() {
+  const client = net.createConnection(socket);
+  try {
+    await once(client, "connect");
+    client.end(arg ? route : "focus");
+    return true;
+  } catch (e) {
+    if (!["ENOENT", "ECONNREFUSED"].includes(e.code)) throw e;
+    if (e.code === "ECONNREFUSED" && fs.lstatSync(socket, { throwIfNoEntry: false })?.isSocket())
+      fs.unlinkSync(socket);
+    return false;
+  } finally {
+    client.destroySoon();
   }
-  return null;
 }
-
-function findChromelessWindowBinary() {
-  const candidates = [
-    path.join(rootDir, "browser", "chrome"),
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/brave-browser",
-    "/usr/bin/microsoft-edge",
-  ];
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
-
-  // Yerel Playwright Chromium çalışma zamanı (ek indirme gerektirmeden yerel pencere açar)
-  const pwCache = path.join(os.homedir(), ".cache", "ms-playwright");
-  if (fs.existsSync(pwCache)) {
-    const dirs = fs
-      .readdirSync(pwCache)
-      .filter((d) => d.startsWith("chromium-"))
-      .sort()
-      .reverse();
-    for (const d of dirs) {
-      for (const sub of ["chrome-linux64/chrome", "chrome-linux/chrome"]) {
-        const bin = path.join(pwCache, d, sub);
-        if (fs.existsSync(bin)) return bin;
-      }
-    }
-  }
-  return null;
+function send(command) {
+  if (windowProcess?.stdin.writable) windowProcess.stdin.write(command + "\n");
+  else if (!stopping && pending.length < 10) pending.push(command);
 }
-
-function isPortListening(port) {
-  return new Promise((resolve) => {
-    const sock = net.createConnection({ host: "127.0.0.1", port });
-    sock.once("connect", () => {
-      sock.destroy();
-      resolve(true);
+async function listen() {
+  controller = net.createServer((client) => {
+    client.setTimeout(2000, () => client.destroy());
+    let text = "";
+    client.on("error", () => client.destroy());
+    client.on("data", (data) => {
+      text += data;
+      if (text.length > 1024) client.destroy();
     });
-    sock.once("error", () => resolve(false));
+    client.on("end", () => {
+      if (text && text.length <= 1024)
+        send(text === "focus" ? text : runtime.sanitizeInternalRoute(text));
+    });
   });
+  controller.listen(socket);
+  await once(controller, "listening");
+  fs.chmodSync(socket, 0o600);
 }
-
-function findFreePort(preferred = 3300) {
-  return new Promise((resolve, reject) => {
-    const tryPort = (p) => {
-      const srv = net.createServer();
-      srv.listen(p, "127.0.0.1", () => {
-        const addr = srv.address();
-        const chosen = typeof addr === "object" && addr ? addr.port : 3300;
-        srv.close(() => resolve(chosen));
-      });
-      srv.on("error", (err) => {
-        if (p !== 0) tryPort(0);
-        else reject(err);
-      });
-    };
-    tryPort(preferred);
-  });
-}
-
-async function waitForLornHealth(baseUrl, retries = 50) {
-  for (let i = 0; i < retries; i += 1) {
-    try {
-      const res = await fetch(`${baseUrl}/api/health`, {
-        signal: AbortSignal.timeout(800),
-      });
-      if (res.ok && (await res.json()).service === "lorn-learning-platform") return true;
-    } catch {
-      // Bekle
-    }
-    await new Promise((r) => setTimeout(r, 180));
+async function freePort(preferred) {
+  const probe = net.createServer();
+  probe.listen(preferred, "127.0.0.1");
+  try {
+    await once(probe, "listening");
+  } catch (error) {
+    if (preferred && error.code === "EADDRINUSE") return freePort(0);
+    throw error;
   }
-  return false;
+  const number = probe.address().port;
+  await new Promise((resolve) => probe.close(resolve));
+  return number;
 }
-
+async function healthy(number) {
+  if (!Number.isInteger(number) || number < 1024 || number > 65535) return false;
+  try {
+    const res = await fetch("http://127.0.0.1:" + number + "/api/health", {
+      signal: AbortSignal.timeout(650),
+      redirect: "error",
+    });
+    const json = await res.json();
+    return res.ok && json.service === "lorn-learning-platform" && json.database === "connected";
+  } catch {
+    return false;
+  }
+}
+async function shutdown(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  background.abort();
+  const active = [windowProcess, server, model].filter(
+    (p) => p?.pid && p.exitCode === null && p.signalCode === null,
+  );
+  const wait = active.map((p) => once(p, "exit").catch(() => {}));
+  for (const child of active) {
+    if (child === windowProcess && child.stdin.writable) child.stdin.end("quit\n");
+    else child.kill("SIGTERM");
+  }
+  const timer = setTimeout(() => {
+    for (const child of active) if (child.exitCode === null) child.kill("SIGKILL");
+  }, 4000);
+  await Promise.allSettled(wait);
+  clearTimeout(timer);
+  if (port && fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8") === String(port))
+    fs.unlinkSync(portFile);
+  if (controller?.listening) controller.close();
+  process.exit(code);
+}
+function failed(err) {
+  console.error("[LORN]", err.message);
+  void shutdown(1);
+}
 async function main() {
-  // 1. Electron mevcutsa doğrudan Electron üzerinden başlat
-  const packaged = fs.existsSync(path.join(rootDir, "release.json"));
-  const electronBin = packaged ? null : findElectronBinary();
-  if (electronBin) {
-    const child = spawn(electronBin, [path.join(rootDir, "desktop", "main.cjs")], {
-      cwd: rootDir,
-      env: { ...process.env, LORN_START_ROUTE: startRoute },
-      stdio: "inherit",
-    });
-    child.on("exit", (code) => process.exit(code ?? 0));
-    return;
-  }
-
-  // 2. Zaten çalışan bir LORN masaüstü örneği varsa yeni sekme değil doğrudan penceresini aç
-  const dataDir = resolveLornUserDataDir();
-  const windowProfileDir = path.join(dataDir, "window-profile");
-  fs.mkdirSync(windowProfileDir, { recursive: true });
-
-  const lockPortFile = path.join(dataDir, "active-desktop.port");
-  if (fs.existsSync(lockPortFile)) {
-    const existingPort = Number(fs.readFileSync(lockPortFile, "utf8").trim());
-    if (
-      Number.isInteger(existingPort) &&
-      existingPort > 0 &&
-      existingPort < 65536 &&
-      (await isPortListening(existingPort)) &&
-      (await waitForLornHealth(`http://127.0.0.1:${existingPort}`, 2))
-    ) {
-      const existingUrl = `http://127.0.0.1:${existingPort}${startRoute}`;
-      const chromeBin = findChromelessWindowBinary();
-      if (chromeBin) {
-        spawn(
-          chromeBin,
-          [
-            `--app=${existingUrl}`,
-            "--class=lorn-desktop",
-            `--user-data-dir=${windowProfileDir}`,
-            "--no-first-run",
-            "--no-default-browser-check",
-          ],
-          { detached: true, stdio: "ignore" },
-        ).unref();
-      } else {
-        spawn("xdg-open", [existingUrl], { detached: true, stdio: "ignore" }).unref();
-      }
-      return;
-    }
-  }
-
-  // 3. Gömülü LORN sunucusunu kalıcı ~/.local/share/LORN verisiyle başlat
-  require("./snapshots.cjs").applyRestore(dataDir);
-  const persistent = preparePersistentUserData(rootDir);
-  let { standaloneDir, serverEntry } = syncStandaloneAssets(rootDir);
-  const port = await findFreePort(3300);
-  const baseUrl = `http://127.0.0.1:${port}`;
-  fs.writeFileSync(lockPortFile, String(port));
-
-  let ollamaProc = null;
+  fs.mkdirSync(profile, { recursive: true, mode: 0o700 });
+  if (await forwardToWindow()) return;
+  await listen();
+  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => void shutdown());
+  if (fs.existsSync(portFile) && (await healthy(Number(fs.readFileSync(portFile, "utf8")))))
+    throw Error("Önce çalışan eski LORN sürümünü kapatın.");
+  const shell = tauri.tauriCommand(root);
+  snapshots.applyRestore(data);
+  let persistent = runtime.preparePersistentUserData(root);
+  port = await freePort(3300);
+  const base = "http://127.0.0.1:" + port;
   if ((process.env.LORN_NOTEBOOK_AI ?? persistent.dotEnv.LORN_NOTEBOOK_AI) === "1") {
     try {
-      await fetch("http://127.0.0.1:11439/api/version", {
-        signal: AbortSignal.timeout(1000),
+      const r = await fetch("http://127.0.0.1:11439/api/version", {
+        signal: AbortSignal.timeout(1200),
+        redirect: "error",
       });
+      if (!r.ok) console.warn("[LORN] Ollama kullanılamıyor.");
     } catch {
-      ollamaProc = spawn("ollama", ["serve"], {
+      model = spawn("ollama", ["serve"], {
+        stdio: "ignore",
         env: {
           ...process.env,
           OLLAMA_HOST: "127.0.0.1:11439",
@@ -188,109 +147,78 @@ async function main() {
           OLLAMA_NUM_PARALLEL: "1",
           OLLAMA_MAX_LOADED_MODELS: "2",
         },
-        stdio: "ignore",
       });
-      ollamaProc.on("error", () => {
-        ollamaProc = null;
+      model.on("error", () => {
+        console.warn("[LORN] Yerel model başlatılamadı.");
+        model = null;
       });
     }
+    // Do not delay the window or database readiness while Ollama is loading.
+    const start = Date.now();
+    void warmSearch(background.signal).then((ready) => {
+      if (!stopping)
+        console.log(
+          "[LORN] Anlamsal arama",
+          ready ? "hazır" : "ön yükleme yapılamadı",
+          Date.now() - start,
+          "ms",
+        );
+    });
   }
-
-  let winProc;
-  let shuttingDown = false;
-  let serverProc = null;
-
-  const startServerProcess = () => {
-    serverProc = spawn(process.execPath, [serverEntry], {
+  async function startServer() {
+    const { standaloneDir, serverEntry } = runtime.syncStandaloneAssets(root);
+    const child = (server = spawn(process.execPath, [serverEntry], {
       cwd: standaloneDir,
+      stdio: "inherit",
       env: {
         ...persistent.dotEnv,
         ...process.env,
         NODE_ENV: "production",
         LORN_DESKTOP_MODE: "1",
         LORN_PACKAGED: packaged ? "1" : "0",
-        LORN_APP_ROOT: rootDir,
-        LORN_USER_DATA_DIR: persistent.userDataDir,
+        LORN_APP_ROOT: root,
+        LORN_USER_DATA_DIR: data,
         LORN_STORAGE_ROOT: persistent.storageDir,
         HOSTNAME: "127.0.0.1",
         PORT: String(port),
-        NEXT_PUBLIC_APP_URL: baseUrl,
-        DATABASE_URL: `file:${persistent.dbPath}`,
+        NEXT_PUBLIC_APP_URL: base,
+        DATABASE_URL: "file:" + persistent.dbPath,
         AUTH_SECRET: persistent.authSecret,
         AI_PROVIDER: process.env.AI_PROVIDER || persistent.dotEnv.AI_PROVIDER || "local",
       },
-      stdio: "inherit",
+    }));
+    child.on("error", failed);
+    child.once("exit", (code) => {
+      if (stopping) return;
+      if (code === 75 && !packaged) {
+        try {
+          persistent = runtime.preparePersistentUserData(root);
+          void startServer().catch(failed);
+        } catch (e) {
+          failed(e);
+        }
+      } else failed(Error("Yerel sunucu durdu."));
     });
-
-    // Uygulama içinden upgrade yapıldığında (exit code 75) sunucuyu sıcak yeniden başlat
-    serverProc.on("exit", (code) => {
-      if (!shuttingDown && code === 75) {
-        ({ standaloneDir, serverEntry } = syncStandaloneAssets(rootDir));
-        preparePersistentUserData(rootDir);
-        startServerProcess();
+    for (let i = 0; i < 80; i++) {
+      if (stopping || server !== child) return;
+      if (await healthy(port)) {
+        fs.writeFileSync(portFile, String(port), { mode: 0o600 });
+        return;
       }
-    });
-  };
-
-  startServerProcess();
-  const ready = await waitForLornHealth(baseUrl);
-  if (!ready) {
-    console.error("[LORN] Yerel uygulama motoru başlatılamadı.");
-    serverProc?.kill("SIGTERM");
-    ollamaProc?.kill("SIGTERM");
-    fs.rmSync(lockPortFile, { force: true });
-    process.exit(1);
+      await delay(150);
+    }
+    throw Error("Yerel sunucu zamanında hazır olmadı.");
   }
-
-  const cleanupAndExit = () => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    const children = [winProc, serverProc, ollamaProc].filter(
-      (child) => child?.pid && child.exitCode === null && child.signalCode === null,
-    );
-    const done = () => {
-      if (fs.existsSync(lockPortFile) && fs.readFileSync(lockPortFile, "utf8") === String(port))
-        fs.unlinkSync(lockPortFile);
-      process.exit(0);
-    };
-    const stops = children.map(
-      (child) =>
-        new Promise((resolve) => {
-          child.once("exit", resolve);
-          child.kill("SIGTERM");
-        }),
-    );
-    Promise.all(stops).then(done);
-    setTimeout(done, 5000).unref();
-  };
-
-  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    process.on(sig, cleanupAndExit);
-  }
-
-  const targetUrl = `${baseUrl}${startRoute}`;
-  const chromeBin = findChromelessWindowBinary();
-  if (chromeBin) {
-    winProc = spawn(
-      chromeBin,
-      [
-        `--app=${targetUrl}`,
-        "--class=lorn-desktop",
-        `--user-data-dir=${windowProfileDir}`,
-        "--window-size=1440,920",
-        "--no-first-run",
-        "--no-default-browser-check",
-      ],
-      { stdio: "ignore" },
-    );
-    winProc.on("exit", cleanupAndExit);
-    winProc.on("error", cleanupAndExit);
-  } else {
-    spawn("xdg-open", [targetUrl], { stdio: "ignore" });
-  }
+  await startServer();
+  if (stopping) return;
+  windowProcess = spawn(shell.file, [...shell.args, base + route, profile], {
+    stdio: ["pipe", "inherit", "inherit"],
+  });
+  windowProcess.on("error", failed);
+  windowProcess.stdin.on("error", (e) => {
+    if (!stopping) failed(e);
+  });
+  windowProcess.once("exit", (code) => void shutdown(code ?? 1));
+  pending.splice(0).forEach(send);
 }
-
-main().catch((err) => {
-  console.error("[LORN Masaüstü Hatası]", err);
-  process.exit(1);
-});
+main().catch(failed);

@@ -41,6 +41,7 @@ if (isUninstall) {
 
 // 1. Kalıcı veri dizinini (~/.local/share/LORN) hazırla ve mevcut verileri taşı
 const packaged = process.argv.includes("--packaged");
+require("../desktop/tauri.cjs").tauriCommand(rootDir);
 const persistent = packaged
   ? { userDataDir: path.join(xdgData, "LORN") }
   : preparePersistentUserData(rootDir);

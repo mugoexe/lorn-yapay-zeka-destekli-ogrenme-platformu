@@ -6,6 +6,8 @@ const nextConfig = {
   outputFileTracingExcludes: {
     "/*": [
       ".git/**",
+      "src-tauri/**",
+      "dist/**",
       ".env*",
       "storage/**",
       "prisma/*.db*",

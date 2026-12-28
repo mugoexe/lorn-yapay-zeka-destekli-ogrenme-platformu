@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
-const archive = path.resolve(process.argv[2] || "dist/LORN-3.2.0-linux-x64.run");
+const archive = path.resolve(process.argv[2] || "dist/LORN-3.3.0-linux-x64.run");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lorn-package-"));
 const data = path.join(dir, ".local/share/LORN");
 const env = {
@@ -32,12 +32,16 @@ const readCount = () => {
 };
 let proc, browser;
 async function start() {
-  proc = spawn(binary, [], { cwd: dir, env, stdio: ["ignore", "ignore", "inherit"] });
+  let ready = false;
+  proc = spawn(binary, [], { cwd: dir, env, stdio: ["ignore", "pipe", "inherit"] });
+  proc.stdout.on("data", (chunk) => {
+    if (chunk.toString().includes("LORN_WINDOW_READY")) ready = true;
+  });
   for (let i = 0; i < 100; i++) {
     await wait(200);
     if (proc.exitCode !== null) throw Error("Paket beklenmedik şekilde kapandı.");
     const lock = path.join(data, "active-desktop.port");
-    if (!fs.existsSync(lock)) continue;
+    if (!ready || !fs.existsSync(lock)) continue;
     const baseURL = "http://127.0.0.1:" + fs.readFileSync(lock, "utf8");
     if (
       !(await fetch(baseURL + "/api/health")
@@ -45,7 +49,10 @@ async function start() {
         .catch(() => false))
     )
       continue;
-    browser = await chromium.launch({ executablePath: path.join(current, "browser/chrome") });
+    assert(fs.existsSync(path.join(data, "tauri-profile")));
+    console.log("OK · Tauri sayfa yükledi");
+    // Playwright is only a test client for the same isolated local backend.
+    browser = await chromium.launch();
     const p = await browser.newPage({ baseURL });
     p.setDefaultTimeout(10000);
     return p;
@@ -65,9 +72,10 @@ async function stop() {
 }
 try {
   run("bash", [archive]);
-  assert.equal(run(binary, ["version"]).trim(), "3.2.0");
+  assert.equal(run(binary, ["version"]).trim(), "3.3.0");
   run("desktop-file-validate", [path.dirname(data) + "/applications/lorn.desktop"]);
   for (const file of [
+    "browser",
     ".env",
     ".git",
     "storage",
@@ -76,6 +84,8 @@ try {
     ".next/standalone/storage",
   ])
     assert(!fs.existsSync(current + "/" + file));
+  assert(fs.existsSync(path.join(current, "bin/lorn-desktop")));
+  assert.equal(JSON.parse(fs.readFileSync(current + "/release.json", "utf8")).shell, "tauri");
   console.log("OK · Temiz kurulum, paket sınırları ve kısayol");
   let page = await start();
   const email = "device-owner@lorn.test";

@@ -358,7 +358,7 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
     expect(stats.heatmapDays[83]?.count).toBeGreaterThanOrEqual(3);
   });
 
-  it("Kurulabilir PWA Manifest, Service Worker oto-güncelleme, Electron masaüstü kabuğu ve MIT açık kaynak dosyaları eksiksizdir", () => {
+  it("Kurulabilir PWA Manifest, Service Worker oto-güncelleme, Tauri masaüstü kabuğu ve MIT açık kaynak dosyaları eksiksizdir", () => {
     const webManifest = manifest();
     expect(webManifest.short_name).toBe("LORN V3");
     expect(webManifest.display).toBe("standalone");
@@ -369,7 +369,8 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
     for (const relPath of [
       "public/sw.js",
       "public/icons/lorn-icon.svg",
-      "desktop/main.cjs",
+      "src-tauri/src/main.rs",
+      "src-tauri/tauri.conf.json",
       "LICENSE",
       "CONTRIBUTING.md",
       "src/components/layout/theme-switcher.tsx",

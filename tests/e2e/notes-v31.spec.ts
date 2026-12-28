@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("LORN v3.2.0 — Blok Not Çalışma Alanı, Kaynak Defteri Köprüsü ve Duyarlılık", () => {
+test.describe("LORN v3.3.0 — Blok Not Çalışma Alanı, Kaynak Defteri Köprüsü ve Duyarlılık", () => {
   test("v3.1.1 — Mühendislik Şablonu (MathML + Mermaid SVG + Toggle + Kanban) ve Gömülü Bilgi Kartı Seti", async ({
     page,
   }) => {
@@ -188,7 +188,7 @@ test.describe("LORN v3.2.0 — Blok Not Çalışma Alanı, Kaynak Defteri Köpr�
     await page.locator("form").getByRole("button", { name: "Giriş Yap" }).click();
     await expect(page).toHaveURL(/\/library/);
 
-    // /settings üzerinde Masaüstü Uygulaması, Yedekleme & Güncelleme Merkezi (v3.2.0) kartının sorunsuz yüklendiğini doğrula
+    // /settings üzerinde Masaüstü Uygulaması, Yedekleme & Güncelleme Merkezi (v3.3.0) kartının sorunsuz yüklendiğini doğrula
     await page.goto("/settings");
     await expect(
       page.getByRole("heading", { name: "Profil Ayarları ve KVKK Veri Hakları" }),
@@ -198,7 +198,7 @@ test.describe("LORN v3.2.0 — Blok Not Çalışma Alanı, Kaynak Defteri Köpr�
         name: /Masaüstü Uygulaması, Yedekleme & Güncelleme Merkezi/,
       }),
     ).toBeVisible();
-    await expect(page.getByText("v3.2.0")).toBeVisible();
+    await expect(page.getByText("v3.3.0")).toBeVisible();
 
     const viewports = [
       { width: 390, height: 844, label: "mobil-390x844" },

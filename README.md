@@ -5,13 +5,13 @@
 
 ---
 
-# LORN V3 `3.2.0`
+# LORN V3 `3.3.0`
 ### Yapay Zekâ Destekli Açık Kaynak Öğrenme, Yerel Blok Notları ve Kanıt Doğrulamalı Kaynak Sentez Platformu
 
 *Quizlet Aktif Öğrenme Ekosistemi, Google NotebookLM Kaynak Sentez Stüdyosu ve Notion Tarzı Yerel Blok Çalışma Alanını Tek Masaüstü Uygulamasında Birleştiren Açık Kaynak Eğitim Platformu*
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-mugoexe%2Florn--yapay--zeka--destekli--ogrenme--platformu-4255FF?style=for-the-badge&logo=github)](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu)
-[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.2.0-38BDF8?style=for-the-badge)](./V3.2.0-KURULUM-VE-TEST.md)
+[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.3.0-38BDF8?style=for-the-badge)](./V3.3.0-TAURI.md)
 [![Alfa Raporları](https://img.shields.io/badge/Deney%20Raporlar%C4%B1-Alfa%201..17-A855F7?style=for-the-badge)](./docs/alfa-raporlari/README.md)
 [![Lisans](https://img.shields.io/badge/Lisans-MIT-18AE79?style=for-the-badge)](./LICENSE)
 [![Proje Makalesi](https://img.shields.io/badge/Dok%C3%BCman-PROJE__MAKALESI.md-18AE79?style=for-the-badge)](./PROJE_MAKALESI.md)
@@ -19,6 +19,10 @@
 
 </div>
 
+> **[LORN V3.3.0’ı indir · Linux x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/LORN-3.3.0-linux-x64.run)** · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/SHA256SUMS) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.3.0)
+>
+> **[V3.3.0 Tauri kurulumu ve V3.2.0’dan geçiş](./V3.3.0-TAURI.md)**
+>
 > **[Resimli kullanım rehberi](./docs/KULLANIM_REHBERI.md)** · İlk dersinizi örnek bir metinle deneyin. Kaynakta yanıtı doğrulayın, üç kart hazırlayın ve günlük tekrar turuna başlayın.
 >
 > [Kurulum](./docs/KULLANIM_REHBERI.md#kurulum) · [PDF ve Studio](./docs/KULLANIM_REHBERI.md#studio) · [Ollama ayarları](./docs/KULLANIM_REHBERI.md#yapay-zeka) · [Sorun giderme](./docs/KULLANIM_REHBERI.md#yardim)
@@ -51,12 +55,12 @@ Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
 
 ---
 
-## 2.1. LORN v3.2.0 Yerel Not Çalışma Alanı, Masaüstü Uygulaması & Kanıt Doğrulamalı RAG
+## 2.1. LORN v3.3.0 Yerel Not Çalışma Alanı, Masaüstü Uygulaması & Kanıt Doğrulamalı RAG
 
 > **Sürüm Geçmişi:** Önceki kararlı sürümler Git geçmişinde `v1.0.0-stable` (`backup/v1-stable`), `v2.0.0` ve `v2.1.0` etiketleriyle korunmaktadır. V3 geliştirme süreci boyunca yürütülen 17 deneysel iterasyonun tamamı [`docs/alfa-raporlari/`](./docs/alfa-raporlari/README.md) altında belgelenmiştir.
 
 - **Notion Tarzı Yerel Blok Notları, LaTeX, Mermaid, Çizim Tahtası & Kanban (`/notes`):** Alt sayfalı sayfa hiyerarşisi, `/` komutlu ve `⋮⋮` sürükle-bırak destekli blok editörü, 4 renkli fosforlu kalem balon menüsü, `Ctrl+V` yerel ekran görüntüsü yapıştırma, çevrimdışı W3C MathML ($\LaTeX$) formül ve Mermaid SVG akış diyagramı blokları, serbest çizim beyaz tahtası, Kanban/Tablo çalışma veritabanı, `[[Çift Yönlü Sayfa Bağlantıları]]` (*Backlinks*), sağ kenar İçindekiler dizini, Kaynak Defteri içi **Yan Yana Not Tut (Split-View)** çekmecesi ve nottan tek tıkla gömülü Bilgi Kartı Seti üretimi.
-- **[Linux masaüstü ve yedekleme](./V3.2.0-KURULUM-VE-TEST.md)** · V3.2.0 ile Linux x64 için bağımsız kurulum paketi oluşturabilirsiniz. Masaüstü yöneticisi veritabanını yedekleyebilir ve geri yüklemeyi planlayabilir. Notlar yazarken yerel taslak olarak korunur.
+- **[Linux masaüstü ve yedekleme](./V3.3.0-TAURI.md)** · Tauri 2 ve WebKitGTK 4.1 ile Linux x64 için bağımsız kurulum paketi oluşturabilirsiniz. Masaüstü yöneticisi veritabanını yedekleyebilir ve geri yüklemeyi planlayabilir. Notlar yazarken yerel taslak olarak korunur.
 - **[Yerel Ollama bağlantısı](./V3.2.0-OLLAMA-TEST.md)** · Masaüstü uygulaması 11439 ve 11434 portlarını tarar. Bağlantı testi formdaki modeli ve servis adresini tercihleri kaydetmeden dener.
 
 - **Yerel-Öncelikli Hibrit RAG, Kanıt Denetimi & Canlı İptal (`Alfa 4–17`):** Türkçe ek/eş anlamlı farkındalıklı BM25 + karakter benzerliği + `EmbeddingGemma` yeniden sıralama ile önce yerel arama ve hesap araçları çalışır; gerektiğinde yerel `Qwen 2.5 7B` (veya kullanıcının BYOK sağlayıcısı) devreye girer. Yanıtlarda sayı, birim, tarih, yer, koşul ve olumsuzluk (*"yer almalıdır"* vs. *"yer almamalıdır"*) denetlenir; kanıt yoksa sistem atıfsız çekimser kalır, belgeler arası çelişkileri ayrı kanıtlarla gösterir. Uzun sorgularda canlı kanıt önizlemesi ve **Durdur** düğmesi bulunur.
@@ -69,7 +73,7 @@ Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
 
 - **Çoklu Yapay Zekâ Sağlayıcısı, AES-256-GCM BYOK & Çevrimdışı Ollama (`/settings`):** Google Gemini, OpenAI / Groq / OpenRouter / LM Studio ve yerel Ollama desteği.
 - **YouTube Transkripti, Web Makalesi & Anki / Quizlet Deste Taşınabilirliği:** Zaman damgalı `[MM:SS]` YouTube altyazıları, SSRF korumalı web makalesi ekleme; Anki (`.txt`), CSV, Quizlet TSV ve `.lorn.json` çift yönlü aktarım.
-- **84 Günlük Çalışma Isı Haritası, `/progress` Gelişim Paneli, PWA & Electron Masaüstü Kabuğu:** XP, seviye, 4 rozet ve AI çalışma koçu (`/progress`); çevrimdışı önbellekli Service Worker ve Electron masaüstü kabuğu (`desktop/main.cjs`).
+- **84 Günlük Çalışma Isı Haritası, `/progress` Gelişim Paneli, PWA & Tauri Masaüstü Kabuğu:** XP, seviye, 4 rozet ve AI çalışma koçu (`/progress`); çevrimdışı önbellekli Service Worker ve Tauri masaüstü kabuğu (`src-tauri/src/main.rs`).
 
 ---
 
@@ -141,6 +145,7 @@ npm start
 npm run dev
 
 # Bilgisayarınıza bağımsız Masaüstü Uygulaması olarak kurmak ve yükseltmek için:
+npm run desktop:build       # Rust, GTK 3 ve WebKitGTK 4.1 geliştirme araçları gerekir
 npm run desktop:install     # Uygulama menüsüne ve 'lorn' komutuna kurar (~/.local/share/LORN)
 npm run desktop:start       # Masaüstü uygulama penceresini doğrudan başlatır
 npm run app:upgrade         # Kaynak kurulumunu ayrı dizinde derler, doğrular ve yedek alır

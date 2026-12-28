@@ -1,0 +1,17 @@
+[package]
+name = "lorn-desktop"
+version = "3.3.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", default-features = false, features = ["wry", "x11", "custom-protocol"] }
+
+[profile.release]
+opt-level = 1
+codegen-units = 16
+strip = true
