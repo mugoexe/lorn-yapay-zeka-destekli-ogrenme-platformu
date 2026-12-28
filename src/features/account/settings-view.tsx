@@ -9,6 +9,8 @@ import {
   updateUserProfileAction,
 } from "@/features/account/actions";
 import { AiProviderSettingsCard } from "@/features/account/ai-provider-settings-card";
+import { DesktopManagerCard } from "@/features/desktop/desktop-manager-card";
+import type { DesktopManagerStatus } from "@/features/desktop/service";
 import {
   applyLornTheme,
   LORN_THEMES,
@@ -42,9 +44,10 @@ interface SettingsViewProps {
       gameScores: number;
     };
   };
+  desktopStatus?: DesktopManagerStatus | null;
 }
 
-export function SettingsView({ profile }: SettingsViewProps) {
+export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
   const router = useRouter();
   const { notify } = useToast();
 
@@ -223,6 +226,10 @@ export function SettingsView({ profile }: SettingsViewProps) {
         initialBaseUrl={profile.aiBaseUrl}
         initialKeyHint={profile.aiKeyHint}
       />
+
+      {desktopStatus ? (
+        <DesktopManagerCard initialStatus={desktopStatus} />
+      ) : null}
 
       <Card className="p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

@@ -1,44 +1,45 @@
 // ============================================================================
-// LORN v3.0 — Açık Kaynak Masaüstü Uygulama Başlatıcısı (Electron Kabuğu)
-// Kullanıcı verilerini işletim sisteminin userData dizininde (lorn-v3.db) izole tutar,
-// güncellemelerde veri kaybı yaşatmaz ve otomatik güncelleme kancasını destekler.
-// Çalıştırma: npm run build && npx electron desktop/main.cjs
+// LORN v3.1 — Açık Kaynak Masaüstü Uygulama Başlatıcısı (Electron Kabuğu)
+// Kullanıcı verilerini ~/.local/share/LORN (lorn-v3.db + storage + backups)
+// altında izole tutar, açılışta otomatik şema göçü uygular.
 // ============================================================================
 
 const { app, BrowserWindow, shell } = require("electron");
 const { spawn } = require("node:child_process");
-const crypto = require("node:crypto");
-const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
+const {
+  preparePersistentUserData,
+  sanitizeInternalRoute,
+  syncStandaloneAssets,
+} = require("./runtime.cjs");
 
 let serverProcess = null;
+let ollamaProcess = null;
 let mainWindow = null;
 
-function findFreeLocalPort() {
+function findFreeLocalPort(preferred = 3300) {
   return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, "127.0.0.1", () => {
-      const addr = srv.address();
-      const port = typeof addr === "object" && addr ? addr.port : 3199;
-      srv.close(() => resolve(port));
-    });
-    srv.on("error", reject);
+    const tryListen = (port) => {
+      const srv = net.createServer();
+      srv.listen(port, "127.0.0.1", () => {
+        const addr = srv.address();
+        const chosen = typeof addr === "object" && addr ? addr.port : 3300;
+        srv.close(() => resolve(chosen));
+      });
+      srv.on("error", (err) => {
+        if (port !== 0) {
+          tryListen(0);
+        } else {
+          reject(err);
+        }
+      });
+    };
+    tryListen(preferred);
   });
 }
 
-function getOrCreateDesktopSecret(userDataDir) {
-  const secretFile = path.join(userDataDir, "lorn-v3-vault.key");
-  if (fs.existsSync(secretFile)) {
-    return fs.readFileSync(secretFile, "utf8").trim();
-  }
-  const generated = crypto.randomBytes(32).toString("hex");
-  fs.mkdirSync(userDataDir, { recursive: true });
-  fs.writeFileSync(secretFile, generated, { mode: 0o600 });
-  return generated;
-}
-
-async function waitForHealth(url, retries = 40) {
+async function waitForHealth(url, retries = 50) {
   for (let i = 0; i < retries; i += 1) {
     try {
       const res = await fetch(`${url}/api/health`);
@@ -46,60 +47,84 @@ async function waitForHealth(url, retries = 40) {
     } catch {
       // Sunucu henüz açılıyor
     }
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 200));
   }
   return false;
 }
 
-async function startEmbeddedLornServer() {
-  const rootDir = path.resolve(__dirname, "..");
-  const standaloneDir = path.join(rootDir, ".next", "standalone");
-  const serverEntry = path.join(standaloneDir, "server.js");
-
-  if (!fs.existsSync(serverEntry)) {
-    throw new Error("Önce 'npm run build' komutuyla standalone paketi üretin.");
+async function ensureLocalOllamaIfEnabled(dotEnv) {
+  if ((process.env.LORN_NOTEBOOK_AI ?? dotEnv.LORN_NOTEBOOK_AI) !== "1") return;
+  try {
+    await fetch("http://127.0.0.1:11439/api/version", {
+      signal: AbortSignal.timeout(1000),
+    });
+  } catch {
+    ollamaProcess = spawn("ollama", ["serve"], {
+      env: {
+        ...process.env,
+        OLLAMA_HOST: "127.0.0.1:11439",
+        OLLAMA_NO_CLOUD: "1",
+        OLLAMA_NUM_PARALLEL: "1",
+        OLLAMA_MAX_LOADED_MODELS: "2",
+      },
+      stdio: "ignore",
+    });
+    ollamaProcess.on("error", () => {
+      ollamaProcess = null;
+    });
   }
-
-  const userDataDir = app.getPath("userData");
-  const dbPath = path.join(userDataDir, "lorn-v3.db");
-  const seedTemplateDb = path.join(rootDir, "prisma", "v3.db");
-  if (!fs.existsSync(dbPath) && fs.existsSync(seedTemplateDb)) {
-    fs.copyFileSync(seedTemplateDb, dbPath);
-  }
-
-  const port = await findFreeLocalPort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const authSecret = getOrCreateDesktopSecret(userDataDir);
-
-  serverProcess = spawn(process.execPath, [serverEntry], {
-    cwd: standaloneDir,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
-      NODE_ENV: "production",
-      HOSTNAME: "127.0.0.1",
-      PORT: String(port),
-      NEXT_PUBLIC_APP_URL: baseUrl,
-      DATABASE_URL: `file:${dbPath}`,
-      AUTH_SECRET: authSecret,
-      AI_PROVIDER: process.env.AI_PROVIDER || "local",
-    },
-    stdio: "inherit",
-  });
-
-  await waitForHealth(baseUrl);
-  return baseUrl;
 }
 
-function trySetupAutoUpdater() {
-  try {
-    // electron-updater kuruluysa GitHub Releases üzerinden yeni sürümü otomatik denetler
-    const { autoUpdater } = require("electron-updater");
-    autoUpdater.autoDownload = true;
-    autoUpdater.checkForUpdatesAndNotify();
-  } catch {
-    // Geliştirme modunda veya paketlenmemiş çalışmada sessizce atla
-  }
+async function startEmbeddedLornServer() {
+  const rootDir = path.resolve(__dirname, "..");
+  const { standaloneDir, serverEntry } = syncStandaloneAssets(rootDir);
+  const persistent = preparePersistentUserData(rootDir);
+
+  await ensureLocalOllamaIfEnabled(persistent.dotEnv);
+
+  const port = await findFreeLocalPort(3300);
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  const spawnServer = () => {
+    serverProcess = spawn(process.execPath, [serverEntry], {
+      cwd: standaloneDir,
+      env: {
+        ...persistent.dotEnv,
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: "1",
+        NODE_ENV: "production",
+        LORN_DESKTOP_MODE: "1",
+        LORN_APP_ROOT: rootDir,
+        LORN_USER_DATA_DIR: persistent.userDataDir,
+        LORN_STORAGE_ROOT: persistent.storageDir,
+        HOSTNAME: "127.0.0.1",
+        PORT: String(port),
+        NEXT_PUBLIC_APP_URL: baseUrl,
+        DATABASE_URL: `file:${persistent.dbPath}`,
+        AUTH_SECRET: persistent.authSecret,
+        AI_PROVIDER: process.env.AI_PROVIDER || persistent.dotEnv.AI_PROVIDER || "local",
+      },
+      stdio: "inherit",
+    });
+
+    // Uygulama içi yükseltme sonrası çıkış kodu 75 gelirse yeni derlemeyi otomatik yükle
+    serverProcess.on("exit", (code) => {
+      if (code === 75 && mainWindow && !mainWindow.isDestroyed()) {
+        syncStandaloneAssets(rootDir);
+        preparePersistentUserData(rootDir);
+        spawnServer();
+        waitForHealth(baseUrl).then(() => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.reload();
+          }
+        });
+      }
+    });
+  };
+
+  spawnServer();
+  await waitForHealth(baseUrl);
+  return baseUrl;
 }
 
 async function createDesktopWindow() {
@@ -110,8 +135,8 @@ async function createDesktopWindow() {
     height: 920,
     minWidth: 380,
     minHeight: 640,
-    backgroundColor: "#0A092D",
-    title: "LORN — Yapay Zekâ Destekli Öğrenme Platformu",
+    backgroundColor: "#14161B",
+    title: "LORN — Yapay Zekâ Destekli Öğrenme ve Not Platformu",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -127,8 +152,8 @@ async function createDesktopWindow() {
     return { action: "deny" };
   });
 
-  await mainWindow.loadURL(`${appUrl}/library`);
-  trySetupAutoUpdater();
+  const startRoute = sanitizeInternalRoute(process.env.LORN_START_ROUTE || "/library");
+  await mainWindow.loadURL(`${appUrl}${startRoute}`);
 }
 
 app.whenReady().then(createDesktopWindow);
@@ -138,8 +163,11 @@ app.on("window-all-closed", () => {
     serverProcess.kill("SIGTERM");
     serverProcess = null;
   }
+  if (ollamaProcess) {
+    ollamaProcess.kill("SIGTERM");
+    ollamaProcess = null;
+  }
   if (process.platform !== "darwin") {
     app.quit();
   }
 });
-

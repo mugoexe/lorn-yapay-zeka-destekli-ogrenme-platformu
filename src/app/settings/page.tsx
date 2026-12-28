@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { getOptionalActor } from "@/server/auth/guards";
 import { getUserAccountSettings } from "@/features/account/service";
+import {
+  canActorManageDesktop,
+  getDesktopManagerStatus,
+} from "@/features/desktop/service";
 import { SettingsView } from "@/features/account/settings-view";
 
 export default async function SettingsPage() {
@@ -9,7 +13,12 @@ export default async function SettingsPage() {
     redirect("/login");
   }
 
-  const profile = await getUserAccountSettings(actor);
+  const [profile, desktopStatus] = await Promise.all([
+    getUserAccountSettings(actor),
+    canActorManageDesktop(actor)
+      ? getDesktopManagerStatus(actor)
+      : Promise.resolve(null),
+  ]);
 
   return (
     <SettingsView
@@ -17,7 +26,7 @@ export default async function SettingsPage() {
         ...profile,
         createdAt: profile.createdAt.toISOString(),
       }}
+      desktopStatus={desktopStatus}
     />
   );
 }
-

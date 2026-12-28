@@ -5,13 +5,13 @@
 
 ---
 
-# LORN V3 `3.0.0-alpha.17`
-### Yapay Zekâ Destekli Açık Kaynak Öğrenme ve Kanıt Doğrulamalı Kaynak Sentez Platformu
+# LORN V3 `3.1.0`
+### Yapay Zekâ Destekli Açık Kaynak Öğrenme, Yerel Blok Notları ve Kanıt Doğrulamalı Kaynak Sentez Platformu
 
-*Quizlet Aktif Öğrenme Ekosistemi ile Google NotebookLM Kaynak Temelli Sentez Stüdyosunu Tek Çatı Altında Birleştiren, Kanıt Denetimli Hibrit RAG, Yerel LLM (Ollama) & BYOK Destekli Açık Kaynak Eğitim Platformu*
+*Quizlet Aktif Öğrenme Ekosistemi, Google NotebookLM Kaynak Sentez Stüdyosu ve Notion Tarzı Yerel Blok Çalışma Alanını Tek Masaüstü Uygulamasında Birleştiren Açık Kaynak Eğitim Platformu*
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-mugoexe%2Florn--yapay--zeka--destekli--ogrenme--platformu-4255FF?style=for-the-badge&logo=github)](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu)
-[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.0.0--alpha.17-38BDF8?style=for-the-badge)](#21-lorn-v30-kanit-dogrulamali-kaynak-defteri--aktif-ogrenme-yenilikleri)
+[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.1.0-38BDF8?style=for-the-badge)](#21-lorn-v31-yerel-not-calisma-alani-masaustu-uygulamasi--kanit-dogrulamali-rag)
 [![Alfa Raporları](https://img.shields.io/badge/Deney%20Raporlar%C4%B1-Alfa%201..17-A855F7?style=for-the-badge)](./docs/alfa-raporlari/README.md)
 [![Lisans](https://img.shields.io/badge/Lisans-MIT-18AE79?style=for-the-badge)](./LICENSE)
 [![Proje Makalesi](https://img.shields.io/badge/Dok%C3%BCman-PROJE__MAKALESI.md-18AE79?style=for-the-badge)](./PROJE_MAKALESI.md)
@@ -47,9 +47,12 @@ Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
 
 ---
 
-## 2.1. LORN v3.0 Kanıt Doğrulamalı Kaynak Defteri & Aktif Öğrenme Yenilikleri
+## 2.1. LORN v3.1 Yerel Not Çalışma Alanı, Masaüstü Uygulaması & Kanıt Doğrulamalı RAG
 
 > **Sürüm Geçmişi:** Önceki kararlı sürümler Git geçmişinde `v1.0.0-stable` (`backup/v1-stable`), `v2.0.0` ve `v2.1.0` etiketleriyle korunmaktadır. V3 geliştirme süreci boyunca yürütülen 17 deneysel iterasyonun tamamı [`docs/alfa-raporlari/`](./docs/alfa-raporlari/README.md) altında belgelenmiştir.
+
+- **Notion Tarzı Yerel Blok Notları, LaTeX, Mermaid, Çizim Tahtası & Kanban (`/notes`):** Alt sayfalı sayfa hiyerarşisi, `/` komutlu ve `⋮⋮` sürükle-bırak destekli blok editörü, 4 renkli fosforlu kalem balon menüsü, `Ctrl+V` yerel ekran görüntüsü yapıştırma, çevrimdışı W3C MathML ($\LaTeX$) formül ve Mermaid SVG akış diyagramı blokları, serbest çizim beyaz tahtası, Kanban/Tablo çalışma veritabanı, `[[Çift Yönlü Sayfa Bağlantıları]]` (*Backlinks*), sağ kenar İçindekiler dizini, Kaynak Defteri içi **Yan Yana Not Tut (Split-View)** çekmecesi ve nottan tek tıkla gömülü Bilgi Kartı Seti üretimi.
+- **Kurulabilir Masaüstü Uygulaması & Uygulama İçi Sürüm / Upgrade Yöneticisi (`~/.local/share/LORN`):** `npm run desktop:install` ile sistem uygulama menüsüne kurulur ve terminal gerektirmeden kendi uygulama penceresinde çalışır. Kullanıcı verileri (`lorn-v3.db`, PDF'ler, not görselleri, yedekler) kod dizininden bağımsız tutulur; `/settings` içindeki **Yedekleme & Güncelleme Merkezi** veya `npm run app:upgrade` komutuyla tek tıkla atomik yedek alınır, şema göçleri uygulanır ve yeni sürüm kayıpsız derlenip devreye alınır.
 
 - **Yerel-Öncelikli Hibrit RAG, Kanıt Denetimi & Canlı İptal (`Alfa 4–17`):** Türkçe ek/eş anlamlı farkındalıklı BM25 + karakter benzerliği + `EmbeddingGemma` yeniden sıralama ile önce yerel arama ve hesap araçları çalışır; gerektiğinde yerel `Qwen 2.5 7B` (veya kullanıcının BYOK sağlayıcısı) devreye girer. Yanıtlarda sayı, birim, tarih, yer, koşul ve olumsuzluk (*"yer almalıdır"* vs. *"yer almamalıdır"*) denetlenir; kanıt yoksa sistem atıfsız çekimser kalır, belgeler arası çelişkileri ayrı kanıtlarla gösterir. Uzun sorgularda canlı kanıt önizlemesi ve **Durdur** düğmesi bulunur.
 - **Fiziksel PDF Sayfa Vurgusu, Tesseract OCR, Grafik & Tablo Hesap Motoru:** Atıf numarasına tıklandığında Poppler sözcük koordinatlarıyla PDF sayfası üzerinde ilgili cümle vurgulanarak açılır. Metin katmanı boş taranmış sayfalar Türkçe/İngilizce **Tesseract OCR** ile okunur; OpenCV/NumPy tabanlı grafik okuyucu sütun/çizgi/pasta grafikleri eksen ölçeğinden çözümler. Tablo ve takip sorularında oran, fark, ranj, ağırlıklı ortalama, Z-puanı ve birim maliyet sunucuda deterministik hesaplanır.
@@ -130,6 +133,12 @@ npm start
 
 # Geliştirme modu için (aynı 3300 portunu kullanır):
 npm run dev
+
+# Bilgisayarınıza bağımsız Masaüstü Uygulaması olarak kurmak ve yükseltmek için:
+npm run desktop:install     # Uygulama menüsüne ve 'lorn' komutuna kurar (~/.local/share/LORN)
+npm run desktop:start       # Masaüstü uygulama penceresini doğrudan başlatır
+npm run app:upgrade         # Veritabanını yedekler, yeni göçleri uygular ve yeni sürümü derler
+npm run app:upgrade:github  # GitHub'dan son güncellemeleri çekip uygulamayı yükseltir
 
 # 2. Kalite Kapıları ve İzole Test Paketi (geçici SQLite ve 3310 test portu kullanır)
 npm run typecheck
