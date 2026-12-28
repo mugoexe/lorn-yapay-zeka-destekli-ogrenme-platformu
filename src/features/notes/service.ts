@@ -9,6 +9,7 @@ import {
 } from "@/server/auth/guards";
 import { createStudySetForUser } from "@/features/sets/service";
 import { betweenOrderKeys, generateSequentialOrderKeys } from "./lexorank";
+import { deleteUserNoteImageIfExists } from "./media-storage";
 import {
   extractFlashcardCandidatesFromBlocks,
   parseMarkdownToBlockDrafts,
@@ -69,6 +70,13 @@ export interface NoteBlockItem {
   updatedAt: string;
 }
 
+export interface NoteBacklinkItem {
+  pageId: string;
+  title: string;
+  icon: string;
+  excerpt: string;
+}
+
 export interface NotePageDetail {
   id: string;
   ownerId: string;
@@ -84,6 +92,7 @@ export interface NotePageDetail {
   updatedAt: string;
   childPageCount: number;
   breadcrumbs: Array<{ id: string; title: string; icon: string }>;
+  backlinks: NoteBacklinkItem[];
   blocks: NoteBlockItem[];
   flashcardCandidates: FlashcardCandidate[];
 }
@@ -426,6 +435,52 @@ export async function getNotePageDetailForUser(
 
   const canReadNotebook = page.notebook ? canActorReadResource(page.notebook) : false;
 
+  // [[Sayfa Başlığı]] çift yönlü geri bağlantıları (Backlinks) bul
+  const normalizedTarget = page.title.trim().toLocaleLowerCase("tr-TR");
+  const candidateBlocks =
+    normalizedTarget.length >= 2
+      ? await db.noteBlock.findMany({
+          where: {
+            pageId: { not: page.id },
+            page: { ownerId: base.ownerId, isArchived: false },
+            OR: [
+              { content: { contains: "[[" } },
+              { propsJson: { contains: "[[" } },
+            ],
+          },
+          orderBy: { updatedAt: "desc" },
+          take: 350,
+          select: {
+            content: true,
+            propsJson: true,
+            page: { select: { id: true, title: true, icon: true } },
+          },
+        })
+      : [];
+
+  const backlinksByPage = new Map<string, NoteBacklinkItem>();
+  const wikiPattern = /\[\[([^\[\]\n]{1,160})\]\]/g;
+  for (const cb of candidateBlocks) {
+    if (backlinksByPage.has(cb.page.id)) continue;
+    const bodyText = safeParseBlockProps(cb.propsJson).body ?? "";
+    const combined = `${cb.content}\n${bodyText}`;
+    let m: RegExpExecArray | null;
+    wikiPattern.lastIndex = 0;
+    while ((m = wikiPattern.exec(combined)) !== null) {
+      const refTitle = (m[1] ?? "").trim().toLocaleLowerCase("tr-TR");
+      if (refTitle === normalizedTarget) {
+        backlinksByPage.set(cb.page.id, {
+          pageId: cb.page.id,
+          title: cb.page.title,
+          icon: cb.page.icon,
+          excerpt: (cb.content.trim() || bodyText.trim()).slice(0, 140),
+        });
+        break;
+      }
+    }
+    if (backlinksByPage.size >= 24) break;
+  }
+
   return {
     id: page.id,
     ownerId: page.ownerId,
@@ -441,6 +496,7 @@ export async function getNotePageDetailForUser(
     updatedAt: page.updatedAt.toISOString(),
     childPageCount,
     breadcrumbs,
+    backlinks: Array.from(backlinksByPage.values()),
     blocks,
     flashcardCandidates: extractFlashcardCandidatesFromBlocks(blocks),
   };
@@ -619,9 +675,33 @@ export async function deleteNotePageForUser(
     }
   }
 
+  const doomedMediaBlocks = await db.noteBlock.findMany({
+    where: { pageId: { in: toDeleteIds }, type: "IMAGE" },
+    select: { propsJson: true },
+  });
+  const candidateMediaFiles = Array.from(
+    new Set(
+      doomedMediaBlocks
+        .map((b) => safeParseBlockProps(b.propsJson).mediaFile)
+        .filter((f): f is string => Boolean(f)),
+    ),
+  );
+
   await db.notePage.deleteMany({
     where: { id: { in: toDeleteIds }, ownerId: target.ownerId },
   });
+
+  for (const mf of candidateMediaFiles) {
+    const stillUsed = await db.noteBlock.count({
+      where: {
+        page: { ownerId: target.ownerId },
+        propsJson: { contains: mf },
+      },
+    });
+    if (stillUsed === 0) {
+      await deleteUserNoteImageIfExists(target.ownerId, mf);
+    }
+  }
 
   return { deletedIds: toDeleteIds };
 }
@@ -947,12 +1027,13 @@ export async function deleteNoteBlockForUser(
 
   const block = await db.noteBlock.findUnique({
     where: { id: parsed.data.blockId },
-    select: { id: true, pageId: true },
+    select: { id: true, pageId: true, propsJson: true },
   });
   if (!block) {
     throw new AppError(404, "NOT_FOUND", "Silinecek blok bulunamadı.");
   }
-  await assertNotePageOwnership(block.pageId, actor);
+  const page = await assertNotePageOwnership(block.pageId, actor);
+  const removedMedia = safeParseBlockProps(block.propsJson).mediaFile;
 
   await db.$transaction(async (tx) => {
     await tx.noteBlock.delete({ where: { id: block.id } });
@@ -973,6 +1054,18 @@ export async function deleteNoteBlockForUser(
       data: { updatedAt: new Date() },
     });
   });
+
+  if (removedMedia) {
+    const stillUsed = await db.noteBlock.count({
+      where: {
+        page: { ownerId: page.ownerId },
+        propsJson: { contains: removedMedia },
+      },
+    });
+    if (stillUsed === 0) {
+      await deleteUserNoteImageIfExists(page.ownerId, removedMedia);
+    }
+  }
 
   return { deletedId: block.id };
 }

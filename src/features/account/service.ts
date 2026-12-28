@@ -421,6 +421,23 @@ export async function deleteUserAccountKvkk(rawInput: unknown, actorOverride?: A
     }
   }
 
+  const safeNoteMediaDir = path.resolve(
+    process.env.LORN_STORAGE_ROOT ?? path.join(process.cwd(), "storage"),
+    "note-media",
+    actor.id,
+  );
+  const noteMediaBase = path.resolve(
+    process.env.LORN_STORAGE_ROOT ?? path.join(process.cwd(), "storage"),
+    "note-media",
+  );
+  if (safeNoteMediaDir.startsWith(noteMediaBase + path.sep)) {
+    try {
+      await fs.rm(safeNoteMediaDir, { recursive: true, force: true });
+    } catch {
+      // Dizin yoksa yoksay
+    }
+  }
+
   await db.$transaction([
     db.auditLog.create({
       data: {

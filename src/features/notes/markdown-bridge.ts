@@ -90,7 +90,7 @@ export function parseMarkdownToBlockDrafts(markdown: string): ParsedBlockDraft[]
       continue;
     }
 
-    // Çitli kod bloğu (```lang ... ```)
+    // Çitli kod bloğu veya Mermaid diyagram bloğu (```lang ... ```)
     if (trimmed.startsWith("```")) {
       const language = trimmed.slice(3).trim().slice(0, 32) || "text";
       const codeLines: string[] = [];
@@ -99,12 +99,70 @@ export function parseMarkdownToBlockDrafts(markdown: string): ParsedBlockDraft[]
         codeLines.push(lines[i] ?? "");
         i += 1;
       }
-      if (i < lines.length) i += 1; // Kapanış ``` satırını atla
+      if (i < lines.length) i += 1;
+      if (language.toLowerCase() === "mermaid") {
+        blocks.push({
+          type: "DIAGRAM",
+          content: codeLines.join("\n").slice(0, 20_000),
+          props: { language: "mermaid" },
+        });
+      } else {
+        blocks.push({
+          type: "CODE",
+          content: codeLines.join("\n").slice(0, 20_000),
+          props: { language },
+        });
+      }
+      continue;
+    }
+
+    // Matematik bloğu ($$ ... $$)
+    if (trimmed.startsWith("$$")) {
+      if (trimmed.length > 4 && trimmed.endsWith("$$")) {
+        blocks.push({
+          type: "MATH",
+          content: cleanInlineText(trimmed.slice(2, -2)),
+          props: {},
+        });
+        i += 1;
+        continue;
+      }
+      const mathLines: string[] = [];
+      const firstRest = trimmed.slice(2).trim();
+      if (firstRest) mathLines.push(firstRest);
+      i += 1;
+      while (i < lines.length && !(lines[i] ?? "").trim().endsWith("$$")) {
+        mathLines.push(lines[i] ?? "");
+        i += 1;
+      }
+      if (i < lines.length) {
+        const closingRest = (lines[i] ?? "").trim().replace(/\$\$$/, "").trim();
+        if (closingRest) mathLines.push(closingRest);
+        i += 1;
+      }
       blocks.push({
-        type: "CODE",
-        content: codeLines.join("\n").slice(0, 20_000),
-        props: { language },
+        type: "MATH",
+        content: cleanInlineText(mathLines.join("\n")),
+        props: {},
       });
+      continue;
+    }
+
+    // Yerel görsel bloğu: ![alt](/api/notes/media/<mediaFile>)
+    const imgMatch = /^!\[([^\]]*)\]\(\/api\/notes\/media\/([a-f0-9-]{20,64}\.(?:png|jpg|webp|gif))\)$/i.exec(
+      trimmed,
+    );
+    if (imgMatch) {
+      blocks.push({
+        type: "IMAGE",
+        content: cleanInlineText(imgMatch[1] ?? ""),
+        props: {
+          mediaFile: (imgMatch[2] ?? "").toLowerCase(),
+          caption: cleanInlineText(imgMatch[1] ?? ""),
+          imageWidth: "md",
+        },
+      });
+      i += 1;
       continue;
     }
 
@@ -344,6 +402,42 @@ export function serializeBlocksToMarkdown(
       case "DIVIDER":
         out.push("---", "");
         break;
+      case "MATH":
+        out.push("$$", block.content, "$$", "");
+        break;
+      case "DIAGRAM":
+        out.push("```mermaid", block.content, "```", "");
+        break;
+      case "IMAGE":
+        if (block.props.mediaFile) {
+          out.push(
+            `![${block.props.caption ?? block.content ?? ""}](/api/notes/media/${block.props.mediaFile})`,
+            "",
+          );
+        }
+        break;
+      case "WHITEBOARD":
+        out.push(
+          `> 🎨 **Çizim / Beyaz Tahta:** ${block.content || `${block.props.strokes?.length ?? 0} çizim öğesi`}`,
+          "",
+        );
+        break;
+      case "DATABASE": {
+        const items = block.props.dbItems ?? [];
+        if (items.length > 0) {
+          out.push(
+            "| Görev / Konu | Durum | Öncelik | Etiket |",
+            "| --- | --- | --- | --- |",
+          );
+          for (const it of items) {
+            out.push(
+              `| ${it.title} | ${it.status} | ${it.priority} | ${it.tag ?? ""} |`,
+            );
+          }
+          out.push("");
+        }
+        break;
+      }
       case "STUDY_SET_EMBED":
         out.push(
           `> 🎯 **Bilgi Kartı Seti:** ${block.props.setTitle ?? (block.content || "Gömülü Çalışma Seti")}`,

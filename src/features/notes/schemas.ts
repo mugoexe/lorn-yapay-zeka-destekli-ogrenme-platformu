@@ -15,6 +15,11 @@ export const NOTE_BLOCK_TYPES = [
   "TABLE",
   "DIVIDER",
   "STUDY_SET_EMBED",
+  "IMAGE",
+  "MATH",
+  "DIAGRAM",
+  "WHITEBOARD",
+  "DATABASE",
 ] as const;
 
 export type NoteBlockType = (typeof NOTE_BLOCK_TYPES)[number];
@@ -30,8 +35,37 @@ export const NOTE_COVER_COLORS = [
 
 export type NoteCoverColor = (typeof NOTE_COVER_COLORS)[number];
 
+export const whiteboardStrokeSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    tool: z.enum(["pen", "line", "arrow", "rect", "ellipse", "text"]),
+    color: z.enum(["accent", "ink", "emerald", "amber", "rose", "sky"]),
+    width: z.number().min(1).max(12),
+    points: z
+      .array(z.tuple([z.number().min(-2000).max(4000), z.number().min(-2000).max(4000)]))
+      .min(1)
+      .max(600),
+    text: z.string().max(160).optional(),
+  })
+  .strict();
+
+export type WhiteboardStroke = z.infer<typeof whiteboardStrokeSchema>;
+
+export const databaseItemSchema = z
+  .object({
+    id: z.string().min(1).max(40),
+    title: z.string().min(1).max(200),
+    status: z.enum(["TODO", "IN_PROGRESS", "DONE"]),
+    priority: z.enum(["LOW", "MEDIUM", "HIGH"]),
+    tag: z.string().max(48).optional(),
+  })
+  .strict();
+
+export type DatabaseItem = z.infer<typeof databaseItemSchema>;
+
 export const noteBlockPropsSchema = z
   .object({
+    indent: z.number().int().min(0).max(4).optional(),
     checked: z.boolean().optional(),
     collapsed: z.boolean().optional(),
     body: z.string().max(12_000).optional(),
@@ -43,6 +77,16 @@ export const noteBlockPropsSchema = z
     pageNumber: z.number().int().min(1).max(10_000).optional(),
     notebookId: z.string().cuid().optional(),
     setTitle: z.string().max(180).optional(),
+    mediaFile: z
+      .string()
+      .regex(/^[a-f0-9-]{20,64}\.(png|jpg|webp|gif)$/)
+      .optional(),
+    caption: z.string().max(300).optional(),
+    imageWidth: z.enum(["sm", "md", "full"]).optional(),
+    strokes: z.array(whiteboardStrokeSchema).max(400).optional(),
+    canvasHeight: z.number().int().min(180).max(800).optional(),
+    dbView: z.enum(["kanban", "table"]).optional(),
+    dbItems: z.array(databaseItemSchema).max(120).optional(),
   })
   .strict();
 

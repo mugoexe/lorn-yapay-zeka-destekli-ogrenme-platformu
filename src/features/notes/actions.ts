@@ -8,6 +8,7 @@ import {
   deleteNoteBlockForUser,
   deleteNotePageForUser,
   exportNotePageMarkdownForUser,
+  getNotePageDetailForUser,
   importMarkdownAsNotePageForUser,
   insertNoteBlockForUser,
   listUserNotePages,
@@ -28,6 +29,15 @@ export async function listUserNotePagesAction() {
   try {
     const pages = await listUserNotePages();
     return { ok: true as const, data: pages };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function getNotePageDetailAction(pageId: string) {
+  try {
+    const detail = await getNotePageDetailForUser(pageId);
+    return { ok: true as const, data: detail };
   } catch (err) {
     return fail(err);
   }

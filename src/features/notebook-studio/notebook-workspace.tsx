@@ -4,8 +4,9 @@ import { streamQuestion, type Preview } from "./stream";
 import { AnalysisView } from "./analysis-view";
 import { Tutor } from "./tutor";
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Bookmark, Copy, Loader2, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUp, Bookmark, Columns2, Copy, Loader2, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tr } from "@/lib/i18n/tr";
 import type { CitationItem } from "@/server/ai/provider";
@@ -30,6 +31,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
+
+const LazyNotebookSplitNotesDrawer = dynamic(
+  () =>
+    import("@/features/notes/notebook-split-notes-drawer").then(
+      (m) => m.NotebookSplitNotesDrawer,
+    ),
+  { ssr: false },
+);
 
 interface NotebookWorkspaceProps {
   notebookId: string;
@@ -76,6 +85,7 @@ export function NotebookWorkspace({
   const [activeCitation, setActiveCitation] = React.useState<CitationItem | null>(null);
   const [feedbackMap, setFeedbackMap] = React.useState<Record<string, "up" | "down">>({});
   const [mobilePane, setMobilePane] = React.useState<"sources" | "chat" | "studio">("chat");
+  const [splitNotesOpen, setSplitNotesOpen] = React.useState(false);
 
   React.useEffect(() => {
     setSources(initialSources);
@@ -277,6 +287,20 @@ export function NotebookWorkspace({
               sources={sources}
             />
           )}
+          {isAuthenticated ? (
+            <Button
+              type="button"
+              variant={splitNotesOpen ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => {
+                setSplitNotesOpen((v) => !v);
+                setMobilePane("studio");
+              }}
+            >
+              <Columns2 className="h-4 w-4" />
+              {splitNotesOpen ? "Studio Paneline Dön" : "Yan Yana Not Tut"}
+            </Button>
+          ) : null}
           {canEdit ? <ShareResourceButton resourceType="NOTEBOOK" resourceId={notebookId} /> : null}
           <label className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
             Özet türü
@@ -352,7 +376,8 @@ export function NotebookWorkspace({
         <section
           aria-label="Atıflı özet ve sohbet alanı"
           className={cn(
-            "flex flex-col justify-between rounded-2xl border border-line bg-studio p-4 sm:p-6 lg:col-span-6",
+            "flex flex-col justify-between rounded-2xl border border-line bg-studio p-4 sm:p-6",
+            splitNotesOpen ? "lg:col-span-5" : "lg:col-span-6",
             mobilePane !== "chat" && "hidden lg:flex",
           )}
         >
@@ -651,16 +676,30 @@ export function NotebookWorkspace({
           </form>
         </section>
 
-        {/* Sağ Sütun: 8 Araçlı Studio Dönüşüm Paneli ve Materyal Geçmişi */}
-        <div className={cn("lg:col-span-3", mobilePane !== "studio" && "hidden lg:block")}>
-          <StudioPanel
-            notebookId={notebookId}
-            isAuthenticated={isAuthenticated}
-            sources={sources.filter((s) => s.isSelected)}
-            selectedSourceCount={selectedCount}
-            initialArtifacts={initialArtifacts}
-            savedNotes={savedNotes}
-          />
+        {/* Sağ Sütun: 8 Araçlı Studio Paneli veya Bölünmüş Not Çekmecesi (Split-View) */}
+        <div
+          className={cn(
+            splitNotesOpen ? "lg:col-span-4" : "lg:col-span-3",
+            mobilePane !== "studio" && "hidden lg:block",
+          )}
+        >
+          {splitNotesOpen && isAuthenticated ? (
+            <LazyNotebookSplitNotesDrawer
+              notebookId={notebookId}
+              notebookTitle={title}
+              onClose={() => setSplitNotesOpen(false)}
+            />
+          ) : null}
+          <div className={cn(splitNotesOpen && isAuthenticated && "hidden")}>
+            <StudioPanel
+              notebookId={notebookId}
+              isAuthenticated={isAuthenticated}
+              sources={sources.filter((s) => s.isSelected)}
+              selectedSourceCount={selectedCount}
+              initialArtifacts={initialArtifacts}
+              savedNotes={savedNotes}
+            />
+          </div>
         </div>
       </div>
 

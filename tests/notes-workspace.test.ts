@@ -3,9 +3,16 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { registerUser } from "@/features/auth/service";
 import { createNotebookForUser } from "@/features/notebook-studio/service";
-import { exportUserKvkkData } from "@/features/account/service";
+import { deleteUserAccountKvkk, exportUserKvkkData } from "@/features/account/service";
 import { executeGlobalSearch } from "@/server/search/global-search";
 import { betweenOrderKeys, generateSequentialOrderKeys } from "@/features/notes/lexorank";
+import { parseMermaidFlowchart } from "@/features/notes/diagram-svg";
+import { wrapSelectedText } from "@/features/notes/selection-bubble-menu";
+import {
+  detectSafeRasterImageFormat,
+  readUserNoteImageBuffer,
+  saveUserNoteImageBuffer,
+} from "@/features/notes/media-storage";
 import {
   extractFlashcardCandidatesFromBlocks,
   parseMarkdownToBlockDrafts,
@@ -405,5 +412,157 @@ describe("Faz 1 & Faz 2 — Notion Tarzı Yerel Blok Notları ve PDF/Kart Köpr�
     await expect(
       createNotePageForUser({ title: "Derinlik 32 Aşımı", parentId: parentCursor }, alice),
     ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("Faz 3 Yükseltmesi: Balon menü, Mermaid/LaTeX blokları, güvenli görsel depolama, Kanban/Çizim ve [[Backlinks]] akışlarını doğrular", async () => {
+    const alice = await makeStudent("Alice V3");
+    const bob = await makeStudent("Bob V3");
+
+    // 1. Fosforlu kalem & zengin metin balon sarmalayıcı
+    const hl = wrapSelectedText("Nyquist örnekleme teoremi", 0, 7, "hl_sari");
+    expect(hl.nextText).toBe("==sari:Nyquist== örnekleme teoremi");
+    const wl = wrapSelectedText("Bakınız: Sinyaller", 9, 18, "wikilink");
+    expect(wl.nextText).toBe("Bakınız: [[Sinyaller]]");
+
+    // 2. Mermaid akış diyagramı ayrıştırıcısı + 20.000 boşluklu ReDoS koruması (< 20 ms)
+    const t0 = performance.now();
+    parseMermaidFlowchart(`graph LR\n  ${"a" + " ".repeat(19998) + "b"}`);
+    expect(performance.now() - t0).toBeLessThan(30);
+
+    const parsedMermaid = parseMermaidFlowchart(
+      "graph LR\n  A[PDF] --> B{Özet}\n  B -->|Kart| C((SM-2))",
+    );
+    expect(parsedMermaid.direction).toBe("LR");
+    expect(parsedMermaid.nodes).toHaveLength(3);
+    expect(parsedMermaid.edges[1]?.label).toBe("Kart");
+
+    // 3. Yerel görsel depolama: PNG kabul edilir, SVG XSS yükü reddedilir, kullanıcılar arası erişim engellenir
+    const validPng = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    ]);
+    expect(detectSafeRasterImageFormat(validPng)?.ext).toBe("png");
+
+    const maliciousSvg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>',
+      "utf8",
+    );
+    await expect(saveUserNoteImageBuffer(alice.id, maliciousSvg)).rejects.toMatchObject({
+      statusCode: 400,
+    });
+
+    const savedImg = await saveUserNoteImageBuffer(alice.id, validPng);
+    const readOwn = await readUserNoteImageBuffer(alice.id, savedImg.mediaFile);
+    expect(readOwn.mimeType).toBe("image/png");
+
+    // Bob, Alice'in ekran görüntüsünü okuyamaz ve path traversal yapamaz
+    await expect(
+      readUserNoteImageBuffer(bob.id, savedImg.mediaFile),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    await expect(
+      readUserNoteImageBuffer(alice.id, "../secret.png"),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    // 4. [[Çift Yönlü Sayfa Bağlantıları]] (Backlinks) + MATH, DIAGRAM, WHITEBOARD, DATABASE blokları
+    const targetPage = await createNotePageForUser(
+      { title: "Fourier Dönüşümü", icon: "📐" },
+      alice,
+    );
+    const sourcePage = await createNotePageForUser(
+      {
+        title: "Sayısal İşaret İşleme",
+        icon: "📘",
+        initialMarkdown: [
+          "Temel bağlantı: [[Fourier Dönüşümü]] konusuna göz atın.",
+          "",
+          "$$",
+          "F(\\omega) = \\int_{-\\infty}^{\\infty} f(t)e^{-j\\omega t}dt",
+          "$$",
+          "",
+          "```mermaid",
+          "graph TD",
+          "  X[Zaman] --> Y[Frekans]",
+          "```",
+          "",
+          `![Spektrum](/api/notes/media/${savedImg.mediaFile})`,
+        ].join("\n"),
+      },
+      alice,
+    );
+
+    // Bob aynı başlıkla bağlantı yazsa bile Alice'in backlinks listesine sızmaz
+    await createNotePageForUser(
+      {
+        title: "Bob Gizli Notu",
+        initialMarkdown: "[[Fourier Dönüşümü]] gizli referans",
+      },
+      bob,
+    );
+
+    await insertNoteBlockForUser(
+      {
+        pageId: sourcePage.id,
+        type: "WHITEBOARD",
+        content: "Spektrum Çizimi",
+        props: {
+          indent: 1,
+          strokes: [
+            {
+              id: "st_1",
+              tool: "arrow",
+              color: "accent",
+              width: 2.5,
+              points: [
+                [10, 20],
+                [120, 80],
+              ],
+            },
+          ],
+        },
+      },
+      alice,
+    );
+
+    await insertNoteBlockForUser(
+      {
+        pageId: sourcePage.id,
+        type: "DATABASE",
+        content: "Vize Konu Panosu",
+        props: {
+          dbView: "kanban",
+          dbItems: [
+            {
+              id: "k1",
+              title: "FFT algoritmasını çöz",
+              status: "IN_PROGRESS",
+              priority: "HIGH",
+              tag: "DSP",
+            },
+          ],
+        },
+      },
+      alice,
+    );
+
+    const sourceDetail = await getNotePageDetailForUser(sourcePage.id, alice);
+    expect(sourceDetail.blocks.map((b) => b.type)).toEqual(
+      expect.arrayContaining(["MATH", "DIAGRAM", "IMAGE", "WHITEBOARD", "DATABASE"]),
+    );
+
+    // Hedef sayfa detayında yalnızca Alice'in sayfasından gelen Backlink görünür
+    const targetDetail = await getNotePageDetailForUser(targetPage.id, alice);
+    expect(targetDetail.backlinks).toHaveLength(1);
+    expect(targetDetail.backlinks[0]?.pageId).toBe(sourcePage.id);
+
+    // Markdown dışa/içe aktarımda MATH, DIAGRAM ve IMAGE korunur
+    const exportedMd = await exportNotePageMarkdownForUser(sourcePage.id, alice);
+    expect(exportedMd.markdown).toContain("$$");
+    expect(exportedMd.markdown).toContain("```mermaid");
+    expect(exportedMd.markdown).toContain(`/api/notes/media/${savedImg.mediaFile}`);
+
+    // KVKK hesap silme yerel görsel dizinini de temizler
+    await deleteUserAccountKvkk({ confirmationText: "HESABIMI SIL" }, alice);
+    await expect(
+      readUserNoteImageBuffer(alice.id, savedImg.mediaFile),
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 });

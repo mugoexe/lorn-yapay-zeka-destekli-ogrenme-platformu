@@ -11,13 +11,17 @@ import {
   Download,
   EyeOff,
   FilePlus2,
+  GitBranch,
+  Kanban,
   Layers,
-  ListTodo,
+  Link2,
+  ListTree,
   Palette,
+  PenTool,
   Pin,
   Plus,
   RotateCcw,
-  Table as TableIcon,
+  Sigma,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,6 +55,8 @@ const FlashcardBuilderDialog = dynamic(
 interface NoteWorkspaceViewProps {
   initialPage: NotePageDetail;
   allPages: NotePageTreeItem[];
+  compact?: boolean;
+  onNavigatePageInSplit?: (pageId: string) => void;
 }
 
 const EMOJI_PRESETS = [
@@ -89,6 +95,8 @@ const COVER_DOT_CLASSES: Record<NoteCoverColor, string> = {
 export function NoteWorkspaceView({
   initialPage,
   allPages,
+  compact = false,
+  onNavigatePageInSplit,
 }: NoteWorkspaceViewProps) {
   const router = useRouter();
   const { notify } = useToast();
@@ -111,6 +119,13 @@ export function NoteWorkspaceView({
   const [deletingPage, setDeletingPage] = React.useState(false);
   const [cardModalOpen, setCardModalOpen] = React.useState(false);
 
+  // Sürükle-bırak durumu
+  const dragSourceIdxRef = React.useRef<number | null>(null);
+  const [dropTarget, setDropTarget] = React.useState<{
+    index: number;
+    pos: "before" | "after";
+  } | null>(null);
+
   const [slashBlockId, setSlashBlockId] = React.useState<string | null>(null);
   const [slashQuery, setSlashQuery] = React.useState("");
   const [slashActiveIdx, setSlashActiveIdx] = React.useState(0);
@@ -131,10 +146,8 @@ export function NoteWorkspaceView({
     }
   }, []);
 
-  // Unmount sırasında bekleyen tüm zamanlayıcıları temizle
   React.useEffect(() => clearAllTimers, [clearAllTimers]);
 
-  // Sayfa kimliği değiştiğinde state'i sıfırla; aynı sayfada refresh geldiyse aktif yazımı ezmeden yeni blokları (ör. gömülü kart seti) birleştir
   React.useEffect(() => {
     if (activePageIdRef.current !== initialPage.id) {
       clearAllTimers();
@@ -163,6 +176,25 @@ export function NoteWorkspaceView({
     [deferredBlocks],
   );
 
+  // Otomatik İçindekiler (Table of Contents) başlık listesi
+  const tocHeadings = React.useMemo(
+    () =>
+      deferredBlocks
+        .filter(
+          (b) =>
+            (b.type === "HEADING_1" ||
+              b.type === "HEADING_2" ||
+              b.type === "HEADING_3") &&
+            b.content.trim().length > 0,
+        )
+        .map((b) => ({
+          id: b.id,
+          text: b.content.replace(/[*_`~=]/g, "").trim(),
+          level: b.type === "HEADING_1" ? 1 : b.type === "HEADING_2" ? 2 : 3,
+        })),
+    [deferredBlocks],
+  );
+
   const filteredSlashCommands = React.useMemo(() => {
     const q = slashQuery.trim().toLocaleLowerCase("tr-TR");
     if (!q) return SLASH_COMMANDS;
@@ -172,6 +204,17 @@ export function NoteWorkspaceView({
         cmd.keywords.some((kw) => kw.includes(q)),
     );
   }, [slashQuery]);
+
+  const navigateToPage = React.useCallback(
+    (pageId: string) => {
+      if (onNavigatePageInSplit) {
+        onNavigatePageInSplit(pageId);
+      } else {
+        router.push(`/notes/${pageId}`);
+      }
+    },
+    [onNavigatePageInSplit, router],
+  );
 
   const scheduleBlockSave = React.useCallback(
     (
@@ -243,8 +286,29 @@ export function NoteWorkspaceView({
       notify(res.error, "error");
       return;
     }
-    router.push(`/notes/${res.data.id}`);
+    navigateToPage(res.data.id);
   }
+
+  const handleNavigateWikiLink = React.useCallback(
+    async (targetTitle: string, matchedPage?: NotePageTreeItem) => {
+      if (matchedPage) {
+        navigateToPage(matchedPage.id);
+        return;
+      }
+      const res = await createNotePageAction({
+        title: targetTitle.slice(0, 160),
+        icon: "📄",
+        parentId: initialPage.id,
+      });
+      if (!res.ok) {
+        notify(res.error, "error");
+        return;
+      }
+      notify(`"${res.data.title}" bağlı sayfası oluşturuldu.`, "success");
+      navigateToPage(res.data.id);
+    },
+    [initialPage.id, navigateToPage, notify],
+  );
 
   async function handleConfirmDeletePage() {
     clearAllTimers();
@@ -286,7 +350,8 @@ export function NoteWorkspaceView({
       updateLocalBlock(blockId, (b) => ({
         ...b,
         type: cmd.type,
-        content: b.content.startsWith("/") ? "" : b.content,
+        content:
+          cmd.defaultContent ?? (b.content.startsWith("/") ? "" : b.content),
         props: cmd.defaultProps ? { ...cmd.defaultProps } : {},
       }));
       window.setTimeout(() => {
@@ -315,6 +380,7 @@ export function NoteWorkspaceView({
           { prefix: "> ", type: "QUOTE" },
           { prefix: ">> ", type: "TOGGLE", props: { collapsed: false, body: "" } },
           { prefix: "! ", type: "CALLOUT", props: { tone: "tip", icon: "💡" } },
+          { prefix: "$$ ", type: "MATH" },
         ];
 
         for (const sc of shortcuts) {
@@ -325,7 +391,7 @@ export function NoteWorkspaceView({
               ...b,
               type: sc.type,
               content: rest,
-              props: sc.props ?? {},
+              props: { ...(sc.props ?? {}), indent: b.props.indent },
             }));
             return;
           }
@@ -338,6 +404,17 @@ export function NoteWorkspaceView({
             type: "DIVIDER",
             content: "",
             props: {},
+          }));
+          return;
+        }
+
+        if (rawValue.startsWith("```mermaid")) {
+          setSlashBlockId(null);
+          updateLocalBlock(block.id, (b) => ({
+            ...b,
+            type: "DIAGRAM",
+            content: "graph LR\n  A[Başla] --> B[Sonuç]",
+            props: { language: "mermaid" },
           }));
           return;
         }
@@ -373,13 +450,14 @@ export function NoteWorkspaceView({
       afterBlockId: string | null,
       type: NoteBlockType = "PARAGRAPH",
       defaultProps?: NoteBlockProps,
+      initialContent = "",
     ) => {
       setPendingCount((c) => c + 1);
       const res = await insertNoteBlockAction({
         pageId: initialPage.id,
         afterBlockId,
         type,
-        content: "",
+        content: initialContent,
         props: defaultProps,
       });
       setPendingCount((c) => Math.max(0, c - 1));
@@ -403,6 +481,83 @@ export function NoteWorkspaceView({
     },
     [initialPage.id, notify],
   );
+
+  // Görsel yükleme (dosya seçici veya Ctrl+V pano yapıştırma)
+  const uploadAndAttachImage = React.useCallback(
+    async (file: File, existingImageBlockId?: string) => {
+      if (file.size > 8 * 1024 * 1024) {
+        notify("Görsel en fazla 8 MB boyutunda olabilir.", "error");
+        return;
+      }
+      setPendingCount((c) => c + 1);
+      const fd = new FormData();
+      fd.append("pageId", initialPage.id);
+      fd.append("file", file);
+
+      try {
+        const res = await fetch("/api/notes/media", {
+          method: "POST",
+          body: fd,
+        });
+        const payload = (await res.json()) as {
+          ok: boolean;
+          error?: string;
+          data?: { mediaFile: string };
+        };
+        setPendingCount((c) => Math.max(0, c - 1));
+
+        if (!res.ok || !payload.ok || !payload.data) {
+          notify(payload.error ?? "Görsel kaydedilemedi.", "error");
+          return;
+        }
+
+        const mediaFile = payload.data.mediaFile;
+        if (existingImageBlockId) {
+          updateLocalBlock(existingImageBlockId, (b) => ({
+            ...b,
+            type: "IMAGE",
+            props: {
+              ...b.props,
+              mediaFile,
+              imageWidth: b.props.imageWidth ?? "md",
+            },
+          }));
+        } else {
+          const afterId =
+            focusedBlockId ?? blocks[blocks.length - 1]?.id ?? null;
+          await handleInsertBlockAfter(afterId, "IMAGE", {
+            mediaFile,
+            imageWidth: "md",
+            caption: "",
+          });
+        }
+        notify("Görsel yerel çalışma alanınıza eklendi.", "success");
+      } catch {
+        setPendingCount((c) => Math.max(0, c - 1));
+        notify("Görsel yüklenirken bağlantı hatası oluştu.", "error");
+      }
+    },
+    [
+      blocks,
+      focusedBlockId,
+      handleInsertBlockAfter,
+      initialPage.id,
+      notify,
+      updateLocalBlock,
+    ],
+  );
+
+  function handleWorkspacePaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    const plainText = e.clipboardData?.getData("text/plain") ?? "";
+    if (plainText.trim().length > 0) return;
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const imgItem = items.find((it) => it.type.startsWith("image/"));
+    if (!imgItem) return;
+    const file = imgItem.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    void uploadAndAttachImage(file);
+  }
 
   const handleRemoveBlock = React.useCallback(
     async (blockId: string, focusIndex?: number) => {
@@ -440,19 +595,25 @@ export function NoteWorkspaceView({
     [blocks, notify, router, updateLocalBlock],
   );
 
-  const handleMoveBlock = React.useCallback(
-    async (index: number, direction: -1 | 1) => {
-      const targetIdx = index + direction;
-      if (targetIdx < 0 || targetIdx >= blocks.length) return;
-      const moving = blocks[index]!;
-
+  const reorderBlockToIndex = React.useCallback(
+    async (fromIdx: number, toIdx: number) => {
+      if (
+        fromIdx === toIdx ||
+        fromIdx < 0 ||
+        toIdx < 0 ||
+        fromIdx >= blocks.length ||
+        toIdx >= blocks.length
+      ) {
+        return;
+      }
+      const moving = blocks[fromIdx]!;
       const reordered = [...blocks];
-      reordered.splice(index, 1);
-      reordered.splice(targetIdx, 0, moving);
+      reordered.splice(fromIdx, 1);
+      reordered.splice(toIdx, 0, moving);
 
-      const afterBlockId = targetIdx > 0 ? (reordered[targetIdx - 1]?.id ?? null) : null;
+      const afterBlockId = toIdx > 0 ? (reordered[toIdx - 1]?.id ?? null) : null;
       const beforeBlockId =
-        targetIdx < reordered.length - 1 ? (reordered[targetIdx + 1]?.id ?? null) : null;
+        toIdx < reordered.length - 1 ? (reordered[toIdx + 1]?.id ?? null) : null;
 
       setBlocks(reordered);
       setPendingCount((c) => c + 1);
@@ -469,6 +630,57 @@ export function NoteWorkspaceView({
     },
     [blocks, notify, router],
   );
+
+  const handleMoveBlock = React.useCallback(
+    (index: number, direction: -1 | 1) => {
+      void reorderBlockToIndex(index, index + direction);
+    },
+    [reorderBlockToIndex],
+  );
+
+  // ⋮⋮ Sürükle-bırak olayları
+  const handleDragStartBlock = React.useCallback((index: number) => {
+    dragSourceIdxRef.current = index;
+  }, []);
+
+  const handleDragOverBlock = React.useCallback(
+    (e: React.DragEvent<HTMLDivElement>, index: number) => {
+      if (dragSourceIdxRef.current === null || dragSourceIdxRef.current === index) {
+        return;
+      }
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const pos: "before" | "after" =
+        e.clientY - rect.top < rect.height / 2 ? "before" : "after";
+      setDropTarget((prev) =>
+        prev?.index === index && prev.pos === pos ? prev : { index, pos },
+      );
+    },
+    [],
+  );
+
+  const handleDropOnBlock = React.useCallback(
+    (e: React.DragEvent<HTMLDivElement>, targetIdx: number) => {
+      e.preventDefault();
+      const fromIdx = dragSourceIdxRef.current;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const pos: "before" | "after" =
+        e.clientY - rect.top < rect.height / 2 ? "before" : "after";
+      dragSourceIdxRef.current = null;
+      setDropTarget(null);
+      if (fromIdx === null || fromIdx === targetIdx) return;
+
+      let insertIdx = pos === "before" ? targetIdx : targetIdx + 1;
+      if (fromIdx < insertIdx) insertIdx -= 1;
+      void reorderBlockToIndex(fromIdx, Math.max(0, Math.min(blocks.length - 1, insertIdx)));
+    },
+    [blocks.length, reorderBlockToIndex],
+  );
+
+  const handleDragEndBlock = React.useCallback(() => {
+    dragSourceIdxRef.current = null;
+    setDropTarget(null);
+  }, []);
 
   const handleBlockKeyDown = React.useCallback(
     (
@@ -514,13 +726,16 @@ export function NoteWorkspaceView({
           updateLocalBlock(block.id, (b) => ({
             ...b,
             type: "PARAGRAPH",
-            props: {},
+            props: { indent: b.props.indent },
           }));
           return;
         }
 
         const nextType: NoteBlockType = isListLike ? block.type : "PARAGRAPH";
-        const nextProps = nextType === "TODO" ? { checked: false } : undefined;
+        const nextProps: NoteBlockProps = {
+          ...(nextType === "TODO" ? { checked: false } : {}),
+          ...(block.props.indent ? { indent: block.props.indent } : {}),
+        };
         void handleInsertBlockAfter(block.id, nextType, nextProps);
         return;
       }
@@ -531,7 +746,15 @@ export function NoteWorkspaceView({
           updateLocalBlock(block.id, (b) => ({
             ...b,
             type: "PARAGRAPH",
-            props: {},
+            props: { indent: b.props.indent },
+          }));
+          return;
+        }
+        if ((block.props.indent ?? 0) > 0) {
+          e.preventDefault();
+          updateLocalBlock(block.id, (b) => ({
+            ...b,
+            props: { ...b.props, indent: Math.max(0, (b.props.indent ?? 1) - 1) },
           }));
           return;
         }
@@ -604,59 +827,79 @@ export function NoteWorkspaceView({
     notify(`${res.data.filename} cihazınıza indirildi.`, "success");
   }
 
+  function jumpToHeading(blockId: string) {
+    setFocusedBlockId(blockId);
+    const dom = document.getElementById(`note-block-${blockId}`);
+    dom?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   const hasToggles = blocks.some((b) => b.type === "TOGGLE");
   let numberedCounter = 0;
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-        {/* Sol: Alt Sayfa Ağacı */}
-        <aside className="space-y-3">
-          <div className="flex items-center justify-between lg:hidden">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setMobileTreeOpen((v) => !v)}
-            >
-              Sayfa Ağacı ({allPages.length})
-            </Button>
-            <Link
-              href="/notes"
-              className="text-xs font-semibold text-accent hover:underline"
-            >
-              Tüm Notlar →
-            </Link>
-          </div>
-
-          <Card className={cn("p-3.5 lg:block", mobileTreeOpen ? "block" : "hidden")}>
-            <div className="mb-2.5 flex items-center justify-between">
+    <div
+      onPaste={handleWorkspacePaste}
+      className={cn(compact ? "w-full" : "mx-auto max-w-[1440px]")}
+    >
+      <div
+        className={cn(
+          "grid gap-5",
+          compact
+            ? "grid-cols-1"
+            : tocHeadings.length > 0
+              ? "lg:grid-cols-[240px_1fr] xl:grid-cols-[240px_1fr_220px]"
+              : "lg:grid-cols-[250px_1fr]",
+        )}
+      >
+        {/* Sol: Alt Sayfa Ağacı (Split-View modunda gizli) */}
+        {!compact ? (
+          <aside className="space-y-3">
+            <div className="flex items-center justify-between lg:hidden">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMobileTreeOpen((v) => !v)}
+              >
+                Sayfa Ağacı ({allPages.length})
+              </Button>
               <Link
                 href="/notes"
-                className="text-xs font-bold uppercase tracking-wider text-ink-muted hover:text-ink"
+                className="text-xs font-semibold text-accent hover:underline"
               >
-                ← Notlarım
+                Tüm Notlar →
               </Link>
-              <button
-                type="button"
-                onClick={() => void handleCreateSubpage(initialPage.id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-card"
-              >
-                <FilePlus2 className="h-3.5 w-3.5" />
-                Alt Sayfa
-              </button>
             </div>
-            <NotePageTree
-              pages={allPages}
-              activePageId={initialPage.id}
-              onCreateSubpage={(pid) => void handleCreateSubpage(pid)}
-            />
-          </Card>
-        </aside>
 
-        {/* Sağ: Notion Tarzı Blok Çalışma Alanı */}
+            <Card className={cn("p-3.5 lg:block", mobileTreeOpen ? "block" : "hidden")}>
+              <div className="mb-2.5 flex items-center justify-between">
+                <Link
+                  href="/notes"
+                  className="text-xs font-bold uppercase tracking-wider text-ink-muted hover:text-ink"
+                >
+                  ← Notlarım
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateSubpage(initialPage.id)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-card"
+                >
+                  <FilePlus2 className="h-3.5 w-3.5" />
+                  Alt Sayfa
+                </button>
+              </div>
+              <NotePageTree
+                pages={allPages}
+                activePageId={initialPage.id}
+                onCreateSubpage={(pid) => void handleCreateSubpage(pid)}
+              />
+            </Card>
+          </aside>
+        ) : null}
+
+        {/* Orta: Notion Tarzı Zengin Blok Çalışma Alanı */}
         <div className="min-w-0 space-y-4">
           <Card className="overflow-hidden">
-            {coverColor ? (
+            {coverColor && !compact ? (
               <div
                 className={cn(
                   "h-28 w-full border-b bg-gradient-to-r",
@@ -665,23 +908,33 @@ export function NoteWorkspaceView({
               />
             ) : null}
 
-            <div className="p-5 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 text-xs text-ink-muted">
-                <nav aria-label="Sayfa yolu" className="flex flex-wrap items-center gap-1.5">
-                  <Link href="/notes" className="hover:text-ink">
-                    Notlarım
+            <div className={cn(compact ? "p-4" : "p-5 sm:p-8")}>
+              {/* Üst Çubuk */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-xs text-ink-muted">
+                {!compact ? (
+                  <nav aria-label="Sayfa yolu" className="flex flex-wrap items-center gap-1.5">
+                    <Link href="/notes" className="hover:text-ink">
+                      Notlarım
+                    </Link>
+                    {initialPage.breadcrumbs.map((bc) => (
+                      <React.Fragment key={bc.id}>
+                        <span>/</span>
+                        <Link href={`/notes/${bc.id}`} className="hover:text-ink">
+                          {bc.icon} {bc.title}
+                        </Link>
+                      </React.Fragment>
+                    ))}
+                  </nav>
+                ) : (
+                  <Link
+                    href={`/notes/${initialPage.id}`}
+                    className="font-bold text-accent hover:underline"
+                  >
+                    Tam Ekran Not Görünümünde Aç ↗
                   </Link>
-                  {initialPage.breadcrumbs.map((bc) => (
-                    <React.Fragment key={bc.id}>
-                      <span>/</span>
-                      <Link href={`/notes/${bc.id}`} className="hover:text-ink">
-                        {bc.icon} {bc.title}
-                      </Link>
-                    </React.Fragment>
-                  ))}
-                </nav>
+                )}
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     aria-live="polite"
                     className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold"
@@ -690,86 +943,90 @@ export function NoteWorkspaceView({
                     {pendingCount > 0 ? "Kaydediliyor..." : "Cihaza Kaydedildi"}
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleMetaQuickUpdate({ isPinned: !isPinned })}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold transition-colors",
-                      isPinned
-                        ? "bg-accent/15 text-accent"
-                        : "bg-surface hover:text-ink",
-                    )}
-                  >
-                    <Pin className="h-3.5 w-3.5" />
-                    {isPinned ? "Sabitli" : "Sabitle"}
-                  </button>
+                  {!compact ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleMetaQuickUpdate({ isPinned: !isPinned })}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold transition-colors",
+                          isPinned
+                            ? "bg-accent/15 text-accent"
+                            : "bg-surface hover:text-ink",
+                        )}
+                      >
+                        <Pin className="h-3.5 w-3.5" />
+                        {isPinned ? "Sabitli" : "Sabitle"}
+                      </button>
 
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setCoverMenuOpen((v) => !v)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 font-semibold hover:text-ink"
-                    >
-                      <Palette className="h-3.5 w-3.5" />
-                      Kapak
-                    </button>
-                    {coverMenuOpen ? (
-                      <div className="absolute right-0 top-9 z-30 flex items-center gap-1.5 rounded-xl border border-line bg-surface-elevated p-2 shadow-card">
-                        {(
-                          [
-                            "indigo",
-                            "emerald",
-                            "amber",
-                            "rose",
-                            "sky",
-                            "violet",
-                          ] as NoteCoverColor[]
-                        ).map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            aria-label={`${c} kapak rengi`}
-                            onClick={() => {
-                              setCoverMenuOpen(false);
-                              void handleMetaQuickUpdate({ coverColor: c });
-                            }}
-                            className={cn(
-                              "h-6 w-6 rounded-full border border-white/25",
-                              COVER_DOT_CLASSES[c],
-                            )}
-                          />
-                        ))}
+                      <div className="relative">
                         <button
                           type="button"
-                          onClick={() => {
-                            setCoverMenuOpen(false);
-                            void handleMetaQuickUpdate({ coverColor: null });
-                          }}
-                          className="px-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink"
+                          onClick={() => setCoverMenuOpen((v) => !v)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 font-semibold hover:text-ink"
                         >
-                          Kaldır
+                          <Palette className="h-3.5 w-3.5" />
+                          Kapak
                         </button>
+                        {coverMenuOpen ? (
+                          <div className="absolute right-0 top-9 z-30 flex items-center gap-1.5 rounded-xl border border-line bg-surface-elevated p-2 shadow-card">
+                            {(
+                              [
+                                "indigo",
+                                "emerald",
+                                "amber",
+                                "rose",
+                                "sky",
+                                "violet",
+                              ] as NoteCoverColor[]
+                            ).map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                aria-label={`${c} kapak rengi`}
+                                onClick={() => {
+                                  setCoverMenuOpen(false);
+                                  void handleMetaQuickUpdate({ coverColor: c });
+                                }}
+                                className={cn(
+                                  "h-6 w-6 rounded-full border border-white/25",
+                                  COVER_DOT_CLASSES[c],
+                                )}
+                              />
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCoverMenuOpen(false);
+                                void handleMetaQuickUpdate({ coverColor: null });
+                              }}
+                              className="px-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink"
+                            >
+                              Kaldır
+                            </button>
+                          </div>
+                        ) : null}
                       </div>
-                    ) : null}
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleDownloadMarkdown()}
-                    className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 font-semibold hover:text-ink"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    .md İndir
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadMarkdown()}
+                        className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 font-semibold hover:text-ink"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        .md İndir
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setDeleteDialogOpen(true)}
-                    aria-label="Sayfayı sil"
-                    className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 text-status-repeat hover:bg-status-repeat/15"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteDialogOpen(true)}
+                        aria-label="Sayfayı sil"
+                        className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 text-status-repeat hover:bg-status-repeat/15"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               </div>
 
@@ -780,7 +1037,10 @@ export function NoteWorkspaceView({
                     type="button"
                     aria-label="Sayfa ikonu seç"
                     onClick={() => setEmojiMenuOpen((v) => !v)}
-                    className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-elevated text-2xl transition-transform hover:scale-105"
+                    className={cn(
+                      "flex items-center justify-center rounded-2xl bg-surface-elevated transition-transform hover:scale-105",
+                      compact ? "h-10 w-10 text-xl" : "h-12 w-12 text-2xl",
+                    )}
                   >
                     {icon}
                   </button>
@@ -810,11 +1070,14 @@ export function NoteWorkspaceView({
                     onChange={(e) => handleTitleChange(e.target.value)}
                     placeholder="Sayfa Başlığı..."
                     aria-label="Sayfa Başlığı"
-                    className="w-full bg-transparent text-2xl font-extrabold tracking-tight text-ink placeholder:text-ink-muted focus:outline-none sm:text-3xl"
+                    className={cn(
+                      "w-full bg-transparent font-extrabold tracking-tight text-ink placeholder:text-ink-muted focus:outline-none",
+                      compact ? "text-xl" : "text-2xl sm:text-3xl",
+                    )}
                   />
 
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {initialPage.notebookId ? (
+                    {!compact && initialPage.notebookId ? (
                       <Link
                         href={`/notebooks/${initialPage.notebookId}`}
                         className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/25"
@@ -830,10 +1093,8 @@ export function NoteWorkspaceView({
                       className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-ink-on hover:bg-accent-hover"
                     >
                       <Layers className="h-3.5 w-3.5" />
-                      Bilgi Kartı Seti Yarat
-                      {liveCandidates.length > 0
-                        ? ` (${liveCandidates.length} aday hazır)`
-                        : ""}
+                      Kart Seti Yarat
+                      {liveCandidates.length > 0 ? ` (${liveCandidates.length})` : ""}
                     </button>
 
                     {hasToggles ? (
@@ -844,7 +1105,7 @@ export function NoteWorkspaceView({
                           className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:text-ink"
                         >
                           <EyeOff className="h-3.5 w-3.5" />
-                          Cevapları Gizle (Kendini Dene)
+                          Cevapları Gizle
                         </button>
                         <button
                           type="button"
@@ -861,7 +1122,7 @@ export function NoteWorkspaceView({
               </div>
 
               {/* Bloklar Listesi */}
-              <div className="mt-7 space-y-2">
+              <div className="mt-6 space-y-2">
                 {blocks.map((block, index) => {
                   if (block.type === "NUMBERED_ITEM") {
                     numberedCounter += 1;
@@ -880,6 +1141,10 @@ export function NoteWorkspaceView({
                       isSlashOpen={slashBlockId === block.id}
                       slashCommands={filteredSlashCommands}
                       slashActiveIdx={slashActiveIdx}
+                      allPages={allPages}
+                      dropPosition={
+                        dropTarget?.index === index ? dropTarget.pos : null
+                      }
                       onFocusBlock={setFocusedBlockId}
                       onRegisterRef={registerRef}
                       onContentInput={handleBlockContentInput}
@@ -889,13 +1154,19 @@ export function NoteWorkspaceView({
                       onInsertAfter={insertDirectlyAfter}
                       onMoveBlock={handleMoveBlock}
                       onRemoveBlock={handleRemoveBlock}
+                      onNavigateWikiLink={(t, m) => void handleNavigateWikiLink(t, m)}
+                      onUploadImageFile={(f, bid) => void uploadAndAttachImage(f, bid)}
+                      onDragStartBlock={handleDragStartBlock}
+                      onDragOverBlock={handleDragOverBlock}
+                      onDropOnBlock={handleDropOnBlock}
+                      onDragEndBlock={handleDragEndBlock}
                     />
                   );
                 })}
               </div>
 
               {/* Alt Hızlı Blok Ekleme Çubuğu */}
-              <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+              <div className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-line pt-4">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -907,7 +1178,7 @@ export function NoteWorkspaceView({
                   }
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Metin Bloğu
+                  Metin
                 </Button>
                 <Button
                   variant="secondary"
@@ -921,7 +1192,7 @@ export function NoteWorkspaceView({
                   }
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
-                  Açılır Soru-Cevap (Toggle)
+                  Toggle
                 </Button>
                 <Button
                   variant="secondary"
@@ -929,13 +1200,14 @@ export function NoteWorkspaceView({
                   onClick={() =>
                     void handleInsertBlockAfter(
                       blocks[blocks.length - 1]?.id ?? null,
-                      "TODO",
-                      { checked: false },
+                      "MATH",
+                      {},
+                      "\\frac{a}{b} = \\sqrt{x^2 + y^2}",
                     )
                   }
                 >
-                  <ListTodo className="h-3.5 w-3.5" />
-                  Yapılacak
+                  <Sigma className="h-3.5 w-3.5" />
+                  Formül
                 </Button>
                 <Button
                   variant="secondary"
@@ -943,23 +1215,115 @@ export function NoteWorkspaceView({
                   onClick={() =>
                     void handleInsertBlockAfter(
                       blocks[blocks.length - 1]?.id ?? null,
-                      "TABLE",
+                      "DIAGRAM",
+                      { language: "mermaid" },
+                      "graph LR\n  A[Girdi] --> B{İşlem}\n  B -->|Tamam| C((Sonuç))",
+                    )
+                  }
+                >
+                  <GitBranch className="h-3.5 w-3.5" />
+                  Diyagram
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    void handleInsertBlockAfter(
+                      blocks[blocks.length - 1]?.id ?? null,
+                      "WHITEBOARD",
+                      { strokes: [] },
+                      "Serbest Çizim",
+                    )
+                  }
+                >
+                  <PenTool className="h-3.5 w-3.5" />
+                  Çizim Tahtası
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    void handleInsertBlockAfter(
+                      blocks[blocks.length - 1]?.id ?? null,
+                      "DATABASE",
                       {
-                        rows: [
-                          ["Kavram", "Açıklama"],
-                          ["", ""],
+                        dbView: "kanban",
+                        dbItems: [
+                          {
+                            id: `db_${Date.now().toString(36)}`,
+                            title: "Yeni konu",
+                            status: "TODO",
+                            priority: "MEDIUM",
+                            tag: "Ders",
+                          },
                         ],
                       },
+                      "Konu Takip Panosu",
                     )
                   }
                 >
-                  <TableIcon className="h-3.5 w-3.5" />
-                  Tablo
+                  <Kanban className="h-3.5 w-3.5" />
+                  Kanban
                 </Button>
               </div>
+
+              {/* Çift Yönlü Geri Bağlantılar (Backlinks) */}
+              {initialPage.backlinks && initialPage.backlinks.length > 0 ? (
+                <div className="mt-6 rounded-2xl border border-line bg-surface p-4">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    <Link2 className="h-3.5 w-3.5 text-accent" />
+                    Bu Sayfaya Bağlantı Veren Notlar ({initialPage.backlinks.length})
+                  </h3>
+                  <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                    {initialPage.backlinks.map((bl) => (
+                      <button
+                        key={bl.pageId}
+                        type="button"
+                        onClick={() => navigateToPage(bl.pageId)}
+                        className="flex flex-col items-start rounded-xl border border-line bg-card p-3 text-left transition-colors hover:bg-card-hover"
+                      >
+                        <span className="text-xs font-bold text-ink">
+                          {bl.icon} {bl.title}
+                        </span>
+                        <span className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
+                          {bl.excerpt}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </Card>
         </div>
+
+        {/* Sağ: Otomatik İçindekiler (Table of Contents — TOC) */}
+        {!compact && tocHeadings.length > 0 ? (
+          <aside className="hidden xl:block">
+            <Card className="sticky top-20 p-3.5">
+              <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+                <ListTree className="h-3.5 w-3.5 text-accent" />
+                İçindekiler ({tocHeadings.length})
+              </h3>
+              <ul className="space-y-1 text-xs">
+                {tocHeadings.map((h) => (
+                  <li
+                    key={h.id}
+                    style={{ paddingLeft: `${(h.level - 1) * 10}px` }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => jumpToHeading(h.id)}
+                      className="w-full truncate rounded-lg px-2 py-1 text-left text-ink-muted transition-colors hover:bg-card hover:text-ink"
+                    >
+                      {h.text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </aside>
+        ) : null}
       </div>
 
       {/* Yıkıcı Sayfa Silme Onay Penceresi */}
@@ -999,7 +1363,13 @@ export function NoteWorkspaceView({
           pageId={initialPage.id}
           pageTitle={title}
           candidates={liveCandidates}
-          onCreated={() => router.refresh()}
+          onCreated={() => {
+            if (onNavigatePageInSplit) {
+              onNavigatePageInSplit(initialPage.id);
+            } else {
+              router.refresh();
+            }
+          }}
         />
       ) : null}
     </div>
