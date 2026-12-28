@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { BookOpenText, Check, Eye, Moon, Palette, Sun } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 
@@ -44,8 +45,7 @@ export const LORN_THEMES: readonly LornThemeOption[] = [
     id: "light",
     name: "Ferah Gündüz",
     badge: "Aydınlık Ortam",
-    description:
-      "Gün ışığında ve sınıf ortamında yüksek netlik sunan temiz akademik açık tema.",
+    description: "Gün ışığında ve sınıf ortamında yüksek netlik sunan temiz akademik açık tema.",
     previewBg: "#F4F6FA",
     previewCard: "#FFFFFF",
     previewText: "#181D26",
@@ -55,8 +55,7 @@ export const LORN_THEMES: readonly LornThemeOption[] = [
     id: "midnight",
     name: "Klasik Lacivert",
     badge: "Quizlet Gece",
-    description:
-      "Klasik koyu lacivert çalışma atmosferini yumuşatılmış kontrastla korur.",
+    description: "Klasik koyu lacivert çalışma atmosferini yumuşatılmış kontrastla korur.",
     previewBg: "#0E0F26",
     previewCard: "#27304A",
     previewText: "#ECEFF6",
@@ -100,6 +99,15 @@ export function ThemeSwitcher() {
     }
   }, []);
 
+  React.useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   function handleSelect(next: LornThemeId) {
     setTheme(next);
     applyLornTheme(next);
@@ -114,6 +122,8 @@ export function ThemeSwitcher() {
       <button
         type="button"
         onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label="Görünüm ve göz konforu temasını değiştir"
         title={`Görünüm Teması: ${activeMeta.name}`}
         className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-card-hover"
@@ -123,62 +133,68 @@ export function ThemeSwitcher() {
         <Palette className="h-3.5 w-3.5 hidden text-ink-muted sm:inline lg:hidden" />
       </button>
 
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Göz Konforu ve Görünüm Teması"
-        description="Çalışma ortamınıza ve ışık seviyesine göre göz yormayan okuma paletini seçin. Seçiminiz anında uygulanır."
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          {LORN_THEMES.map((opt) => {
-            const selected = opt.id === theme;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleSelect(opt.id)}
-                className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-colors ${
-                  selected
-                    ? "border-accent bg-accent-subtle"
-                    : "border-line bg-card hover:bg-card-hover"
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div
-                    className="flex items-center justify-between rounded-xl border p-2.5"
-                    style={{
-                      backgroundColor: opt.previewBg,
-                      borderColor: "rgba(128,128,128,0.22)",
-                    }}
+      {/* The header's backdrop filter otherwise makes it the fixed dialog's containing block. */}
+      {open &&
+        createPortal(
+          <Dialog
+            open={open}
+            className="flex flex-col overflow-hidden p-4 sm:p-6"
+            onOpenChange={setOpen}
+            title="Göz Konforu ve Görünüm Teması"
+            description="Çalışma ortamınıza ve ışık seviyesine göre göz yormayan okuma paletini seçin. Seçiminiz anında uygulanır."
+          >
+            <div className="-m-1 grid min-h-0 gap-3 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
+              {LORN_THEMES.map((opt) => {
+                const selected = opt.id === theme;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleSelect(opt.id)}
+                    className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition-colors ${
+                      selected
+                        ? "border-accent bg-accent-subtle"
+                        : "border-line bg-card hover:bg-card-hover"
+                    }`}
                   >
-                    <div
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
-                      style={{
-                        backgroundColor: opt.previewCard,
-                        color: opt.previewText,
-                      }}
-                    >
-                      Aa • LORN
-                    </div>
-                    <span
-                      className="h-4 w-4 rounded-full"
-                      style={{ backgroundColor: opt.previewAccent }}
-                    />
-                  </div>
+                    <div className="space-y-2.5">
+                      <div
+                        className="flex items-center justify-between rounded-xl border p-2.5"
+                        style={{
+                          backgroundColor: opt.previewBg,
+                          borderColor: "rgba(128,128,128,0.22)",
+                        }}
+                      >
+                        <div
+                          className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
+                          style={{
+                            backgroundColor: opt.previewCard,
+                            color: opt.previewText,
+                          }}
+                        >
+                          Aa • LORN
+                        </div>
+                        <span
+                          className="h-4 w-4 rounded-full"
+                          style={{ backgroundColor: opt.previewAccent }}
+                        />
+                      </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-ink">{opt.name}</p>
-                    {selected ? <Check className="h-4 w-4 shrink-0 text-accent" /> : null}
-                  </div>
-                  <p className="text-[11px] font-semibold text-accent">{opt.badge}</p>
-                  <p className="text-xs leading-relaxed text-ink-muted">{opt.description}</p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </Dialog>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-ink">{opt.name}</p>
+                        {selected ? <Check className="h-4 w-4 shrink-0 text-accent" /> : null}
+                      </div>
+                      <p className="text-[11px] font-semibold text-accent">{opt.badge}</p>
+                      <p className="text-xs leading-relaxed text-ink-muted">{opt.description}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Dialog>,
+          document.body,
+        )}
     </>
   );
 }
-
