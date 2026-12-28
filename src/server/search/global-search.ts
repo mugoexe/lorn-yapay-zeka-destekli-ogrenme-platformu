@@ -6,7 +6,7 @@ import { globalSearchQuerySchema } from "@/features/library/schemas";
 
 export interface GlobalSearchHit {
   id: string;
-  kind: "set" | "card" | "folder" | "notebook";
+  kind: "set" | "card" | "folder" | "notebook" | "note";
   title: string;
   subtitle: string;
   href: string;
@@ -42,7 +42,7 @@ export async function executeGlobalSearch(
       }
     : { visibility: "PUBLIC" };
 
-  const [sets, cards, folders, notebooks] = await Promise.all([
+  const [sets, cards, folders, notebooks, notePages] = await Promise.all([
     db.studySet.findMany({
       where: {
         AND: [
@@ -100,6 +100,30 @@ export async function executeGlobalSearch(
       take: 4,
       select: { id: true, title: true },
     }),
+    actor
+      ? db.notePage.findMany({
+          where: {
+            ownerId: actor.id,
+            isArchived: false,
+            OR: [
+              { title: { contains: q } },
+              {
+                blocks: {
+                  some: {
+                    OR: [
+                      { content: { contains: q } },
+                      { propsJson: { contains: q } },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+          orderBy: { updatedAt: "desc" },
+          take: 4,
+          select: { id: true, title: true, icon: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const hits: GlobalSearchHit[] = [
@@ -130,6 +154,13 @@ export async function executeGlobalSearch(
       title: n.title,
       subtitle: "AI Kaynak Defteri",
       href: `/notebooks/${n.id}`,
+    })),
+    ...notePages.map((p) => ({
+      id: p.id,
+      kind: "note" as const,
+      title: `${p.icon} ${p.title}`,
+      subtitle: "Kişisel Not Sayfası",
+      href: `/notes/${p.id}`,
     })),
   ];
 

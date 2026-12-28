@@ -360,6 +360,28 @@ export async function exportUserKvkkData(actorOverride?: AuthenticatedActor) {
     testAttempts,
     gameScores,
     notebooks,
+    notePages: await db.notePage.findMany({
+      where: { ownerId: actor.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        parentId: true,
+        title: true,
+        icon: true,
+        isPinned: true,
+        isArchived: true,
+        createdAt: true,
+        updatedAt: true,
+        blocks: {
+          orderBy: { orderKey: "asc" },
+          select: {
+            type: true,
+            content: true,
+            propsJson: true,
+          },
+        },
+      },
+    }),
     notifications,
   };
 }

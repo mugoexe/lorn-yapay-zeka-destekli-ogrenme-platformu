@@ -47,6 +47,7 @@ export const tr = {
     librarySection: "Kütüphanem",
     flashcards: "Bilgi Kartları",
     notebooks: "Kaynak Defterleri",
+    notes: "Notlarım",
     activities: "Etkinlikler",
     classes: "Sınıflar",
     folders: "Klasörler",

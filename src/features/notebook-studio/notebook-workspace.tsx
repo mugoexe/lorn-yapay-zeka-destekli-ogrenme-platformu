@@ -24,6 +24,7 @@ import { Evidence } from "./evidence";
 import { CitationRichText } from "@/features/notebook-studio/citation-text";
 import { Coverage } from "./coverage";
 import { StudioPanel } from "@/features/notebook-studio/studio-panel";
+import { SendNotebookEntryToNotesButton } from "@/features/notes/send-to-notes-button";
 import { ShareResourceButton } from "@/features/social/share-resource-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -476,6 +477,21 @@ export function NotebookWorkspace({
                         <Copy className="h-3.5 w-3.5" />
                         {tr.notebook.copyBtn}
                       </button>
+                      {isAuthenticated ? (
+                        <SendNotebookEntryToNotesButton
+                          notebookId={notebookId}
+                          notebookTitle={title}
+                          entryLabel={msg.role === "SUMMARY" ? "Ders Özeti" : "Kaynak Yanıtı"}
+                          markdownContent={msg.content}
+                          citations={msg.citations
+                            .filter((c) => sources.some((s) => s.id === c.sourceId && s.isSelected))
+                            .map((c) => ({
+                              refNumber: c.index,
+                              sourceTitle: c.sourceTitle,
+                              pageNumber: c.pageNumber,
+                            }))}
+                        />
+                      ) : null}
                       <button
                         type="button"
                         aria-label="Faydalı yanıt"

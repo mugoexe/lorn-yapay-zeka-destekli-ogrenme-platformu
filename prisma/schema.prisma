@@ -42,6 +42,7 @@ model User {
   testAttempts    TestAttempt[]
   gameScores      GameScore[]
   notebooks       Notebook[]
+  notePages       NotePage[]
   studioArtifacts StudioArtifact[]
   notifications   Notification[]
   aiUsageLogs     AiUsageLog[]
@@ -62,6 +63,7 @@ model Folder {
   owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   studySets StudySet[]
   notebooks Notebook[]
+  notePages NotePage[]
 
   @@index([ownerId, isPinned])
   @@index([ownerId, updatedAt])
@@ -116,9 +118,10 @@ model StudySet {
   folder     Folder?       @relation(fields: [folderId], references: [id], onDelete: SetNull)
   classGroup ClassGroup?   @relation(fields: [classId], references: [id], onDelete: SetNull)
   cards      Flashcard[]
-  attempts   TestAttempt[]
-  exams ExamSession[]
-  gameScores GameScore[]
+  attempts           TestAttempt[]
+  exams              ExamSession[]
+  gameScores         GameScore[]
+  embeddedNoteBlocks NoteBlock[]
 
   @@index([ownerId, updatedAt])
   @@index([visibility, updatedAt])
@@ -230,6 +233,7 @@ model Notebook {
   chunks     SourceChunk[]
   messages   NotebookMessage[]
   artifacts  StudioArtifact[]
+  notePages  NotePage[]
 
   @@index([ownerId, updatedAt])
 }
@@ -415,4 +419,49 @@ model Recheck {
   card Flashcard @relation(fields:[cardId],references:[id],onDelete:Cascade)
   @@unique([attemptId,cardId])
   @@index([userId,status,dueAt])
+}
+
+model NotePage {
+  id         String   @id @default(cuid())
+  ownerId    String
+  parentId   String?
+  folderId   String?
+  notebookId String?
+  title      String
+  icon       String   @default("📝")
+  coverColor String?
+  isPinned   Boolean  @default(false)
+  isArchived Boolean  @default(false)
+  orderKey   String   @default("i")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  owner    User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parent   NotePage?   @relation("NotePageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children NotePage[]  @relation("NotePageHierarchy")
+  folder   Folder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  notebook Notebook?   @relation(fields: [notebookId], references: [id], onDelete: SetNull)
+  blocks   NoteBlock[]
+
+  @@index([ownerId, isArchived, isPinned, updatedAt])
+  @@index([ownerId, parentId, orderKey])
+  @@index([notebookId])
+}
+
+model NoteBlock {
+  id          String   @id @default(cuid())
+  pageId      String
+  type        String   @default("PARAGRAPH")
+  content     String   @default("")
+  propsJson   String   @default("{}")
+  orderKey    String
+  linkedSetId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  page      NotePage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  linkedSet StudySet? @relation(fields: [linkedSetId], references: [id], onDelete: SetNull)
+
+  @@index([pageId, orderKey])
+  @@index([linkedSetId])
 }

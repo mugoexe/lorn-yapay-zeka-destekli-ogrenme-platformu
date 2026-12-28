@@ -8,6 +8,7 @@ import {
   Bell,
   BookOpen,
   FileCheck2,
+  FileText,
   FolderClosed,
   FolderPlus,
   Gamepad2,
@@ -79,6 +80,13 @@ const libraryNav = [
     tabKey: "",
     label: tr.sidebar.notebooks,
     icon: BookOpen,
+  },
+  {
+    href: "/notes",
+    matchPath: "/notes",
+    tabKey: "",
+    label: tr.sidebar.notes,
+    icon: FileText,
   },
   {
     href: "/library?tab=activities",

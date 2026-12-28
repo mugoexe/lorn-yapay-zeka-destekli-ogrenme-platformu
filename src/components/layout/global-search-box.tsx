@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, FolderClosed, Layers, Search } from "lucide-react";
+import { BookOpen, FileText, FolderClosed, Layers, Search } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
 import type { GlobalSearchHit } from "@/server/search/global-search";
 
@@ -103,6 +103,8 @@ export function GlobalSearchBox() {
                       <FolderClosed className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                     ) : hit.kind === "notebook" ? (
                       <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                    ) : hit.kind === "note" ? (
+                      <FileText className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                     ) : (
                       <Layers className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                     )}
