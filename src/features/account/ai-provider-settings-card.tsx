@@ -56,7 +56,7 @@ const PROVIDER_CARDS: Array<{
     title: "Yerel Ollama (100% Çevrimdışı)",
     subtitle: "Bilgisayarınızdaki ekran kartında çalışan açık kaynak LLM (Qwen 2.5, Llama 3.2)",
     defaultModel: "qwen2.5:3b",
-    defaultUrl: "http://127.0.0.1:11434",
+    defaultUrl: "",
   },
   {
     key: "GEMINI_BYOK",
@@ -101,41 +101,95 @@ export function AiProviderSettingsCard({
 
   const selectedMeta = PROVIDER_CARDS.find((p) => p.key === provider) ?? PROVIDER_CARDS[0]!;
 
-  const scanLocalOllama = React.useCallback(async (targetUrl?: string) => {
-    setScanningOllama(true);
-    const res = await discoverLocalOllamaModelsAction(targetUrl || "http://127.0.0.1:11434");
-    setScanningOllama(false);
-    if (res.ok && res.data) {
-      setOllamaReachable(res.data.reachable);
-      setOllamaModels(res.data.models);
-      if (res.data.models.length > 0) {
-        setModel((prev) => prev || res.data!.models[0]!.name);
-      }
-    }
+  const [testError, setTestError] = React.useState("");
+  const [scanError, setScanError] = React.useState("");
+  const [manualUrl, setManualUrl] = React.useState(false);
+  const [saved, setSaved] = React.useState({
+    provider: initialProvider,
+    model: initialModel,
+    baseUrl: initialBaseUrl,
+  });
+  const scanId = React.useRef(0);
+  const initialScan = React.useRef({ provider, model, baseUrl });
+  const busy = testing || saving;
+  const canReuseKey =
+    keyHint &&
+    provider === saved.provider &&
+    (provider !== "OPENAI_COMPAT" || baseUrl.trim().replace(/\/+$/, "") === saved.baseUrl);
+  function clearResult() {
+    setTestResult(null);
+    setTestError("");
+  }
+  const invalidateScan = React.useCallback(() => {
+    scanId.current++;
   }, []);
-
+  function stopScan() {
+    invalidateScan();
+    setScanningOllama(false);
+    setScanError("");
+    setOllamaReachable(null);
+    setOllamaModels([]);
+  }
+  const scanLocalOllama = React.useCallback(
+    async (url: string, automatic: boolean, requested: string) => {
+      const id = ++scanId.current;
+      setScanningOllama(true);
+      setScanError("");
+      setOllamaReachable(null);
+      setOllamaModels([]);
+      setTestResult(null);
+      setTestError("");
+      try {
+        const res = await discoverLocalOllamaModelsAction(url, automatic, requested);
+        if (id !== scanId.current) return;
+        if (!res.ok || !res.data) {
+          setScanError(res.error || "Tarama tamamlanamadı.");
+          return;
+        }
+        const result = res.data;
+        setOllamaReachable(result.reachable);
+        setOllamaModels(result.models);
+        if (automatic || !url.trim()) setBaseUrl(result.baseUrl);
+        const suggested =
+          result.models.find((m) => m.name === "qwen2.5:3b") ??
+          result.models.find((m) => !/embed/i.test(m.name));
+        setModel((prev) => prev || suggested?.name || "qwen2.5:3b");
+      } catch {
+        if (id === scanId.current) setScanError("Tarama tamamlanamadı. Tekrar deneyin.");
+      } finally {
+        if (id === scanId.current) setScanningOllama(false);
+      }
+    },
+    [],
+  );
   React.useEffect(() => {
-    if (provider === "OLLAMA") {
-      void scanLocalOllama(baseUrl || "http://127.0.0.1:11434");
-    }
-  }, [provider, baseUrl, scanLocalOllama]);
+    const current = initialScan.current;
+    if (current.provider === "OLLAMA") void scanLocalOllama(current.baseUrl, true, current.model);
+    return invalidateScan;
+  }, [scanLocalOllama, invalidateScan]);
 
   function handleSelectProvider(next: ProviderOption) {
+    if (provider === next) return;
+    stopScan();
+    clearResult();
+    setApiKey("");
+    setManualUrl(false);
+    const meta = PROVIDER_CARDS.find((item) => item.key === next)!;
+    const nextUrl = (next === saved.provider ? saved.baseUrl : null) ?? meta.defaultUrl ?? "";
+    const nextModel =
+      (next === saved.provider ? saved.model : null) ??
+      (next === "SYSTEM" || next === "OLLAMA" ? "" : meta.defaultModel);
     setProvider(next);
-    setTestResult(null);
-    const meta = PROVIDER_CARDS.find((p) => p.key === next);
-    if (meta?.defaultUrl) {
-      setBaseUrl(meta.defaultUrl);
-    }
-    if (next === "OLLAMA" && !model) {
-      setModel("qwen2.5:3b");
-    }
+    setBaseUrl(nextUrl);
+    setModel(nextModel);
+    if (next === "OLLAMA") void scanLocalOllama(nextUrl, true, nextModel);
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || scanningOllama) return;
     setSaving(true);
-    setTestResult(null);
+    clearResult();
     const res = await updateUserAiSettingsAction({
       provider,
       model,
@@ -151,7 +205,13 @@ export function AiProviderSettingsCard({
     }
     setApiKey("");
     setKeyHint(res.data.aiKeyHint);
-    notify("AI sağlayıcı ayarlarınız AES-256-GCM ile şifrelenerek kaydedildi.", "success");
+    setSaved({
+      provider: res.data.aiProviderPref,
+      baseUrl: res.data.aiBaseUrl,
+      model: res.data.aiModelPref,
+    });
+    setBaseUrl(res.data.aiBaseUrl ?? "");
+    notify("Yapay zekâ tercihiniz kaydedildi.", "success");
     router.refresh();
   }
 
@@ -166,6 +226,11 @@ export function AiProviderSettingsCard({
     });
     setSaving(false);
     if (res.ok) {
+      stopScan();
+      clearResult();
+      setBaseUrl("");
+      setModel("");
+      setSaved({ provider: "SYSTEM", model: null, baseUrl: null });
       setProvider("SYSTEM");
       setKeyHint(null);
       setApiKey("");
@@ -175,16 +240,21 @@ export function AiProviderSettingsCard({
   }
 
   async function handleTestConnection() {
+    if (busy || scanningOllama) return;
     setTesting(true);
-    setTestResult(null);
-    const res = await verifyUserAiSettingsAction();
-    setTesting(false);
-    if (!res.ok || !res.data) {
-      notify(res.error ?? "AI bağlantı testi başarısız.", "error");
-      return;
+    clearResult();
+    try {
+      const res = await verifyUserAiSettingsAction({ provider, model, baseUrl, apiKey });
+      if (!res.ok || !res.data?.ok) {
+        setTestError(res.error || "Bağlantı doğrulanamadı.");
+        return;
+      }
+      setTestResult(res.data.message);
+    } catch {
+      setTestError("LORN sunucusuna ulaşılamadı. Tekrar deneyin.");
+    } finally {
+      setTesting(false);
     }
-    setTestResult(res.data.message);
-    notify(res.data.message, "success");
   }
 
   return (
@@ -202,14 +272,16 @@ export function AiProviderSettingsCard({
 
         <p className="text-xs text-ink-muted">
           Bilgisayarınızda çalışan yerel <strong>Ollama</strong> modelini veya kendi Google Gemini /
-          OpenAI / Groq API anahtarınızı bağlayarak Not Defteri özetlerini ve 8 Studio aracını gerçek
-          büyük dil modelleriyle çalıştırabilirsiniz.
+          OpenAI / Groq API anahtarınızı bağlayarak Not Defteri özetlerini ve 8 Studio aracını
+          gerçek büyük dil modelleriyle çalıştırabilirsiniz.
         </p>
 
         <div className="grid gap-2.5 sm:grid-cols-2">
           {PROVIDER_CARDS.map((item) => (
             <button
               key={item.key}
+              disabled={busy}
+              aria-pressed={provider === item.key}
               type="button"
               onClick={() => handleSelectProvider(item.key)}
               className={`rounded-xl border p-3.5 text-left transition-colors ${
@@ -230,7 +302,11 @@ export function AiProviderSettingsCard({
               <label className="text-xs font-semibold text-ink-muted">Model Adı</label>
               <Input
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
+                disabled={busy || scanningOllama}
+                onChange={(e) => {
+                  clearResult();
+                  setModel(e.target.value);
+                }}
                 placeholder={`Örn. ${selectedMeta.defaultModel}`}
                 aria-label="AI Model Adı"
               />
@@ -241,8 +317,14 @@ export function AiProviderSettingsCard({
                 <label className="text-xs font-semibold text-ink-muted">Servis URL Adresi</label>
                 <Input
                   value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder={selectedMeta.defaultUrl}
+                  disabled={busy}
+                  onChange={(e) => {
+                    stopScan();
+                    clearResult();
+                    setBaseUrl(e.target.value);
+                    setManualUrl(Boolean(e.target.value.trim()));
+                  }}
+                  placeholder={provider === "OLLAMA" ? "Otomatik algıla" : selectedMeta.defaultUrl}
                   aria-label="AI Servis URL"
                 />
               </div>
@@ -251,7 +333,7 @@ export function AiProviderSettingsCard({
             {provider === "OLLAMA" ? (
               <div className="space-y-2 rounded-xl border border-line bg-card p-3.5 sm:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-ink">
                     <HardDriveDownload className="h-4 w-4 text-status-easy" />
                     <span>Bilgisayarınızdaki Kurulu Yerel Modeller</span>
                     {ollamaReachable === true ? (
@@ -262,7 +344,8 @@ export function AiProviderSettingsCard({
                   </div>
                   <button
                     type="button"
-                    onClick={() => void scanLocalOllama(baseUrl || "http://127.0.0.1:11434")}
+                    disabled={busy || scanningOllama}
+                    onClick={() => void scanLocalOllama(baseUrl, !manualUrl, model)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-card-hover"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${scanningOllama ? "animate-spin" : ""}`} />
@@ -278,7 +361,11 @@ export function AiProviderSettingsCard({
                         <button
                           key={m.name}
                           type="button"
-                          onClick={() => setModel(m.name)}
+                          disabled={busy}
+                          onClick={() => {
+                            clearResult();
+                            setModel(m.name);
+                          }}
                           className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
                             active
                               ? "border-accent bg-accent text-ink-on"
@@ -296,9 +383,14 @@ export function AiProviderSettingsCard({
                   </div>
                 ) : (
                   <p className="text-xs text-ink-muted">
-                    {ollamaReachable === false
-                      ? "Yerel Ollama servisine (127.0.0.1:11434) şu an ulaşılamadı. Servis başladığında burada kurulu modeller listelenir."
-                      : "Henüz indirilmiş yerel model algılanmadı."}
+                    {scanningOllama
+                      ? "Ollama modelleri aranıyor…"
+                      : scanError ||
+                        (ollamaReachable === false
+                          ? "Ollama servisine ulaşılamadı. Adresi kontrol edin veya URL alanını boşaltıp yeniden tarayın."
+                          : ollamaReachable === true
+                            ? "Ollama çalışıyor ancak kurulu model bulunamadı."
+                            : "Adresi kontrol etmek için yerel modelleri tarayın.")}
                   </p>
                 )}
               </div>
@@ -311,7 +403,7 @@ export function AiProviderSettingsCard({
                     <KeyRound className="h-3.5 w-3.5 text-accent" />
                     <span>API Anahtarı</span>
                   </label>
-                  {keyHint ? (
+                  {canReuseKey ? (
                     <span className="font-mono text-[11px] text-status-easy">
                       Kayıtlı: {keyHint}
                     </span>
@@ -321,9 +413,13 @@ export function AiProviderSettingsCard({
                   type="password"
                   autoComplete="off"
                   value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => {
+                    clearResult();
+                    setApiKey(e.target.value);
+                  }}
                   placeholder={
-                    keyHint
+                    keyHint && canReuseKey
                       ? "Değiştirmek için yeni anahtar girin (boş bırakırsanız mevcut korunur)"
                       : "AIzaSy... veya sk-..."
                   }
@@ -334,17 +430,37 @@ export function AiProviderSettingsCard({
           </div>
         ) : null}
 
+        <p className="text-xs text-ink-muted">
+          Bağlantı testi formdaki değerleri kullanır. Tercihleriniz yalnızca uyguladığınızda
+          kaydedilir.
+        </p>
+        {testError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-status-repeat/40 p-3 text-xs text-status-repeat"
+          >
+            {testError}
+          </div>
+        )}
         {testResult ? (
           <div className="flex items-center gap-2 rounded-xl border border-status-easy/40 bg-status-easy/15 px-3.5 py-2.5 text-xs font-semibold text-status-easy">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{testResult}</span>
+            <span role="status" className="break-all">
+              {testResult}
+            </span>
           </div>
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {keyHint ? (
-              <Button type="button" variant="ghost" size="sm" onClick={handleClearKey}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy || scanningOllama}
+                onClick={handleClearKey}
+              >
                 Kayıtlı Anahtarı Temizle
               </Button>
             ) : null}
@@ -353,7 +469,7 @@ export function AiProviderSettingsCard({
             <Button
               type="button"
               variant="secondary"
-              disabled={testing || saving}
+              disabled={busy || scanningOllama}
               onClick={handleTestConnection}
             >
               {testing ? (
@@ -363,7 +479,7 @@ export function AiProviderSettingsCard({
               )}
               Bağlantıyı Test Et
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>
+            <Button type="submit" variant="primary" disabled={busy || scanningOllama}>
               <Save className="h-4 w-4" />
               {saving ? "Şifreleniyor..." : "AI Tercihini Uygula"}
             </Button>

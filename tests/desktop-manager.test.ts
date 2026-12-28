@@ -13,10 +13,7 @@ import {
 } from "@/features/desktop/service";
 
 const require = createRequire(import.meta.url);
-const {
-  backupDatabaseFile,
-  preparePersistentUserData,
-} = require("../desktop/runtime.cjs");
+const { backupDatabaseFile, preparePersistentUserData } = require("../desktop/runtime.cjs");
 
 async function makeActor(role: "STUDENT" | "ADMIN") {
   const user = await registerUser({
@@ -40,7 +37,7 @@ describe("Masaüstü Kalıcı Veri Çekirdeği, Atomik Yedekleme ve Yetki Sını
     else process.env.LORN_USER_DATA_DIR = origUserDataDir;
   });
 
-  it("Sunucu modunda normal STUDENT hesabını reddeder (403); masaüstü modunda veya ADMIN hesabında izin verir", async () => {
+  it("Her iki modda yalnızca ADMIN yönetebilir", async () => {
     delete process.env.LORN_DESKTOP_MODE;
     const student = await makeActor("STUDENT");
     const admin = await makeActor("ADMIN");
@@ -59,24 +56,32 @@ describe("Masaüstü Kalıcı Veri Çekirdeği, Atomik Yedekleme ve Yetki Sını
     try {
       process.env.LORN_USER_DATA_DIR = tempDataDir;
       const adminStatus = await getDesktopManagerStatus(admin);
-      expect(adminStatus.version).toBe("3.1.0");
+      expect(adminStatus.version).toBe("3.2.0");
       expect(adminStatus.isDesktopMode).toBe(false);
 
-      // LORN_DESKTOP_MODE=1 iken yerel kullanıcı kendi masaüstü uygulamasını yönetebilir
+      // Masaüstü yönetimi de rol denetimi gerektirir.
       process.env.LORN_DESKTOP_MODE = "1";
-      expect(canActorManageDesktop(student)).toBe(true);
+      expect(canActorManageDesktop(student)).toBe(false);
+      expect(canActorManageDesktop({ ...student, role: "INSTRUCTOR" })).toBe(false);
+      await expect(getDesktopManagerStatus(student)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(createWorkspaceDatabaseBackup(student)).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      await expect(readBackupFileForDownload("anything", student)).rejects.toMatchObject({
+        statusCode: 403,
+      });
 
-      const snap = await createWorkspaceDatabaseBackup(student);
+      const snap = await createWorkspaceDatabaseBackup(admin);
       expect(snap.fileName).toMatch(/^lorn-manual-\d{14}-[a-f0-9]{6}\.db$/);
       expect(snap.byteSize).toBeGreaterThan(0);
 
-      const downloaded = await readBackupFileForDownload(snap.fileName, student);
+      const downloaded = await readBackupFileForDownload(snap.fileName, admin);
       expect(downloaded.buffer.byteLength).toBe(snap.byteSize);
 
       // Path traversal denemeleri reddedilir
-      await expect(
-        readBackupFileForDownload("../lorn-v3.db", student),
-      ).rejects.toMatchObject({ statusCode: 400 });
+      await expect(readBackupFileForDownload("../lorn-v3.db", admin)).rejects.toMatchObject({
+        statusCode: 400,
+      });
     } finally {
       fs.rmSync(tempDataDir, { recursive: true, force: true });
     }
@@ -87,7 +92,7 @@ describe("Masaüstü Kalıcı Veri Çekirdeği, Atomik Yedekleme ve Yetki Sını
     try {
       const dummyDb = path.join(tempRoot, "source.db");
       const backupsDir = path.join(tempRoot, "backups");
-      fs.writeFileSync(dummyDb, "sqlite-dummy-bytes");
+      fs.copyFileSync(process.env.DATABASE_URL!.slice(5), dummyDb);
 
       for (let i = 0; i < 18; i += 1) {
         backupDatabaseFile(dummyDb, backupsDir, "rot");
@@ -103,6 +108,77 @@ describe("Masaüstü Kalıcı Veri Çekirdeği, Atomik Yedekleme ve Yetki Sını
       expect(prepared.authSecret.length).toBeGreaterThanOrEqual(32);
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("3.2 · Çevrimdışı kurtarma", () => {
+  const snapshots = require("../desktop/snapshots.cjs");
+  function fixture() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lorn-restore-"));
+    const db = path.join(dir, "lorn-v3.db"),
+      backups = path.join(dir, "backups");
+    fs.copyFileSync(process.env.DATABASE_URL!.slice(5), db);
+    return { dir, db, backups };
+  }
+  it("Açılışta doğrular, önceki veriyi de saklar ve ikinci kez çalışmaz", () => {
+    const { dir, db, backups } = fixture();
+    const { DatabaseSync } = require("node:sqlite");
+    try {
+      const add = (n: number) => {
+        const c = new DatabaseSync(db);
+        c.exec("PRAGMA user_version=" + n);
+        c.close();
+      };
+      add(3);
+      const file = path.basename(snapshots.backupDatabaseFile(db, backups, "manual"));
+      add(9);
+      snapshots.requestRestore(dir, file);
+      expect(() => snapshots.requestRestore(dir, file)).toThrow();
+      expect(snapshots.applyRestore(dir)).toBe(true);
+      expect(snapshots.applyRestore(dir)).toBe(false);
+      const read = (name: string) => {
+        const c = new DatabaseSync(name);
+        try {
+          return c.prepare("pragma user_version").get().user_version;
+        } finally {
+          c.close();
+        }
+      };
+      expect(read(db)).toBe(3);
+      expect(
+        read(
+          path.join(
+            backups,
+            fs.readdirSync(backups).find((f) => f.includes("pre-restore"))!,
+          ),
+        ),
+      ).toBe(9);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("Bozuk, sonradan değişen veya farklı şemalı yedek canlı dosyaya dokunamaz", () => {
+    const { dir, db, backups } = fixture();
+    try {
+      const target = snapshots.backupDatabaseFile(db, backups, "manual");
+      const file = path.basename(target),
+        before = fs.readFileSync(db);
+      expect(() => snapshots.requestRestore(dir, "../" + file)).toThrow();
+      snapshots.requestRestore(dir, file);
+      fs.appendFileSync(target, "fark");
+      expect(() => snapshots.applyRestore(dir)).toThrow();
+      fs.writeFileSync(target, "bozuk");
+      expect(() => snapshots.requestRestore(dir, file)).toThrow();
+      fs.copyFileSync(db, target);
+      const { DatabaseSync } = require("node:sqlite");
+      const c = new DatabaseSync(target);
+      c.exec("CREATE TABLE incompatible(id TEXT)");
+      c.close();
+      expect(() => snapshots.requestRestore(dir, file)).toThrow();
+      expect(fs.readFileSync(db).equals(before)).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });

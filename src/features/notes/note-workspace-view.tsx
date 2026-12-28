@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { DraftQueue, fields } from "./draft-queue";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -47,8 +48,7 @@ import type { NoteBlockProps, NoteBlockType, NoteCoverColor } from "./schemas";
 import type { NoteBlockItem, NotePageDetail, NotePageTreeItem } from "./service";
 
 const FlashcardBuilderDialog = dynamic(
-  () =>
-    import("./flashcard-builder-dialog").then((m) => m.FlashcardBuilderDialog),
+  () => import("./flashcard-builder-dialog").then((m) => m.FlashcardBuilderDialog),
   { ssr: false },
 );
 
@@ -59,20 +59,7 @@ interface NoteWorkspaceViewProps {
   onNavigatePageInSplit?: (pageId: string) => void;
 }
 
-const EMOJI_PRESETS = [
-  "📝",
-  "📘",
-  "🧠",
-  "🎯",
-  "🔬",
-  "⚡",
-  "📐",
-  "💡",
-  "🗂️",
-  "🚀",
-  "🧪",
-  "📌",
-];
+const EMOJI_PRESETS = ["📝", "📘", "🧠", "🎯", "🔬", "⚡", "📐", "💡", "🗂️", "🚀", "🧪", "📌"];
 
 const COVER_STYLES: Record<NoteCoverColor, string> = {
   indigo: "from-indigo-600/40 via-blue-600/25 to-transparent border-indigo-500/30",
@@ -92,7 +79,10 @@ const COVER_DOT_CLASSES: Record<NoteCoverColor, string> = {
   violet: "bg-violet-600",
 };
 
-export function NoteWorkspaceView({
+export function NoteWorkspaceView(props: NoteWorkspaceViewProps) {
+  return <NoteEditor key={props.initialPage.editorId + ":" + props.initialPage.id} {...props} />;
+}
+function NoteEditor({
   initialPage,
   allPages,
   compact = false,
@@ -103,9 +93,7 @@ export function NoteWorkspaceView({
 
   const [title, setTitle] = React.useState(initialPage.title);
   const [icon, setIcon] = React.useState(initialPage.icon);
-  const [coverColor, setCoverColor] = React.useState<NoteCoverColor | null>(
-    initialPage.coverColor,
-  );
+  const [coverColor, setCoverColor] = React.useState<NoteCoverColor | null>(initialPage.coverColor);
   const [isPinned, setIsPinned] = React.useState(initialPage.isPinned);
   const [blocks, setBlocks] = React.useState<NoteBlockItem[]>(initialPage.blocks);
   const [focusedBlockId, setFocusedBlockId] = React.useState<string | null>(
@@ -131,44 +119,50 @@ export function NoteWorkspaceView({
   const [slashActiveIdx, setSlashActiveIdx] = React.useState(0);
 
   const blockRefs = React.useRef<Record<string, HTMLTextAreaElement | null>>({});
-  const saveTimers = React.useRef<Record<string, number>>({});
-  const titleTimer = React.useRef<number | null>(null);
-  const activePageIdRef = React.useRef(initialPage.id);
 
-  const clearAllTimers = React.useCallback(() => {
-    for (const key of Object.keys(saveTimers.current)) {
-      window.clearTimeout(saveTimers.current[key]);
-      delete saveTimers.current[key];
-    }
-    if (titleTimer.current) {
-      window.clearTimeout(titleTimer.current);
-      titleTimer.current = null;
-    }
-  }, []);
-
-  React.useEffect(() => clearAllTimers, [clearAllTimers]);
-
+  const liveBlocks = React.useRef(blocks);
+  React.useLayoutEffect(() => {
+    liveBlocks.current = blocks;
+  }, [blocks]);
+  const [sync, setSync] = React.useState({ pending: 0, failed: false, volatile: false });
+  const [drafts] = React.useState(
+    () =>
+      new DraftQueue(
+        initialPage,
+        async (key, value) => {
+          const result =
+            typeof value === "string"
+              ? await updateNotePageMetaAction({ pageId: initialPage.id, title: value })
+              : await updateNoteBlockAction({ blockId: key, ...value });
+          return result.ok;
+        },
+        (pending, failed, volatile) => setSync({ pending, failed, volatile }),
+      ),
+  );
   React.useEffect(() => {
-    if (activePageIdRef.current !== initialPage.id) {
-      clearAllTimers();
-      activePageIdRef.current = initialPage.id;
-      setTitle(initialPage.title);
-      setIcon(initialPage.icon);
-      setCoverColor(initialPage.coverColor);
-      setIsPinned(initialPage.isPinned);
-      setBlocks(initialPage.blocks);
-      setFocusedBlockId(initialPage.blocks[0]?.id ?? null);
-      setPendingCount(0);
-      return;
-    }
-
+    drafts.recover((key, value) => {
+      if (typeof value === "string") setTitle(value);
+      else setBlocks((rows) => rows.map((b) => (b.id === key ? { ...b, ...value } : b)));
+    });
+    const hide = () => {
+      if (document.visibilityState === "hidden") drafts.flush();
+    };
+    window.addEventListener("pagehide", drafts.flush);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("pagehide", drafts.flush);
+      document.removeEventListener("visibilitychange", hide);
+      drafts.flush();
+    };
+  }, [drafts]);
+  React.useEffect(() => {
     setBlocks((prev) => {
       const existingIds = new Set(prev.map((b) => b.id));
       const newlyAdded = initialPage.blocks.filter((b) => !existingIds.has(b.id));
       if (newlyAdded.length === 0) return prev;
       return [...prev, ...newlyAdded];
     });
-  }, [initialPage, clearAllTimers]);
+  }, [initialPage]);
 
   const deferredBlocks = React.useDeferredValue(blocks);
   const liveCandidates = React.useMemo(
@@ -182,9 +176,7 @@ export function NoteWorkspaceView({
       deferredBlocks
         .filter(
           (b) =>
-            (b.type === "HEADING_1" ||
-              b.type === "HEADING_2" ||
-              b.type === "HEADING_3") &&
+            (b.type === "HEADING_1" || b.type === "HEADING_2" || b.type === "HEADING_3") &&
             b.content.trim().length > 0,
         )
         .map((b) => ({
@@ -216,48 +208,10 @@ export function NoteWorkspaceView({
     [onNavigatePageInSplit, router],
   );
 
-  const scheduleBlockSave = React.useCallback(
-    (
-      blockId: string,
-      payload: {
-        type?: NoteBlockType;
-        content?: string;
-        props?: NoteBlockProps;
-      },
-    ) => {
-      const existing = saveTimers.current[blockId];
-      if (existing) {
-        window.clearTimeout(existing);
-      } else {
-        setPendingCount((c) => c + 1);
-      }
-      saveTimers.current[blockId] = window.setTimeout(async () => {
-        delete saveTimers.current[blockId];
-        const res = await updateNoteBlockAction({ blockId, ...payload });
-        setPendingCount((c) => Math.max(0, c - 1));
-        if (!res.ok) notify(res.error, "error");
-      }, 350);
-    },
-    [notify],
-  );
-
   function handleTitleChange(nextTitle: string) {
     setTitle(nextTitle);
-    if (titleTimer.current) {
-      window.clearTimeout(titleTimer.current);
-      titleTimer.current = null;
-    }
-    if (!nextTitle.trim()) return;
-    setPendingCount((c) => c + 1);
-    titleTimer.current = window.setTimeout(async () => {
-      titleTimer.current = null;
-      const res = await updateNotePageMetaAction({
-        pageId: initialPage.id,
-        title: nextTitle.trim(),
-      });
-      setPendingCount((c) => Math.max(0, c - 1));
-      if (!res.ok) notify(res.error, "error");
-    }, 400);
+    if (nextTitle.trim()) drafts.edit("title", nextTitle.trim());
+    else drafts.discard("title");
   }
 
   async function handleMetaQuickUpdate(patch: {
@@ -311,7 +265,7 @@ export function NoteWorkspaceView({
   );
 
   async function handleConfirmDeletePage() {
-    clearAllTimers();
+    drafts.flush();
     setDeletingPage(true);
     const res = await deleteNotePageAction({ pageId: initialPage.id });
     setDeletingPage(false);
@@ -319,6 +273,7 @@ export function NoteWorkspaceView({
       notify(res.error, "error");
       return;
     }
+    drafts.discardAll();
     setDeleteDialogOpen(false);
     notify("Not sayfası silindi.", "info");
     router.push("/notes");
@@ -326,20 +281,14 @@ export function NoteWorkspaceView({
 
   const updateLocalBlock = React.useCallback(
     (blockId: string, updater: (b: NoteBlockItem) => NoteBlockItem) => {
-      setBlocks((prev) =>
-        prev.map((b) => {
-          if (b.id !== blockId) return b;
-          const next = updater(b);
-          scheduleBlockSave(blockId, {
-            type: next.type,
-            content: next.content,
-            props: next.props,
-          });
-          return next;
-        }),
-      );
+      const old = liveBlocks.current.find((b) => b.id === blockId);
+      if (!old) return;
+      const next = updater(old);
+      drafts.edit(blockId, fields(next), fields(old));
+      liveBlocks.current = liveBlocks.current.map((b) => (b.id === blockId ? next : b));
+      setBlocks((prev) => prev.map((b) => (b.id === blockId ? next : b)));
     },
-    [scheduleBlockSave],
+    [drafts],
   );
 
   const applySlashCommand = React.useCallback(
@@ -350,8 +299,7 @@ export function NoteWorkspaceView({
       updateLocalBlock(blockId, (b) => ({
         ...b,
         type: cmd.type,
-        content:
-          cmd.defaultContent ?? (b.content.startsWith("/") ? "" : b.content),
+        content: cmd.defaultContent ?? (b.content.startsWith("/") ? "" : b.content),
         props: cmd.defaultProps ? { ...cmd.defaultProps } : {},
       }));
       window.setTimeout(() => {
@@ -523,8 +471,7 @@ export function NoteWorkspaceView({
             },
           }));
         } else {
-          const afterId =
-            focusedBlockId ?? blocks[blocks.length - 1]?.id ?? null;
+          const afterId = focusedBlockId ?? blocks[blocks.length - 1]?.id ?? null;
           await handleInsertBlockAfter(afterId, "IMAGE", {
             mediaFile,
             imageWidth: "md",
@@ -537,14 +484,7 @@ export function NoteWorkspaceView({
         notify("Görsel yüklenirken bağlantı hatası oluştu.", "error");
       }
     },
-    [
-      blocks,
-      focusedBlockId,
-      handleInsertBlockAfter,
-      initialPage.id,
-      notify,
-      updateLocalBlock,
-    ],
+    [blocks, focusedBlockId, handleInsertBlockAfter, initialPage.id, notify, updateLocalBlock],
   );
 
   function handleWorkspacePaste(e: React.ClipboardEvent<HTMLDivElement>) {
@@ -561,12 +501,7 @@ export function NoteWorkspaceView({
 
   const handleRemoveBlock = React.useCallback(
     async (blockId: string, focusIndex?: number) => {
-      if (saveTimers.current[blockId]) {
-        window.clearTimeout(saveTimers.current[blockId]);
-        delete saveTimers.current[blockId];
-        setPendingCount((c) => Math.max(0, c - 1));
-      }
-
+      drafts.discard(blockId);
       if (blocks.length <= 1) {
         updateLocalBlock(blockId, (b) => ({
           ...b,
@@ -576,8 +511,7 @@ export function NoteWorkspaceView({
         }));
         return;
       }
-      const prevBlock =
-        focusIndex !== undefined && focusIndex > 0 ? blocks[focusIndex - 1] : null;
+      const prevBlock = focusIndex !== undefined && focusIndex > 0 ? blocks[focusIndex - 1] : null;
       setBlocks((prev) => prev.filter((b) => b.id !== blockId));
       const res = await deleteNoteBlockAction({ blockId });
       if (!res.ok) {
@@ -592,7 +526,7 @@ export function NoteWorkspaceView({
         }, 20);
       }
     },
-    [blocks, notify, router, updateLocalBlock],
+    [blocks, drafts, notify, router, updateLocalBlock],
   );
 
   const reorderBlockToIndex = React.useCallback(
@@ -650,11 +584,8 @@ export function NoteWorkspaceView({
       }
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
-      const pos: "before" | "after" =
-        e.clientY - rect.top < rect.height / 2 ? "before" : "after";
-      setDropTarget((prev) =>
-        prev?.index === index && prev.pos === pos ? prev : { index, pos },
-      );
+      const pos: "before" | "after" = e.clientY - rect.top < rect.height / 2 ? "before" : "after";
+      setDropTarget((prev) => (prev?.index === index && prev.pos === pos ? prev : { index, pos }));
     },
     [],
   );
@@ -664,8 +595,7 @@ export function NoteWorkspaceView({
       e.preventDefault();
       const fromIdx = dragSourceIdxRef.current;
       const rect = e.currentTarget.getBoundingClientRect();
-      const pos: "before" | "after" =
-        e.clientY - rect.top < rect.height / 2 ? "before" : "after";
+      const pos: "before" | "after" = e.clientY - rect.top < rect.height / 2 ? "before" : "after";
       dragSourceIdxRef.current = null;
       setDropTarget(null);
       if (fromIdx === null || fromIdx === targetIdx) return;
@@ -683,11 +613,7 @@ export function NoteWorkspaceView({
   }, []);
 
   const handleBlockKeyDown = React.useCallback(
-    (
-      e: React.KeyboardEvent<HTMLTextAreaElement>,
-      block: NoteBlockItem,
-      index: number,
-    ) => {
+    (e: React.KeyboardEvent<HTMLTextAreaElement>, block: NoteBlockItem, index: number) => {
       if (slashBlockId === block.id && filteredSlashCommands.length > 0) {
         if (e.key === "ArrowDown") {
           e.preventDefault();
@@ -718,9 +644,7 @@ export function NoteWorkspaceView({
       if (e.key === "Enter" && !e.shiftKey && block.type !== "CODE") {
         e.preventDefault();
         const isListLike =
-          block.type === "BULLET_ITEM" ||
-          block.type === "NUMBERED_ITEM" ||
-          block.type === "TODO";
+          block.type === "BULLET_ITEM" || block.type === "NUMBERED_ITEM" || block.type === "TODO";
 
         if (isListLike && block.content.trim().length === 0) {
           updateLocalBlock(block.id, (b) => ({
@@ -776,12 +700,9 @@ export function NoteWorkspaceView({
     ],
   );
 
-  const registerRef = React.useCallback(
-    (blockId: string, el: HTMLTextAreaElement | null) => {
-      blockRefs.current[blockId] = el;
-    },
-    [],
-  );
+  const registerRef = React.useCallback((blockId: string, el: HTMLTextAreaElement | null) => {
+    blockRefs.current[blockId] = el;
+  }, []);
 
   const insertDirectlyAfter = React.useCallback(
     (afterId: string) => {
@@ -791,14 +712,12 @@ export function NoteWorkspaceView({
   );
 
   function handleToggleSelfTestMode(collapseAll: boolean) {
-    setBlocks((prev) =>
-      prev.map((b) => {
-        if (b.type !== "TOGGLE") return b;
-        const nextProps = { ...b.props, collapsed: collapseAll };
-        scheduleBlockSave(b.id, { props: nextProps });
-        return { ...b, props: nextProps };
-      }),
-    );
+    for (const b of blocks)
+      if (b.type === "TOGGLE")
+        updateLocalBlock(b.id, (row) => ({
+          ...row,
+          props: { ...row.props, collapsed: collapseAll },
+        }));
     notify(
       collapseAll
         ? "Kendini Dene Modu: Tüm açılır cevaplar gizlendi!"
@@ -855,17 +774,10 @@ export function NoteWorkspaceView({
         {!compact ? (
           <aside className="space-y-3">
             <div className="flex items-center justify-between lg:hidden">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setMobileTreeOpen((v) => !v)}
-              >
+              <Button variant="secondary" size="sm" onClick={() => setMobileTreeOpen((v) => !v)}>
                 Sayfa Ağacı ({allPages.length})
               </Button>
-              <Link
-                href="/notes"
-                className="text-xs font-semibold text-accent hover:underline"
-              >
+              <Link href="/notes" className="text-xs font-semibold text-accent hover:underline">
                 Tüm Notlar →
               </Link>
             </div>
@@ -901,10 +813,7 @@ export function NoteWorkspaceView({
           <Card className="overflow-hidden">
             {coverColor && !compact ? (
               <div
-                className={cn(
-                  "h-28 w-full border-b bg-gradient-to-r",
-                  COVER_STYLES[coverColor],
-                )}
+                className={cn("h-28 w-full border-b bg-gradient-to-r", COVER_STYLES[coverColor])}
               />
             ) : null}
 
@@ -940,9 +849,22 @@ export function NoteWorkspaceView({
                     className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold"
                   >
                     <Check className="h-3 w-3 text-status-easy" />
-                    {pendingCount > 0 ? "Kaydediliyor..." : "Cihaza Kaydedildi"}
+                    {sync.failed
+                      ? "Kayıt başarısız"
+                      : !title.trim()
+                        ? "Başlık gerekli"
+                        : sync.volatile
+                          ? "Yerel taslak yazılamadı"
+                          : pendingCount + sync.pending > 0
+                            ? "Kaydediliyor..."
+                            : "Cihaza Kaydedildi"}
                   </span>
 
+                  {sync.failed && (
+                    <Button size="sm" onClick={drafts.flush}>
+                      Tekrar kaydet
+                    </Button>
+                  )}
                   {!compact ? (
                     <>
                       <button
@@ -950,9 +872,7 @@ export function NoteWorkspaceView({
                         onClick={() => void handleMetaQuickUpdate({ isPinned: !isPinned })}
                         className={cn(
                           "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold transition-colors",
-                          isPinned
-                            ? "bg-accent/15 text-accent"
-                            : "bg-surface hover:text-ink",
+                          isPinned ? "bg-accent/15 text-accent" : "bg-surface hover:text-ink",
                         )}
                       >
                         <Pin className="h-3.5 w-3.5" />
@@ -1142,9 +1062,7 @@ export function NoteWorkspaceView({
                       slashCommands={filteredSlashCommands}
                       slashActiveIdx={slashActiveIdx}
                       allPages={allPages}
-                      dropPosition={
-                        dropTarget?.index === index ? dropTarget.pos : null
-                      }
+                      dropPosition={dropTarget?.index === index ? dropTarget.pos : null}
                       onFocusBlock={setFocusedBlockId}
                       onRegisterRef={registerRef}
                       onContentInput={handleBlockContentInput}
@@ -1171,10 +1089,7 @@ export function NoteWorkspaceView({
                   variant="secondary"
                   size="sm"
                   onClick={() =>
-                    void handleInsertBlockAfter(
-                      blocks[blocks.length - 1]?.id ?? null,
-                      "PARAGRAPH",
-                    )
+                    void handleInsertBlockAfter(blocks[blocks.length - 1]?.id ?? null, "PARAGRAPH")
                   }
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -1184,11 +1099,10 @@ export function NoteWorkspaceView({
                   variant="secondary"
                   size="sm"
                   onClick={() =>
-                    void handleInsertBlockAfter(
-                      blocks[blocks.length - 1]?.id ?? null,
-                      "TOGGLE",
-                      { collapsed: false, body: "" },
-                    )
+                    void handleInsertBlockAfter(blocks[blocks.length - 1]?.id ?? null, "TOGGLE", {
+                      collapsed: false,
+                      body: "",
+                    })
                   }
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -1307,10 +1221,7 @@ export function NoteWorkspaceView({
               </h3>
               <ul className="space-y-1 text-xs">
                 {tocHeadings.map((h) => (
-                  <li
-                    key={h.id}
-                    style={{ paddingLeft: `${(h.level - 1) * 10}px` }}
-                  >
+                  <li key={h.id} style={{ paddingLeft: `${(h.level - 1) * 10}px` }}>
                     <button
                       type="button"
                       onClick={() => jumpToHeading(h.id)}
@@ -1338,11 +1249,7 @@ export function NoteWorkspaceView({
         }
       >
         <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setDeleteDialogOpen(false)}
-          >
+          <Button type="button" variant="secondary" onClick={() => setDeleteDialogOpen(false)}>
             Vazgeç
           </Button>
           <Button

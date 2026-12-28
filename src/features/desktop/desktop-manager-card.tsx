@@ -17,16 +17,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import {
+  scheduleRestoreAction,
   checkGithubUpdatesAction,
   createWorkspaceBackupAction,
   installDesktopShortcutAction,
   refreshDesktopStatusAction,
   triggerAppUpgradeAction,
 } from "./actions";
-import type {
-  DesktopManagerStatus,
-  GithubUpdateCheckResult,
-} from "./service";
+import type { DesktopManagerStatus, GithubUpdateCheckResult } from "./service";
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 KB";
@@ -34,19 +32,32 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function DesktopManagerCard({
-  initialStatus,
-}: {
-  initialStatus: DesktopManagerStatus;
-}) {
+export function DesktopManagerCard({ initialStatus }: { initialStatus: DesktopManagerStatus }) {
   const { notify } = useToast();
   const [status, setStatus] = React.useState(initialStatus);
-  const [updateCheck, setUpdateCheck] =
-    React.useState<GithubUpdateCheckResult | null>(null);
+  const [updateCheck, setUpdateCheck] = React.useState<GithubUpdateCheckResult | null>(null);
   const [busyAction, setBusyAction] = React.useState<
     null | "backup" | "check" | "upgrade" | "install"
   >(null);
 
+  async function restore(file: string | null) {
+    if (
+      file &&
+      !window.confirm(
+        file +
+          " yedeği sonraki açılışta tüm hesapların veritabanının yerine geçecek. Önce mevcut kayıtlar yedeklenecek. Medya dosyaları değişmez. Devam edilsin mi?",
+      )
+    )
+      return;
+    setBusyAction("backup");
+    try {
+      const res = await scheduleRestoreAction(file);
+      if (!res.ok) notify(res.error, "error");
+      else await reloadStatus();
+    } finally {
+      setBusyAction(null);
+    }
+  }
   async function reloadStatus() {
     const res = await refreshDesktopStatusAction();
     if (res.ok) setStatus(res.data);
@@ -76,10 +87,7 @@ export function DesktopManagerCard({
     if (res.data.behindCount === 0) {
       notify("Uygulamanız GitHub ana dalıyla tamamen güncel!", "success");
     } else {
-      notify(
-        `GitHub üzerinde ${res.data.behindCount} yeni güncelleme bulundu.`,
-        "info",
-      );
+      notify(`GitHub üzerinde ${res.data.behindCount} yeni güncelleme bulundu.`, "info");
     }
   }
 
@@ -91,17 +99,14 @@ export function DesktopManagerCard({
       notify(res.error, "error");
       return;
     }
-    notify(
-      "LORN masaüstü uygulaması sistem uygulama menünüze kuruldu!",
-      "success",
-    );
+    notify("LORN masaüstü uygulaması sistem uygulama menünüze kuruldu!", "success");
     await reloadStatus();
   }
 
   async function handleRunUpgrade(pullFromGithub: boolean) {
     setBusyAction("upgrade");
     notify(
-      "Veritabanı yedekleniyor, göçler uygulanıyor ve yeni sürüm derleniyor (yaklaşık 30-60 sn)...",
+      "Yeni sürüm ayrı bir klasörde derleniyor. Ardından açılış sınanacak ve yedek alınacak.",
       "info",
     );
     const res = await triggerAppUpgradeAction({ pullFromGithub });
@@ -117,6 +122,7 @@ export function DesktopManagerCard({
         "success",
       );
       // Sıcak yeniden başlatmanın tamamlanmasını bekle ve ekranı tazele
+      await new Promise((r) => setTimeout(r, 1200));
       for (let i = 0; i < 30; i += 1) {
         await new Promise((r) => setTimeout(r, 500));
         try {
@@ -136,7 +142,7 @@ export function DesktopManagerCard({
 
     setBusyAction(null);
     notify(
-      `LORN v${res.data.upgradedVersion} başarıyla derlendi ve veritabanı göçleri uygulandı!`,
+      `LORN v${res.data.upgradedVersion} başarıyla derlendi. Yeni sürüm açılışta kullanılacak.`,
       "success",
     );
     await reloadStatus();
@@ -174,10 +180,10 @@ export function DesktopManagerCard({
         {/* Durum Özeti Kutuları */}
         <div className="grid gap-3 rounded-2xl border border-line bg-surface p-3.5 text-xs sm:grid-cols-4">
           <div>
-            <p className="text-ink-muted">Git Dalı &amp; Commit</p>
+            <p className="text-ink-muted">{status.packaged ? "Paket" : "Git dalı ve sürüm"}</p>
             <p className="mt-0.5 flex items-center gap-1 font-bold text-ink">
               <GitBranch className="h-3.5 w-3.5 text-accent" />
-              {status.gitBranch} @ {status.gitCommit}
+              {status.gitBranch} · {status.gitCommit}
             </p>
           </div>
           <div>
@@ -194,15 +200,13 @@ export function DesktopManagerCard({
           </div>
           <div>
             <p className="text-ink-muted">Kayıtlı Yedekler</p>
-            <p className="mt-0.5 font-bold text-ink">
-              {status.backups.length} Anlık Yedek
-            </p>
+            <p className="mt-0.5 font-bold text-ink">{status.backups.length} Anlık Yedek</p>
           </div>
         </div>
 
         {/* Eylem Düğmeleri */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {!status.desktopMenuInstalled ? (
+          {!status.packaged && !status.desktopMenuInstalled ? (
             <Button
               type="button"
               variant="secondary"
@@ -232,35 +236,44 @@ export function DesktopManagerCard({
             Anlık Veritabanı Yedeği Al
           </Button>
 
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busyAction !== null}
-            onClick={() => void handleCheckGithub()}
-          >
-            {busyAction === "check" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            GitHub Güncellemelerini Denetle
-          </Button>
-
-          <Button
-            type="button"
-            variant="primary"
-            disabled={busyAction !== null}
-            onClick={() => void handleRunUpgrade(false)}
-          >
-            {busyAction === "upgrade" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Rocket className="h-4 w-4" />
-            )}
-            {busyAction === "upgrade"
-              ? "Yükseltiliyor ve Derleniyor..."
-              : "Yerel Değişiklikleri Derle & Uygulamayı Yükselt"}
-          </Button>
+          {status.packaged ? (
+            <p className="text-xs text-ink-muted">
+              Bağımsız Linux paketi · Yeni sürüm için indirilen paketin install.sh dosyasını
+              çalıştırın. Önceki sürüm korunur.
+            </p>
+          ) : (
+            <>
+              {" "}
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyAction !== null}
+                onClick={() => void handleCheckGithub()}
+              >
+                {busyAction === "check" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+                GitHub Güncellemelerini Denetle
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={busyAction !== null}
+                onClick={() => void handleRunUpgrade(false)}
+              >
+                {busyAction === "upgrade" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Rocket className="h-4 w-4" />
+                )}
+                {busyAction === "upgrade"
+                  ? "Yükseltiliyor ve Derleniyor..."
+                  : "Yerel Değişiklikleri Derle & Uygulamayı Yükselt"}
+              </Button>
+            </>
+          )}
         </div>
 
         {/* GitHub Güncelleme Kontrolü Sonucu */}
@@ -289,7 +302,8 @@ export function DesktopManagerCard({
                 </div>
                 {updateCheck.dirtyWorkingTree ? (
                   <p className="text-[11px] text-status-warn">
-                    Not: Yerel kod dizininizde henüz commit edilmemiş değişiklikler olduğu için otomatik git pull devre dışı.
+                    Not: Yerel kod dizininizde henüz commit edilmemiş değişiklikler olduğu için
+                    otomatik git pull devre dışı.
                   </p>
                 ) : null}
                 <ul className="space-y-1 font-mono text-[11px] text-ink-muted">
@@ -304,7 +318,18 @@ export function DesktopManagerCard({
           </div>
         ) : null}
 
-        {/* Son Alınan Yerel Veritabanı Yedekleri */}
+        <p className="text-xs text-ink-muted">
+          Yedek tüm hesapların veritabanını kapsar. PDF, resim ve anahtar dosyalarını ayrıca
+          saklayın.
+        </p>
+        {status.pendingRestore && (
+          <div role="status" className="p-3 bg-surface rounded-xl text-sm">
+            Geri yüklemek için tüm LORN pencerelerini kapatıp uygulamayı yeniden açın.{" "}
+            <Button disabled={!!busyAction} onClick={() => void restore(null)}>
+              Geri yüklemeyi iptal et
+            </Button>
+          </div>
+        )}
         {status.backups.length > 0 ? (
           <div className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
@@ -317,14 +342,21 @@ export function DesktopManagerCard({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-mono font-semibold text-ink">
-                      {bk.fileName}
-                    </p>
+                    <p className="truncate font-mono font-semibold text-ink">{bk.fileName}</p>
                     <p className="text-[11px] text-ink-muted">
-                      {new Date(bk.createdAt).toLocaleString("tr-TR")} •{" "}
-                      {formatBytes(bk.byteSize)}
+                      {new Date(bk.createdAt).toLocaleString("tr-TR")} • {formatBytes(bk.byteSize)}
                     </p>
                   </div>
+                  {status.isDesktopMode && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={!!busyAction || status.pendingRestore}
+                      onClick={() => void restore(bk.fileName)}
+                    >
+                      Geri yükle
+                    </Button>
+                  )}
                   <a
                     href={`/api/desktop/backups/${bk.fileName}`}
                     download={bk.fileName}

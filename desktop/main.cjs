@@ -78,6 +78,7 @@ async function ensureLocalOllamaIfEnabled(dotEnv) {
 async function startEmbeddedLornServer() {
   const rootDir = path.resolve(__dirname, "..");
   const { standaloneDir, serverEntry } = syncStandaloneAssets(rootDir);
+  require("./snapshots.cjs").applyRestore(require("./runtime.cjs").resolveLornUserDataDir());
   const persistent = preparePersistentUserData(rootDir);
 
   await ensureLocalOllamaIfEnabled(persistent.dotEnv);

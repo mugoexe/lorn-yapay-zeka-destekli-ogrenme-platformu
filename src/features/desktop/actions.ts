@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/server/auth/guards";
 import {
+  scheduleRestore,
   checkRemoteGithubUpdates,
   createWorkspaceDatabaseBackup,
   getDesktopManagerStatus,
@@ -63,6 +64,16 @@ export async function installDesktopShortcutAction() {
     const result = await installDesktopMenuShortcutForUser();
     revalidatePath("/settings");
     return { ok: true as const, data: result };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function scheduleRestoreAction(file: string | null) {
+  try {
+    await scheduleRestore(file);
+    revalidatePath("/settings");
+    return { ok: true as const };
   } catch (err) {
     return fail(err);
   }

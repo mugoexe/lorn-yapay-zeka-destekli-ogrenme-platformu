@@ -40,7 +40,11 @@ if (isUninstall) {
 }
 
 // 1. Kalıcı veri dizinini (~/.local/share/LORN) hazırla ve mevcut verileri taşı
-const persistent = preparePersistentUserData(rootDir);
+const packaged = process.argv.includes("--packaged");
+const persistent = packaged
+  ? { userDataDir: path.join(xdgData, "LORN") }
+  : preparePersistentUserData(rootDir);
+const active = packaged ? path.join(xdgData, "LORN-app", "current") : rootDir;
 
 // 2. İkonu kur
 fs.mkdirSync(iconDir, { recursive: true });
@@ -51,19 +55,18 @@ if (fs.existsSync(srcIcon)) {
 
 // 3. ~/.local/bin/lorn komut başlatıcısını yaz
 fs.mkdirSync(binDir, { recursive: true });
-const launcherScript = path.join(rootDir, "desktop", "lorn-app.mjs");
+const launcherScript = path.join(active, "desktop", "lorn-app.mjs");
 const upgradeScript = path.join(rootDir, "scripts", "upgrade-desktop.mjs");
-const nodeBin = process.execPath;
+const nodeBin = packaged ? path.join(active, "bin/node") : process.execPath;
 
+const quote = (arg) => "'" + arg.replaceAll("'", "'\\''") + "'";
 const wrapperContent = `#!/usr/bin/env bash
 set -euo pipefail
-if [[ "\${1:-}" == "upgrade" ]]; then
-  shift
-  exec "${nodeBin}" "${upgradeScript}" "$@"
-fi
-exec "${nodeBin}" "${launcherScript}" "$@"
+${packaged ? "exec " + quote(nodeBin) + " " + quote(path.join(active, "desktop", "start.cjs")) + ' "$@"' : 'if [[ "${1:-}" == "upgrade" ]]; then shift; exec ' + quote(nodeBin) + " " + quote(upgradeScript) + ' "$@"; fi\nexec ' + quote(nodeBin) + " " + quote(launcherScript) + ' "$@"'}
 `;
-fs.writeFileSync(binWrapperPath, wrapperContent, { mode: 0o755 });
+const tmp = binWrapperPath + ".new-" + process.pid;
+fs.writeFileSync(tmp, wrapperContent, { mode: 0o755, flag: "wx" });
+fs.renameSync(tmp, binWrapperPath);
 
 // 4. KDE Plasma / FreeDesktop uyumlu .desktop uygulama kaydını oluştur
 fs.mkdirSync(appsDir, { recursive: true });
@@ -78,9 +81,9 @@ Icon=${iconDestPath}
 Terminal=false
 StartupNotify=true
 StartupWMClass=lorn-desktop
-Categories=Education;Office;Science;Utility;
+Categories=Education;
 Keywords=lorn;not;notion;pdf;quizlet;flashcard;rag;ders;
-Actions=Notes;Notebooks;Settings;Upgrade;
+Actions=Notes;Notebooks;Settings;
 
 [Desktop Action Notes]
 Name=Notlarımı Aç
@@ -94,10 +97,7 @@ Exec="${binWrapperPath}" --route=/notebooks
 Name=Sürüm ve Güncelleme Merkezi
 Exec="${binWrapperPath}" --route=/settings
 
-[Desktop Action Upgrade]
-Name=LORN Uygulamasını Yükselt (Upgrade)
-Exec="${nodeBin}" "${upgradeScript}"
-Terminal=true
+
 `;
 
 fs.writeFileSync(desktopFilePath, desktopEntry, { mode: 0o755 });
@@ -105,6 +105,6 @@ spawnSync("update-desktop-database", [appsDir], { stdio: "ignore" });
 
 console.log(`[LORN] ✅ LORN masaüstü uygulaması bilgisayarınıza kuruldu!
 - Uygulama Menüsü : ${desktopFilePath}
-- Komut Başlatıcı : ${binWrapperPath} (veya 'lorn upgrade')
+- Komut Başlatıcı : ${binWrapperPath}
 - Kalıcı Veriler  : ${persistent.userDataDir}
 `);

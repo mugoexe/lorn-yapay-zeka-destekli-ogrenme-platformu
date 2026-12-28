@@ -1,3 +1,9 @@
+import {
+  defaultOllamaUrl,
+  desktopOllama,
+  discoverOllama,
+  managedOllamaUrl,
+} from "./ollama-discovery";
 import { GoogleGenAI } from "@google/genai";
 import { db } from "@/server/db";
 import { getEnv } from "@/server/env";
@@ -13,54 +19,9 @@ export interface ResolvedAiConfig {
   baseUrl: string | null;
 }
 
-export interface LocalOllamaModelInfo {
-  name: string;
-  sizeGb: string;
-  parameterSize: string;
-}
-
-export async function listLocalOllamaModels(
-  rawBaseUrl: string = "http://127.0.0.1:11434",
-): Promise<{
-  reachable: boolean;
-  baseUrl: string;
-  models: LocalOllamaModelInfo[];
-}> {
-  const baseUrl = validateAiBaseUrl(rawBaseUrl || "http://127.0.0.1:11434", "OLLAMA");
-  try {
-    const res = await fetch(`${baseUrl}/api/tags`, {
-      method: "GET",
-      signal: AbortSignal.timeout(2_500),
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) {
-      return { reachable: false, baseUrl, models: [] };
-    }
-    const payload = (await res.json()) as {
-      models?: Array<{
-        name?: string;
-        size?: number;
-        details?: { parameter_size?: string };
-      }>;
-    };
-    const models: LocalOllamaModelInfo[] = (payload.models ?? [])
-      .filter((m): m is { name: string; size?: number; details?: { parameter_size?: string } } =>
-        Boolean(m.name),
-      )
-      .map((m) => ({
-        name: m.name,
-        sizeGb: m.size ? `${(m.size / 1_073_741_824).toFixed(1)} GB` : "Yerel",
-        parameterSize: m.details?.parameter_size ?? "",
-      }));
-
-    return { reachable: true, baseUrl, models };
-  } catch {
-    return { reachable: false, baseUrl, models: [] };
-  }
-}
+export { listLocalOllamaModels, type LocalOllamaModelInfo } from "./ollama-discovery";
 
 export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiConfig> {
-  const env = getEnv();
   const user = await db.user.findUnique({
     where: { id: userId },
     select: {
@@ -72,9 +33,35 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
   });
 
   const pref = (user?.aiProviderPref as UserAiProviderPref | undefined) ?? "SYSTEM";
-  const customModel = user?.aiModelPref?.trim() || "";
-  const decryptedKey = decryptUserSecret(user?.aiApiKeyEnc);
+  const cfg = resolveAiConfig(
+    pref,
+    user?.aiModelPref ?? "",
+    user?.aiBaseUrl ?? "",
+    pref === "GEMINI_BYOK" || pref === "OPENAI_COMPAT"
+      ? decryptUserSecret(user?.aiApiKeyEnc)
+      : null,
+  );
+  // Older desktop accounts may still point to the standard port. Resolve at use
+  // time without writing to the account or rerouting explicitly configured hosts.
+  if (
+    process.env.LORN_DESKTOP_MODE === "1" &&
+    cfg.baseUrl &&
+    cfg.modelLabel.startsWith("ollama:") &&
+    managedOllamaUrl(cfg.baseUrl)
+  ) {
+    cfg.baseUrl = (await discoverOllama(cfg.baseUrl, cfg.modelLabel.slice(7))).baseUrl;
+  }
+  return cfg;
+}
 
+export function resolveAiConfig(
+  pref: UserAiProviderPref,
+  modelName: string,
+  url: string,
+  decryptedKey: string | null,
+): ResolvedAiConfig {
+  const env = getEnv();
+  const customModel = modelName.trim();
   if (pref === "GEMINI_BYOK" && decryptedKey) {
     const model = customModel || "gemini-2.5-flash";
     return {
@@ -87,10 +74,7 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
   }
 
   if (pref === "OLLAMA") {
-    const baseUrl = validateAiBaseUrl(
-      user?.aiBaseUrl || env.OLLAMA_BASE_URL || "http://127.0.0.1:11434",
-      "OLLAMA",
-    );
+    const baseUrl = validateAiBaseUrl(url || defaultOllamaUrl(), "OLLAMA");
     const model = customModel || env.OLLAMA_MODEL || "qwen2.5:3b";
     return {
       provider: "OLLAMA",
@@ -102,10 +86,7 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
   }
 
   if (pref === "OPENAI_COMPAT") {
-    const baseUrl = validateAiBaseUrl(
-      user?.aiBaseUrl || "https://api.openai.com/v1",
-      "OPENAI_COMPAT",
-    );
+    const baseUrl = validateAiBaseUrl(url || "https://api.openai.com/v1", "OPENAI_COMPAT");
     const model = customModel || "gpt-4o-mini";
     return {
       provider: "OPENAI_COMPAT",
@@ -128,7 +109,7 @@ export async function resolveUserAiConfig(userId: string): Promise<ResolvedAiCon
   }
 
   if (env.AI_PROVIDER === "ollama") {
-    const baseUrl = validateAiBaseUrl(env.OLLAMA_BASE_URL || "http://127.0.0.1:11434", "OLLAMA");
+    const baseUrl = validateAiBaseUrl(defaultOllamaUrl(), "OLLAMA");
     const model = env.OLLAMA_MODEL || "qwen2.5:3b";
     return {
       provider: "SYSTEM",
@@ -195,6 +176,7 @@ export async function invokeStructuredJsonWithConfig(
     const model = cfg.modelLabel.replace(/^ollama:/, "");
     const res = await fetch(`${cfg.baseUrl}/api/chat`, {
       method: "POST",
+      redirect: "error",
       headers: { "Content-Type": "application/json" },
       signal: signal ?? AbortSignal.timeout(120_000),
       body: JSON.stringify({
@@ -203,7 +185,7 @@ export async function invokeStructuredJsonWithConfig(
         stream: false,
         keep_alive: "30m",
         options: {
-          temperature: cfg.baseUrl === "http://127.0.0.1:11439" ? 0 : 0.2,
+          temperature: cfg.baseUrl === desktopOllama ? 0 : 0.2,
           num_ctx: 4096,
           ...(maxTokens ? { num_predict: maxTokens } : {}),
         },
@@ -228,6 +210,7 @@ export async function invokeStructuredJsonWithConfig(
     }
     const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
+      redirect: "error",
       headers,
       signal: signal ?? AbortSignal.timeout(45_000),
       body: JSON.stringify({
@@ -270,6 +253,8 @@ export async function testAiConfigConnectivity(
     cfg,
     'Yalnızca geçerli JSON döndür: {"status":"ok"}',
     "Bağlantı testi.",
+    AbortSignal.timeout(60000),
+    64,
   );
 
   if (!probe) {
@@ -280,7 +265,7 @@ export async function testAiConfigConnectivity(
     };
   }
 
-  JSON.parse(probe);
+  if (JSON.parse(probe)?.status !== "ok") throw new Error("Beklenen test yanıtı alınamadı.");
   const elapsedMs = Date.now() - startedAt;
   return {
     ok: true,

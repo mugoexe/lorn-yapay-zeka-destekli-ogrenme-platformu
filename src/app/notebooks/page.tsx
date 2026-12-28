@@ -58,9 +58,9 @@ export default async function NotebooksListPage() {
           </p>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {notebooks.map((nb) => (
-            <Link key={nb.id} href={`/notebooks/${nb.id}`}>
+            <Link className="min-w-0" key={nb.id} href={`/notebooks/${nb.id}`}>
               <Card className="flex h-full flex-col justify-between gap-4 p-5 hover:bg-card-hover">
                 <div className="flex items-start gap-3.5">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-accent">
@@ -73,7 +73,7 @@ export default async function NotebooksListPage() {
                     ) : null}
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-ink-muted">
+                <div className="flex flex-wrap gap-2 items-center justify-between text-xs text-ink-muted">
                   <span>
                     {nb._count.sources} kaynak • {nb.owner.name}
                   </span>

@@ -1,6 +1,6 @@
 {
   "name": "lorn-v3",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "license": "MIT",
   "private": true,
   "description": "LORN — Yapay Zekâ Destekli Öğrenme ve Kaynak Sentez Platformu (Quizlet + NotebookLM)",
@@ -23,6 +23,7 @@
     "db:pg:deploy": "prisma migrate deploy --schema=prisma/schema.postgresql.prisma",
     "db:pg:push": "prisma db push --schema=prisma/schema.postgresql.prisma",
     "smoke:verify": "node scripts/smoke-verify.mjs",
+    "desktop:package": "node scripts/package-linux.mjs",
     "desktop:start": "node desktop/lorn-app.mjs",
     "desktop:install": "node scripts/install-desktop.mjs",
     "desktop:uninstall": "node scripts/install-desktop.mjs --uninstall",

@@ -38,9 +38,13 @@ export async function updateUserAiSettingsAction(rawInput: unknown) {
   }
 }
 
-export async function discoverLocalOllamaModelsAction(rawBaseUrl?: string) {
+export async function discoverLocalOllamaModelsAction(
+  rawBaseUrl?: string,
+  automatic = true,
+  model = "",
+) {
   try {
-    const data = await discoverLocalOllamaModelsForUser(rawBaseUrl);
+    const data = await discoverLocalOllamaModelsForUser(rawBaseUrl, undefined, automatic, model);
     return { ok: true, data };
   } catch (err) {
     if (err instanceof AppError) {
@@ -50,9 +54,9 @@ export async function discoverLocalOllamaModelsAction(rawBaseUrl?: string) {
   }
 }
 
-export async function verifyUserAiSettingsAction() {
+export async function verifyUserAiSettingsAction(rawInput: unknown) {
   try {
-    const data = await verifyUserAiProviderSettings();
+    const data = await verifyUserAiProviderSettings(undefined, rawInput);
     return { ok: true, data };
   } catch (err) {
     if (err instanceof AppError) {
@@ -80,4 +84,3 @@ export async function deleteUserAccountKvkkAction(rawInput: unknown) {
 
   return { ok: true };
 }
-

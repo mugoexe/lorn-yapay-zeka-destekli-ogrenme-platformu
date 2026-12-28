@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import crypto from "node:crypto";
+
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,10 +7,7 @@ import { promisify } from "node:util";
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import { AppError, requireAuth } from "@/server/auth/guards";
-import {
-  backupFileParamSchema,
-  triggerAppUpgradeSchema,
-} from "./schemas";
+import { backupFileParamSchema, triggerAppUpgradeSchema } from "./schemas";
 
 const execFileAsync = promisify(execFile);
 let upgradeMutexLocked = false;
@@ -23,6 +20,8 @@ export interface BackupSnapshotItem {
 
 export interface DesktopManagerStatus {
   version: string;
+  packaged: boolean;
+  pendingRestore: boolean;
   isDesktopMode: boolean;
   desktopMenuInstalled: boolean;
   dataDirectoryLabel: string;
@@ -45,7 +44,7 @@ export interface GithubUpdateCheckResult {
 
 export function canActorManageDesktop(actor: AuthenticatedActor | null): boolean {
   if (!actor) return false;
-  return process.env.LORN_DESKTOP_MODE === "1" || actor.role === "ADMIN";
+  return actor.role === "ADMIN";
 }
 
 export async function assertDesktopManagerAccess(
@@ -56,7 +55,7 @@ export async function assertDesktopManagerAccess(
     throw new AppError(
       403,
       "FORBIDDEN",
-      "Uygulama sürüm ve güncelleme yöneticisi yalnızca masaüstü modunda veya yönetici yetkisiyle kullanılabilir.",
+      "Uygulama sürüm ve güncelleme yöneticisi yalnızca yönetici yetkisiyle kullanılabilir.",
     );
   }
   return actor;
@@ -71,20 +70,13 @@ export function resolveDesktopUserDataDir(): string {
     return path.resolve(process.env.LORN_USER_DATA_DIR);
   }
   if (process.platform === "win32") {
-    const appData =
-      process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+    const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
     return path.join(appData, "LORN");
   }
   if (process.platform === "darwin") {
-    return path.join(
-      os.homedir(),
-      "Library",
-      "Application Support",
-      "LORN",
-    );
+    return path.join(os.homedir(), "Library", "Application Support", "LORN");
   }
-  const xdgData =
-    process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+  const xdgData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
   return path.join(xdgData, "LORN");
 }
 
@@ -111,25 +103,18 @@ async function safeGitQuery(args: string[], timeoutMs = 8_000): Promise<string> 
 
 async function readAppVersion(): Promise<string> {
   try {
-    const raw = await fs.readFile(
-      path.join(getAppRootDir(), "package.json"),
-      "utf8",
-    );
+    const raw = await fs.readFile(path.join(getAppRootDir(), "package.json"), "utf8");
     const parsed = JSON.parse(raw) as { version?: string };
-    return parsed.version ?? "3.1.0";
+    return parsed.version ?? "3.2.0";
   } catch {
-    return "3.1.0";
+    return "3.2.0";
   }
 }
 
-async function listBackupsInternal(
-  backupsDir: string,
-): Promise<BackupSnapshotItem[]> {
+async function listBackupsInternal(backupsDir: string): Promise<BackupSnapshotItem[]> {
   try {
     const entries = await fs.readdir(backupsDir);
-    const valid = entries.filter((f) =>
-      /^lorn-[a-z0-9-]+-[0-9]{14}-[a-f0-9]{6}\.db$/.test(f),
-    );
+    const valid = entries.filter((f) => /^lorn-[a-z0-9-]+-[0-9]{14}-[a-f0-9]{6}\.db$/.test(f));
     const stats = await Promise.all(
       valid.map(async (fileName) => {
         const st = await fs.stat(path.join(backupsDir, fileName));
@@ -162,8 +147,7 @@ export async function getDesktopManagerStatus(
   const backupsDir = path.join(userDataDir, "backups");
   const activeDbPath = resolveActiveSqliteFilePath();
 
-  const xdgData =
-    process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+  const xdgData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
   const desktopFile = path.join(xdgData, "applications", "lorn.desktop");
 
   const [
@@ -177,16 +161,16 @@ export async function getDesktopManagerStatus(
     backups,
   ] = await Promise.all([
     readAppVersion(),
-    safeGitQuery(["rev-parse", "--abbrev-ref", "HEAD"]),
-    safeGitQuery(["rev-parse", "--short", "HEAD"]),
-    safeGitQuery(["status", "--porcelain"]),
+    process.env.LORN_PACKAGED === "1"
+      ? "Linux"
+      : safeGitQuery(["rev-parse", "--abbrev-ref", "HEAD"]),
+    process.env.LORN_PACKAGED === "1" ? "x86_64" : safeGitQuery(["rev-parse", "--short", "HEAD"]),
+    process.env.LORN_PACKAGED === "1" ? "" : safeGitQuery(["status", "--porcelain", "-uno"]),
     fs
       .access(desktopFile)
       .then(() => true)
       .catch(() => false),
-    activeDbPath
-      ? fs.stat(activeDbPath).catch(() => null)
-      : Promise.resolve(null),
+    activeDbPath ? fs.stat(activeDbPath).catch(() => null) : Promise.resolve(null),
     db.notePage.count({ where: { ownerId: actor.id, isArchived: false } }),
     listBackupsInternal(backupsDir),
   ]);
@@ -198,6 +182,11 @@ export async function getDesktopManagerStatus(
 
   return {
     version,
+    packaged: process.env.LORN_PACKAGED === "1",
+    pendingRestore: await fs
+      .access(path.join(userDataDir, "restore.json"))
+      .then(() => true)
+      .catch(() => false),
     isDesktopMode: process.env.LORN_DESKTOP_MODE === "1",
     desktopMenuInstalled: desktopInstalled,
     dataDirectoryLabel: friendlyDir,
@@ -219,59 +208,51 @@ export async function createWorkspaceDatabaseBackup(
   const backupsDir = path.resolve(userDataDir, "backups");
   await fs.mkdir(backupsDir, { recursive: true });
 
-  const stamp = new Date()
-    .toISOString()
-    .replace(/[-:T]/g, "")
-    .slice(0, 14);
-  const rand = crypto.randomBytes(3).toString("hex");
-  const fileName = `lorn-manual-${stamp}-${rand}.db`;
-  const targetPath = path.resolve(backupsDir, fileName);
-
-  if (!targetPath.startsWith(backupsDir + path.sep)) {
-    throw new AppError(403, "PATH_TRAVERSAL", "Geçersiz yedek dizini.");
-  }
-
-  // SQLite VACUUM INTO ile canlı veritabanından tutarlı ve kilitsiz anlık yedek al
-  const escapedForSqlite = targetPath.replace(/'/g, "''");
-  try {
-    await db.$executeRawUnsafe(`VACUUM INTO '${escapedForSqlite}'`);
-  } catch {
-    const activeDb = resolveActiveSqliteFilePath();
-    if (!activeDb) {
-      throw new AppError(
-        422,
-        "UNSUPPORTED_DB_BACKUP",
-        "Anlık dosya yedeği yalnızca yerel SQLite veritabanında desteklenir.",
-      );
-    }
-    await fs.copyFile(activeDb, targetPath);
-  }
-  await fs.chmod(targetPath, 0o600).catch(() => undefined);
-
-  // En son 15 yedeği koru
-  const entries = await fs.readdir(backupsDir);
-  const dbFiles = entries.filter((f) =>
-    /^lorn-[a-z0-9-]+-[0-9]{14}-[a-f0-9]{6}\.db$/.test(f),
+  const activeDb = resolveActiveSqliteFilePath();
+  if (!activeDb)
+    throw new AppError(422, "UNSUPPORTED_DB_BACKUP", "Yerel SQLite veritabanı gerekli.");
+  const { stdout } = await execFileAsync(
+    process.execPath,
+    [path.join(getAppRootDir(), "desktop", "snapshots.cjs"), "backup", userDataDir, activeDb],
+    { timeout: 90000 },
   );
-  if (dbFiles.length > 15) {
-    const withMtime = await Promise.all(
-      dbFiles.map(async (f) => ({
-        full: path.join(backupsDir, f),
-        mtimeMs: (await fs.stat(path.join(backupsDir, f))).mtimeMs,
-      })),
-    );
-    withMtime.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    for (const old of withMtime.slice(15)) {
-      await fs.unlink(old.full).catch(() => undefined);
-    }
-  }
-
+  const targetPath = stdout.trim();
+  const fileName = path.basename(targetPath);
   const stat = await fs.stat(targetPath);
   return {
     fileName,
     byteSize: stat.size,
     createdAt: stat.mtime.toISOString(),
   };
+}
+
+export async function scheduleRestore(file: unknown, actorOverride?: AuthenticatedActor) {
+  await assertDesktopManagerAccess(actorOverride);
+  const dir = resolveDesktopUserDataDir();
+  if (
+    process.env.LORN_DESKTOP_MODE !== "1" ||
+    resolveActiveSqliteFilePath() !== path.join(dir, "lorn-v3.db")
+  )
+    throw new AppError(403, "FORBIDDEN", "Yalnızca yerel masaüstünde geri yüklenebilir.");
+  if (file === null) {
+    await fs.rm(path.join(dir, "restore.json"), { force: true });
+    return;
+  }
+  const parsed = backupFileParamSchema.safeParse({ file });
+  if (!parsed.success) throw new AppError(400, "INVALID_BACKUP_NAME", "Geçersiz yedek adı.");
+  try {
+    await execFileAsync(
+      process.execPath,
+      [path.join(getAppRootDir(), "desktop", "snapshots.cjs"), "queue", dir, parsed.data.file],
+      { timeout: 90000 },
+    );
+  } catch {
+    throw new AppError(
+      409,
+      "RESTORE_FAILED",
+      "Yedek doğrulanamadı, şema farklı veya bekleyen geri yükleme var.",
+    );
+  }
 }
 
 export async function readBackupFileForDownload(
@@ -291,6 +272,7 @@ export async function readBackupFileForDownload(
   }
 
   try {
+    if (!(await fs.lstat(fullPath)).isFile()) throw Error();
     const buffer = await fs.readFile(fullPath);
     return { buffer, fileName: parsed.data.file };
   } catch {
@@ -303,6 +285,8 @@ export async function checkRemoteGithubUpdates(
 ): Promise<GithubUpdateCheckResult> {
   await assertDesktopManagerAccess(actorOverride);
 
+  if (process.env.LORN_PACKAGED === "1")
+    throw new AppError(409, "PACKAGE_ONLY", "Linux kurulum paketini kullanın.");
   try {
     await execFileAsync("git", ["fetch", "origin", "main", "--quiet"], {
       cwd: getAppRootDir(),
@@ -316,15 +300,17 @@ export async function checkRemoteGithubUpdates(
     );
   }
 
-  const [branch, localCommit, remoteCommit, porcelain, logOut] =
-    await Promise.all([
-      safeGitQuery(["rev-parse", "--abbrev-ref", "HEAD"]),
-      safeGitQuery(["rev-parse", "--short", "HEAD"]),
-      safeGitQuery(["rev-parse", "--short", "origin/main"]),
-      safeGitQuery(["status", "--porcelain"]),
-      safeGitQuery(["log", "HEAD..origin/main", "--format=%h|%s", "-n", "12"]),
-    ]);
+  const [branch, localCommit, remoteCommit, porcelain, logOut, count] = await Promise.all([
+    safeGitQuery(["rev-parse", "--abbrev-ref", "HEAD"]),
+    safeGitQuery(["rev-parse", "--short", "HEAD"]),
+    safeGitQuery(["rev-parse", "--short", "origin/main"]),
+    safeGitQuery(["status", "--porcelain", "-uno"]),
+    safeGitQuery(["log", "HEAD..origin/main", "--format=%h|%s", "-n", "12"]),
+    safeGitQuery(["rev-list", "--count", "HEAD..origin/main"]),
+  ]);
 
+  if (!remoteCommit || !localCommit || !count)
+    throw new AppError(503, "GIT_FAILED", "Sürüm karşılaştırması doğrulanamadı.");
   const incomingCommits = logOut
     ? logOut
         .split("\n")
@@ -342,7 +328,7 @@ export async function checkRemoteGithubUpdates(
     branch: branch || "main",
     localCommit: localCommit || "yerel",
     remoteCommit: remoteCommit || "origin/main",
-    behindCount: incomingCommits.length,
+    behindCount: Number(count),
     dirtyWorkingTree: porcelain.length > 0,
     incomingCommits,
   };
@@ -356,6 +342,8 @@ export async function triggerLocalAppUpgrade(
   restartingDesktopServer: boolean;
 }> {
   await assertDesktopManagerAccess(actorOverride);
+  if (process.env.LORN_PACKAGED === "1")
+    throw new AppError(409, "PACKAGE_ONLY", "Yeni sürümü Linux kurulum paketiyle yükleyin.");
   const parsed = triggerAppUpgradeSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new AppError(400, "VALIDATION_ERROR", "Geçersiz yükseltme parametresi.");
@@ -373,7 +361,7 @@ export async function triggerLocalAppUpgrade(
   const upgradeScript = path.join(rootDir, "scripts", "upgrade-desktop.mjs");
 
   if (parsed.data.pullFromGithub) {
-    const dirty = await safeGitQuery(["status", "--porcelain"]);
+    const dirty = await safeGitQuery(["status", "--porcelain", "-uno"]);
     if (dirty.length > 0) {
       throw new AppError(
         409,
@@ -385,13 +373,10 @@ export async function triggerLocalAppUpgrade(
 
   upgradeMutexLocked = true;
   try {
-    const args = [
-      upgradeScript,
-      ...(parsed.data.pullFromGithub ? ["--pull"] : []),
-    ];
+    const args = [upgradeScript, ...(parsed.data.pullFromGithub ? ["--pull"] : [])];
     await execFileAsync(process.execPath, args, {
       cwd: rootDir,
-      timeout: 240_000,
+      timeout: 420_000,
       env: { ...process.env },
     });
 
@@ -426,6 +411,8 @@ export async function installDesktopMenuShortcutForUser(
 ): Promise<{ installed: boolean; dataDir: string }> {
   await assertDesktopManagerAccess(actorOverride);
   const rootDir = getAppRootDir();
+  if (process.env.LORN_PACKAGED === "1")
+    throw new AppError(409, "PACKAGE_ONLY", "Paket kurucusunu çalıştırın.");
   const installScript = path.join(rootDir, "scripts", "install-desktop.mjs");
 
   await execFileAsync(process.execPath, [installScript], {

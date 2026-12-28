@@ -45,6 +45,7 @@ function syncStandaloneAssets(rootDir) {
     throw new Error("Önce 'npm run build' veya 'npm run app:upgrade' çalıştırın.");
   }
 
+  if (fs.existsSync(path.join(rootDir, "release.json"))) return { standaloneDir, serverEntry };
   const srcStatic = path.join(rootDir, ".next", "static");
   const destStatic = path.join(standaloneDir, ".next", "static");
   if (fs.existsSync(srcStatic)) {
@@ -72,7 +73,10 @@ function loadDotEnvMap(rootDir) {
     const eq = trimmed.indexOf("=");
     if (eq === -1) continue;
     const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim().replace(/^"(.*)"$/, "$1");
+    const val = trimmed
+      .slice(eq + 1)
+      .trim()
+      .replace(/^"(.*)"$/, "$1");
     out[key] = val;
   }
   return out;
@@ -100,40 +104,7 @@ function sanitizeInternalRoute(rawRoute) {
   return rawRoute;
 }
 
-function backupDatabaseFile(dbPath, backupsDir, prefix = "auto") {
-  if (!fs.existsSync(dbPath)) return null;
-  fs.mkdirSync(backupsDir, { recursive: true, mode: 0o700 });
-  const stamp = new Date()
-    .toISOString()
-    .replace(/[-:T]/g, "")
-    .slice(0, 14);
-  const rand = crypto.randomBytes(3).toString("hex");
-  const safePrefix = prefix.replace(/[^a-z0-9-]/gi, "") || "auto";
-  const fileName = `lorn-${safePrefix}-${stamp}-${rand}.db`;
-  const targetPath = path.join(backupsDir, fileName);
-  fs.copyFileSync(dbPath, targetPath);
-  fs.chmodSync(targetPath, 0o600);
-
-  // En son 15 yedeği tut, daha eskileri temizle
-  const existing = fs
-    .readdirSync(backupsDir)
-    .filter((f) => f.endsWith(".db"))
-    .map((f) => ({
-      name: f,
-      full: path.join(backupsDir, f),
-      mtime: fs.statSync(path.join(backupsDir, f)).mtimeMs,
-    }))
-    .sort((a, b) => b.mtime - a.mtime);
-
-  for (const old of existing.slice(15)) {
-    try {
-      fs.unlinkSync(old.full);
-    } catch {
-      // Yoksay
-    }
-  }
-  return targetPath;
-}
+const { backupDatabaseFile } = require("./snapshots.cjs");
 
 function preparePersistentUserData(rootDir, explicitUserDataDir) {
   const userDataDir = resolveLornUserDataDir(explicitUserDataDir);
@@ -150,6 +121,7 @@ function preparePersistentUserData(rootDir, explicitUserDataDir) {
   // İlk kurulumda mevcut geliştirme veritabanını ve medyaları kayıpsız taşı
   const repoDb = path.join(rootDir, "prisma", "v3.db");
   const dotEnv = loadDotEnvMap(rootDir);
+  if (fs.existsSync(path.join(rootDir, "release.json"))) dotEnv.LORN_NOTEBOOK_AI ??= "1";
 
   if (!fs.existsSync(dbPath)) {
     if (fs.existsSync(repoDb) && fs.statSync(repoDb).size > 0) {
@@ -189,7 +161,8 @@ function preparePersistentUserData(rootDir, explicitUserDataDir) {
   }
 
   const prismaCli = path.join(rootDir, "node_modules", "prisma", "build", "index.js");
-  if (sig !== prevSig && fs.existsSync(prismaCli)) {
+  if (sig !== prevSig) {
+    if (!fs.existsSync(prismaCli)) throw Error("Prisma göç aracı bulunamadı.");
     if (fs.existsSync(dbPath) && fs.statSync(dbPath).size > 0) {
       backupDatabaseFile(dbPath, backupsDir, "pre-migrate");
     }
@@ -205,14 +178,11 @@ function preparePersistentUserData(rootDir, explicitUserDataDir) {
         stdio: "inherit",
       },
     );
+    if (res.status !== 0) throw Error("Şema güncellenemedi. Uygulama açılmadı.");
     if (res.status === 0) {
       fs.writeFileSync(
         statePath,
-        JSON.stringify(
-          { migrationsSig: sig, updatedAt: new Date().toISOString() },
-          null,
-          2,
-        ),
+        JSON.stringify({ migrationsSig: sig, updatedAt: new Date().toISOString() }, null, 2),
       );
     }
   }

@@ -78,6 +78,7 @@ export interface NoteBacklinkItem {
 }
 
 export interface NotePageDetail {
+  editorId: string;
   id: string;
   ownerId: string;
   parentId: string | null;
@@ -483,6 +484,7 @@ export async function getNotePageDetailForUser(
 
   return {
     id: page.id,
+    editorId: actor.id,
     ownerId: page.ownerId,
     parentId: page.parentId,
     folderId: page.folderId,

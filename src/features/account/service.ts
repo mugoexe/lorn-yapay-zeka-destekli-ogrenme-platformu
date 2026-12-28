@@ -1,15 +1,18 @@
+import { discoverOllama } from "@/server/ai/ollama-discovery";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/server/db";
 import type { AuthenticatedActor } from "@/server/auth";
 import { AppError, requireAuth } from "@/server/auth/guards";
 import {
+  decryptUserSecret,
   encryptUserSecret,
   maskApiKeyHint,
   validateAiBaseUrl,
 } from "@/server/security/secret-vault";
 import {
   listLocalOllamaModels,
+  resolveAiConfig,
   resolveUserAiConfig,
   testAiConfigConnectivity,
 } from "@/server/ai/runtime-client";
@@ -75,11 +78,7 @@ export async function updateUserProfile(rawInput: unknown, actorOverride?: Authe
   });
 }
 
-export async function updateUserAiProviderSettings(
-  rawInput: unknown,
-  actorOverride?: AuthenticatedActor,
-) {
-  const actor = await requireAuth(actorOverride);
+async function prepareAiSettings(rawInput: unknown, actor: AuthenticatedActor) {
   const parsed = updateAiSettingsSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new AppError(
@@ -93,41 +92,65 @@ export async function updateUserAiProviderSettings(
 
   const existing = await db.user.findUnique({
     where: { id: actor.id },
-    select: { aiApiKeyEnc: true, aiKeyHint: true },
+    select: { aiApiKeyEnc: true, aiKeyHint: true, aiProviderPref: true, aiBaseUrl: true },
   });
 
   let normalizedUrl: string | null = null;
   if (provider === "OLLAMA") {
-    normalizedUrl = validateAiBaseUrl(baseUrl || "http://127.0.0.1:11434", "OLLAMA");
+    normalizedUrl = baseUrl
+      ? validateAiBaseUrl(baseUrl, "OLLAMA")
+      : (await discoverOllama(undefined, model)).baseUrl;
   } else if (provider === "OPENAI_COMPAT") {
     normalizedUrl = validateAiBaseUrl(baseUrl || "https://api.openai.com/v1", "OPENAI_COMPAT");
   }
 
-  let nextKeyEnc = existing?.aiApiKeyEnc ?? null;
-  let nextKeyHint = existing?.aiKeyHint ?? null;
+  const usesKey = provider === "GEMINI_BYOK" || provider === "OPENAI_COMPAT";
+  const newKey = usesKey ? apiKey : "";
+  if (newKey && newKey.length < 10)
+    throw new AppError(400, "SHORT_API_KEY", "API anahtarı en az 10 karakter olmalıdır.");
+  // Do not forward a stored secret to a different provider or endpoint.
+  const sameTarget = existing?.aiProviderPref === provider && existing.aiBaseUrl === normalizedUrl;
+  const stored = !clearSavedKey && sameTarget && usesKey ? existing?.aiApiKeyEnc : null;
+  if (provider === "GEMINI_BYOK" && !newKey && !stored)
+    throw new AppError(400, "API_KEY_REQUIRED", "Gemini için API anahtarı girin.");
+  return {
+    provider,
+    model,
+    normalizedUrl,
+    newKey,
+    stored,
+    existing,
+    clearSavedKey,
+    usesKey,
+    sameTarget,
+  };
+}
 
-  if (clearSavedKey || provider === "SYSTEM" || provider === "OLLAMA") {
-    if (clearSavedKey) {
-      nextKeyEnc = null;
-      nextKeyHint = null;
-    }
-  }
-  if (apiKey.length > 0) {
-    if (apiKey.length < 10) {
-      throw new AppError(400, "SHORT_API_KEY", "API anahtarı en az 10 karakter olmalıdır.");
-    }
-    nextKeyEnc = encryptUserSecret(apiKey);
-    nextKeyHint = maskApiKeyHint(apiKey);
-  }
-
-  if (provider === "GEMINI_BYOK" && !nextKeyEnc) {
+export async function updateUserAiProviderSettings(
+  rawInput: unknown,
+  actorOverride?: AuthenticatedActor,
+) {
+  const actor = await requireAuth(actorOverride);
+  const { provider, model, normalizedUrl, newKey, existing, clearSavedKey, usesKey, sameTarget } =
+    await prepareAiSettings(rawInput, actor);
+  const keepKey = !clearSavedKey && (!usesKey || sameTarget);
+  if (usesKey && !sameTarget && existing?.aiApiKeyEnc && !newKey && !clearSavedKey) {
     throw new AppError(
       400,
-      "API_KEY_REQUIRED",
-      "Gemini BYOK modu için geçerli bir Gemini API anahtarı girmelisiniz.",
+      "KEY_SCOPE",
+      "Bu servis için yeni bir anahtar girin veya önce kayıtlı anahtarı temizleyin.",
     );
   }
-
+  const nextKeyEnc = newKey
+    ? encryptUserSecret(newKey)
+    : keepKey
+      ? (existing?.aiApiKeyEnc ?? null)
+      : null;
+  const nextKeyHint = newKey
+    ? maskApiKeyHint(newKey)
+    : keepKey
+      ? (existing?.aiKeyHint ?? null)
+      : null;
   const updated = await db.user.update({
     where: { id: actor.id },
     data: {
@@ -151,20 +174,52 @@ export async function updateUserAiProviderSettings(
 export async function discoverLocalOllamaModelsForUser(
   rawBaseUrl?: string,
   actorOverride?: AuthenticatedActor,
+  automatic = true,
+  model = "",
 ) {
   await requireAuth(actorOverride);
-  return listLocalOllamaModels(rawBaseUrl || "http://127.0.0.1:11434");
+  if (
+    (rawBaseUrl !== undefined && (typeof rawBaseUrl !== "string" || rawBaseUrl.length > 300)) ||
+    typeof model !== "string" ||
+    model.length > 120 ||
+    typeof automatic !== "boolean"
+  )
+    throw new AppError(400, "INVALID_AI_URL", "Servis adresi veya model geçersiz.");
+  return automatic || !rawBaseUrl?.trim()
+    ? discoverOllama(rawBaseUrl, model.trim())
+    : listLocalOllamaModels(rawBaseUrl);
 }
 
-export async function verifyUserAiProviderSettings(actorOverride?: AuthenticatedActor) {
+export async function verifyUserAiProviderSettings(
+  actorOverride?: AuthenticatedActor,
+  rawInput?: unknown,
+) {
   const actor = await requireAuth(actorOverride);
-  const cfg = await resolveUserAiConfig(actor.id);
-  try {
-    return await testAiConfigConnectivity(cfg);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "Bağlantı kurulamadı.";
-    throw new AppError(502, "AI_CONNECTION_FAILED", `AI bağlantı testi başarısız: ${detail}`);
+  let cfg;
+  if (rawInput === undefined) cfg = await resolveUserAiConfig(actor.id);
+  else {
+    const { provider, model, normalizedUrl, newKey, stored } = await prepareAiSettings(
+      rawInput,
+      actor,
+    );
+    const key = newKey || decryptUserSecret(stored);
+    if (provider === "GEMINI_BYOK" && !key)
+      throw new AppError(400, "API_KEY_REQUIRED", "Geçerli bir Gemini anahtarı girin.");
+    cfg = resolveAiConfig(provider, model, normalizedUrl ?? "", key);
   }
+  try {
+    const result = await testAiConfigConnectivity(cfg);
+    if (result.ok) return result;
+  } catch {
+    // Provider errors may contain credentials. Only return a local diagnostic.
+  }
+  throw new AppError(
+    502,
+    "AI_CONNECTION_FAILED",
+    cfg.provider === "OLLAMA"
+      ? "Ollama bağlantısı doğrulanamadı. Servis adresini ve seçilen modelin kurulu olduğunu kontrol edin."
+      : "Bağlantı doğrulanamadı. Servis, model ve anahtar bilgilerini kontrol edin.",
+  );
 }
 
 export async function exportUserKvkkData(actorOverride?: AuthenticatedActor) {

@@ -1,11 +1,14 @@
 """Render all lesson turns in one local Piper process, using one voice with two cadences."""
 import json
 import sys
+import os
 import subprocess
 import wave
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / 'storage' / 'voices'
+if not root.exists() and os.getenv('LORN_STORAGE_ROOT'):
+    root = Path(os.environ['LORN_STORAGE_ROOT']) / 'voices'
 sys.path.insert(0, str(root / 'runtime'))
 import onnxruntime
 from piper_tts import PiperVoice, SynthesisConfig
