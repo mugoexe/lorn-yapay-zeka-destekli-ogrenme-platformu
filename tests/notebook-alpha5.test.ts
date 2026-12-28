@@ -15,6 +15,8 @@ import { podcast } from "@/features/notebook-studio/audio";
 import { tables, analyzeNotebook } from "@/features/notebook-studio/analysis";
 import { lesson } from "@/features/notebook-studio/lesson";
 import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 const ids: string[] = [];
 async function actor() {
   const row = await db.user.create({
@@ -261,7 +263,16 @@ it("Alfa 6 · eski konular, seçim, yetki ve unutma", async () => {
   expect(await notebookTopics(notebookId, b)).toHaveLength(1);
   expect(await db.notebookMessage.count({ where: { notebookId } })).toBe(16);
 });
-it("Alfa 6 · Piper MP3 ve erişim", async () => {
+// Match scripts/narrate.py. The optional voice is not distributed in Git.
+const appRoot = process.env.LORN_APP_ROOT ?? process.cwd();
+const localVoices = join(appRoot, "storage", "voices");
+const voiceDir =
+  !existsSync(localVoices) && process.env.LORN_STORAGE_ROOT
+    ? join(process.env.LORN_STORAGE_ROOT, "voices")
+    : localVoices;
+const hasPiperModel = existsSync(join(voiceDir, "tr_TR-dfki-medium.onnx"));
+const piperCase = hasPiperModel ? "Piper MP3 ve erişim" : "Piper modeli yokken uyarı ve erişim";
+it(`Alfa 6 · ${piperCase}`, async () => {
   const { a, b, notebookId } = await setup();
   const { artifact } = await generateStudioArtifactForUser(
     { notebookId, artifactType: "AUDIO_OVERVIEW" },
@@ -270,6 +281,15 @@ it("Alfa 6 · Piper MP3 ve erişim", async () => {
   await expect(podcast(artifact.id, b, undefined, "piper")).rejects.toMatchObject({
     statusCode: 404,
   });
+  if (!hasPiperModel) {
+    expect(existsSync(join(appRoot, "scripts", "narrate.py"))).toBe(true);
+    await expect(podcast(artifact.id, a, undefined, "piper")).rejects.toMatchObject({
+      statusCode: 503,
+      code: "VOICE",
+      message: expect.stringContaining("klasik"),
+    });
+    return;
+  }
   const buf = await podcast(artifact.id, a, undefined, "piper");
   expect(buf.subarray(0, 3).toString()).toBe("ID3");
   expect(buf.length).toBeGreaterThan(20000);
