@@ -19,6 +19,10 @@
 
 </div>
 
+> **[Resimli kullanım rehberi](./docs/KULLANIM_REHBERI.md)** · İlk dersinizi örnek bir metinle deneyin. Kaynakta yanıtı doğrulayın, üç kart hazırlayın ve günlük tekrar turuna başlayın.
+>
+> [Kurulum](./docs/KULLANIM_REHBERI.md#kurulum) · [PDF ve Studio](./docs/KULLANIM_REHBERI.md#studio) · [Ollama ayarları](./docs/KULLANIM_REHBERI.md#yapay-zeka) · [Sorun giderme](./docs/KULLANIM_REHBERI.md#yardim)
+
 ---
 
 ## 1. Proje Künyesi (Kapak Bilgileri)
@@ -109,6 +113,7 @@ lorn-yapay-zeka-destekli-ogrenme-platformu/
 
 | Doküman | Açıklama | Bağlantı |
 | :--- | :--- | :--- |
+| **Kullanım rehberi** | İlk hesap, kaynak defterleri, notlar, kartlar, sınavlar, sınıflar, yapay zekâ ve yedekleme | [Resimli rehberi aç](./docs/KULLANIM_REHBERI.md) |
 | **V3 Alfa Deney Raporları** | Alfa 1'den Alfa 17'ye kadar kanıt denetimi, hız, OCR, ses ve sınav deneyleri | [`docs/alfa-raporlari/README.md`](./docs/alfa-raporlari/README.md) |
 | **Son Deney Raporu (Alfa 17)** | Konu odaklı özet, takip hesabı, ortak ilke çıkarımı ve 14,2x hızlanma raporu | [`docs/alfa-raporlari/KAYNAK-DEFTERI-ALFA17.md`](./docs/alfa-raporlari/KAYNAK-DEFTERI-ALFA17.md) |
 | **Rol ve Sınıf Yetkileri** | Öğrenci, Eğitmen ve Yönetici yetki matrisi (Sınıf vs. Çalışma Grubu) | [`docs/alfa-raporlari/YETKILER.md`](./docs/alfa-raporlari/YETKILER.md) |
