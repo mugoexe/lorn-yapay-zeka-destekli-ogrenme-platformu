@@ -1,8 +1,12 @@
 # LORN V3 kullanım rehberi
 
-> **[V3.4.0 · Fedora ve Ubuntu için grafik kurulum ve testler](../V3.4.0-KURULUM.md)**
->
-> Önceki sürüm · **[LORN V3.3.0’ı indir · Linux x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/LORN-3.3.0-linux-x64.run)** · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/SHA256SUMS) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.3.0)
+### LORN 3.4.0 indir
+
+[Windows x64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-windows-x64-setup.exe) · [Mac · Apple Silicon](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-macos-arm64.pkg) · [Mac · Intel](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-macos-x64.pkg) · [Fedora x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/lorn-3.4.0-2.x86_64.rpm) · [Ubuntu amd64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/lorn_3.4.0-2_amd64.deb)
+
+[Resimli kurulum ve testler](../V3.4.0-KURULUM.md) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.4.0) · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/SHA256SUMS)
+
+> Windows ve macOS paketlerinde doğrulanmış yayıncı imzası yoktur. Kurulum sırasında sistem uyarısı alabilirsiniz.
 >
 > [Tauri kurulumu, V3.2.0’dan geçiş ve test sonuçları](../V3.3.0-TAURI.md) · [İlk dersi deneyin](#ders)
 
@@ -12,7 +16,7 @@ Bu rehberde kısa bir biyoloji notunu kaynak olarak ekleyecek, bir sorunun yanı
 
 > **Sürüm bilgisi**
 >
-> Kurulum adımları V3.3.0 içindir. Görseller V3.2.0'dan alınmıştır. GitHub'dan indirdiğiniz kaynak kodunun sürümünü [package.json](../package.json) dosyasındaki `version` alanından kontrol edebilirsiniz. Bağımsız Linux paketi ve otomatik Ollama taramasıyla ilgili farklar aşağıda belirtilmiştir.
+> Güncel kurulum adımları [V3.4.0 rehberindedir](../V3.4.0-KURULUM.md). Görseller V3.2.0'dan alınmıştır. GitHub'dan indirdiğiniz kaynak kodunun sürümünü [package.json](../package.json) dosyasındaki `version` alanından kontrol edebilirsiniz. Bağımsız Linux paketi ve otomatik Ollama taramasıyla ilgili farklar aşağıda belirtilmiştir.
 
 <a name="kurulum"></a>
 ## Kurulum ve ilk hesap
@@ -163,7 +167,7 @@ Sol menünün altındaki **Ayarlar ve KVKK → Yapay Zekâ Motoru Seçimi** böl
 
 Bulut sağlayıcısı seçerseniz isteğiniz ve işlenen kaynak parçaları ilgili hizmete gönderilebilir. Kişisel veya paylaşma izniniz olmayan belgeleri yüklemeden önce sağlayıcı ayarını kontrol edin. API anahtarınızı ekran görüntüsünde ya da GitHub’da paylaşmayın.
 
-### V3.3.0 masaüstünde yerel modeli bağlayın
+### Masaüstünde yerel modeli bağlayın
 
 1. **Yerel Ollama**’yı seçin. Ollama kuruluysa modellerin listelenmesini bekleyin. **Yerel Modelleri Tara** ile listeyi yenileyebilirsiniz.
 2. Bir sohbet modeli seçin. Örneğin `qwen2.5:3b` kullanılabilir. `embeddinggemma` gibi gömme modelleri metin benzerliği içindir. Sohbet için listedeki bir metin üretim modelini seçin.
@@ -178,9 +182,9 @@ Bulut sağlayıcısı seçerseniz isteğiniz ve işlenen kaynak parçaları ilgi
 ## Verilerinizi koruyun
 
 - **Hesap verilerini dışa aktarmak için** **Ayarlar ve KVKK → Tüm Verilerimi JSON İndir**’i kullanın. Bu dosya kişisel verilerinizi incelemenizi sağlar.
-- **V3.3.0 masaüstünde veritabanı yedeği almak için** yönetici hesabıyla **Ayarlar ve KVKK → Anlık Veritabanı Yedeği Al**’ı seçin. Yedek cihazdaki diğer hesapların verilerini de içerir. Güvenli bir konumda saklayın.
+- **Masaüstünde veritabanı yedeği almak için** yönetici hesabıyla **Ayarlar ve KVKK → Anlık Veritabanı Yedeği Al**’ı seçin. Yedek cihazdaki diğer hesapların verilerini de içerir. Güvenli bir konumda saklayın.
 - **Geri yükleme tüm hesapları etkiler.** Önce güncel bir yedek alın. Tarihi kontrol edip **Geri yükle**’yi onaylayın. İşlem yeniden başlatıldığında uygulanır. Bu aşamaya kadar **Geri yüklemeyi iptal et**’i kullanabilirsiniz.
-- **Bilgisayar değiştirirken** uygulamayı tamamen kapatın. PDF’leri, görselleri ve anahtarları da korumak için Linux’ta varsayılan veri dizini olan `~/.local/share/LORN` klasörünü bütünüyle güvenli bir konuma kopyalayın. Tek başına veritabanı yedeği medya dosyalarını kapsamaz.
+- **Bilgisayar değiştirirken** uygulamayı tamamen kapatın. PDF’leri, görselleri ve anahtarları da korumak için [işletim sisteminize ait LORN veri dizinini](../V3.4.0-KURULUM.md) bütünüyle güvenli bir konuma kopyalayın. Tek başına veritabanı yedeği medya dosyalarını kapsamaz.
 
 <a name="yardim"></a>
 ## Sorun giderme
@@ -189,9 +193,9 @@ Bulut sağlayıcısı seçerseniz isteğiniz ve işlenen kaynak parçaları ilgi
 | --- | --- |
 | Kaynaklardan yanıt alamıyorum. | Soldaki kutulara ve seçili kaynak sayısına bakın. Kaynakta geçen tek bir terimle kısa bir soru deneyin. |
 | PDF özeti eksik veya sayılar yanlış. | İlgili sayfada metnin seçilip seçilemediğini kontrol edin. Uzun taramaları daha küçük bölümlere ayırın veya gerekli paragrafı **+ Not oluştur** ile ekleyin. |
-| Ollama “Servis Bekleniyor” diyor. | V3.3.0’da servis adresini boşaltıp **Yerel Modelleri Tara**’ya basın. Otomatik tarama 11439 ve 11434 portlarını kontrol eder. Özel adres yazdıysanız servisinizin o adreste çalıştığını doğrulayın. |
+| Ollama “Servis Bekleniyor” diyor. | Servis adresini boşaltıp **Yerel Modelleri Tara**’ya basın. Otomatik tarama 11439 ve 11434 portlarını kontrol eder. Özel adres yazdıysanız servisinizin o adreste çalıştığını doğrulayın. |
 | Modeller listeleniyor ama bağlantı testi başarısız. | Kurulu bir sohbet modelini listeden seçin. İlk yüklemenin tamamlanmasını bekleyin. V3.1’de testten önce tercihi kaydedin. |
-| Sınıf oluşturma veya yedek düğmesi görünmüyor. | Sınıf için eğitmen veya yönetici rolünü, V3.3.0 yedekleri için masaüstü kurulumunu ve yönetici rolünü kontrol edin. |
+| Sınıf oluşturma veya yedek düğmesi görünmüyor. | Sınıf için eğitmen veya yönetici rolünü, veritabanı yedekleri için masaüstü kurulumunu ve yönetici rolünü kontrol edin. |
 | Bugünkü planım boş. | Yeni bir set oluşturun veya tekrar tarihi gelene kadar mevcut setten çalışın. |
 
 Sorun sürerse [GitHub’da bir bildirim açın](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/issues/new). Sürümü, işletim sistemini, izlediğiniz adımları ve hata mesajını ekleyin. E-posta adreslerini, anahtarları ve özel ders içeriklerini gizleyin.
