@@ -238,8 +238,13 @@ export function DesktopManagerCard({ initialStatus }: { initialStatus: DesktopMa
 
           {status.packaged ? (
             <p className="text-xs text-ink-muted">
-              Yeni sürüm için LORN’u kapatın. Fedora’da RPM, Ubuntu’da DEB dosyasını
-              çift tıklayıp sistemin paket yöneticisinde güncelleyin.
+              LORN’u kapatın. Yeni sürümün{" "}
+              {status.gitBranch === "Windows"
+                ? "EXE"
+                : status.gitBranch === "macOS"
+                  ? "PKG"
+                  : "RPM veya DEB"}{" "}
+              dosyasına çift tıklayıp kurulumu tamamlayın.
             </p>
           ) : (
             <>

@@ -149,6 +149,9 @@ export async function getDesktopManagerStatus(
 
   const xdgData = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
   const desktopFile = path.join(xdgData, "applications", "lorn.desktop");
+  const packaged = process.env.LORN_PACKAGED === "1";
+  const system =
+    process.platform === "darwin" ? "macOS" : process.platform === "win32" ? "Windows" : "Linux";
 
   const [
     version,
@@ -162,14 +165,20 @@ export async function getDesktopManagerStatus(
   ] = await Promise.all([
     readAppVersion(),
     process.env.LORN_PACKAGED === "1"
-      ? "Linux"
+      ? system
       : safeGitQuery(["rev-parse", "--abbrev-ref", "HEAD"]),
-    process.env.LORN_PACKAGED === "1" ? "x86_64" : safeGitQuery(["rev-parse", "--short", "HEAD"]),
+    packaged
+      ? process.arch === "x64"
+        ? "x86_64"
+        : process.arch
+      : safeGitQuery(["rev-parse", "--short", "HEAD"]),
     process.env.LORN_PACKAGED === "1" ? "" : safeGitQuery(["status", "--porcelain", "-uno"]),
-    fs
-      .access(desktopFile)
-      .then(() => true)
-      .catch(() => false),
+    packaged
+      ? true
+      : fs
+          .access(desktopFile)
+          .then(() => true)
+          .catch(() => false),
     activeDbPath ? fs.stat(activeDbPath).catch(() => null) : Promise.resolve(null),
     db.notePage.count({ where: { ownerId: actor.id, isArchived: false } }),
     listBackupsInternal(backupsDir),
@@ -286,7 +295,7 @@ export async function checkRemoteGithubUpdates(
   await assertDesktopManagerAccess(actorOverride);
 
   if (process.env.LORN_PACKAGED === "1")
-    throw new AppError(409, "PACKAGE_ONLY", "Linux kurulum paketini kullanın.");
+    throw new AppError(409, "PACKAGE_ONLY", "Sisteminize uygun kurulum paketini kullanın.");
   try {
     await execFileAsync("git", ["fetch", "origin", "main", "--quiet"], {
       cwd: getAppRootDir(),
@@ -343,7 +352,7 @@ export async function triggerLocalAppUpgrade(
 }> {
   await assertDesktopManagerAccess(actorOverride);
   if (process.env.LORN_PACKAGED === "1")
-    throw new AppError(409, "PACKAGE_ONLY", "Yeni sürümü Linux kurulum paketiyle yükleyin.");
+    throw new AppError(409, "PACKAGE_ONLY", "Yeni sürümü sisteminize uygun paketle yükleyin.");
   const parsed = triggerAppUpgradeSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new AppError(400, "VALIDATION_ERROR", "Geçersiz yükseltme parametresi.");
