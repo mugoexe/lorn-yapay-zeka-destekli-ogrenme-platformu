@@ -173,7 +173,7 @@ export function SetEditor({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
           {mode === "edit" ? tr.sets.editHeading : tr.sets.createHeading}
@@ -274,7 +274,9 @@ export function SetEditor({
           return (
             <Card key={row.localId} className="space-y-3 p-4">
               <div className="flex items-center justify-between border-b border-line pb-2">
-                <span className="text-xs font-bold tabular-nums text-ink-muted">#{idx + 1}</span>
+                <span className="text-xs font-bold tabular-nums text-ink-muted">
+                  Kart {idx + 1}
+                </span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -306,18 +308,22 @@ export function SetEditor({
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ink-muted">{tr.sets.termLabel}</span>
-                  <Input
+                  <span className="text-sm font-semibold text-ink">{tr.sets.termLabel}</span>
+                  <textarea
+                    rows={3}
+                    className="block w-full resize-y rounded-xl border border-line bg-card px-4 py-3 text-base leading-relaxed text-ink placeholder:text-ink-muted hover:border-accent/50 focus:border-accent"
                     value={row.term}
                     onChange={(e) => updateRow(row.localId, "term", e.target.value)}
                     placeholder="Örn. Precision (Kesinlik)"
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ink-muted">{tr.sets.defLabel}</span>
-                  <Input
+                  <span className="text-sm font-semibold text-ink">{tr.sets.defLabel}</span>
+                  <textarea
+                    rows={3}
+                    className="block w-full resize-y rounded-xl border border-line bg-card px-4 py-3 text-base leading-relaxed text-ink placeholder:text-ink-muted hover:border-accent/50 focus:border-accent"
                     value={row.definition}
                     onChange={(e) => updateRow(row.localId, "definition", e.target.value)}
                     placeholder="Örn. TP / (TP + FP)"

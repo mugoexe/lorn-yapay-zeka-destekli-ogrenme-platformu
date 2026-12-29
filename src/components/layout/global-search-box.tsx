@@ -79,7 +79,7 @@ export function GlobalSearchBox() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr.topbar.searchPlaceholder}
             aria-label={tr.topbar.searchPlaceholder}
-            className="h-11 w-full rounded-full border border-line bg-surface-elevated pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-accent"
+            className="h-11 w-full rounded-xl border border-line bg-surface-elevated pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-accent"
           />
         </label>
       </form>
@@ -122,4 +122,3 @@ export function GlobalSearchBox() {
     </div>
   );
 }
-

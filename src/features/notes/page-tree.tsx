@@ -12,19 +12,14 @@ interface PageTreeProps {
   onCreateSubpage?: (parentId: string) => void;
 }
 
-export function NotePageTree({
-  pages,
-  activePageId,
-  onCreateSubpage,
-}: PageTreeProps) {
+export function NotePageTree({ pages, activePageId, onCreateSubpage }: PageTreeProps) {
   const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>({});
 
   const childrenMap = React.useMemo(() => {
     const byId = new Set(pages.map((p) => p.id));
     const map = new Map<string | null, NotePageTreeItem[]>();
     for (const page of pages) {
-      const normalizedParent =
-        page.parentId && byId.has(page.parentId) ? page.parentId : null;
+      const normalizedParent = page.parentId && byId.has(page.parentId) ? page.parentId : null;
       const bucket = map.get(normalizedParent) ?? [];
       bucket.push(page);
       map.set(normalizedParent, bucket);
@@ -82,7 +77,7 @@ export function NotePageTree({
                   onClick={() => hasChildren && toggleExpand(item.id)}
                   className={cn(
                     "flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-elevated",
-                    !hasChildren && "invisible",
+                    !hasChildren && "hidden",
                   )}
                 >
                   {isOpen ? (
@@ -94,15 +89,14 @@ export function NotePageTree({
 
                 <Link
                   href={`/notes/${item.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-2 truncate"
+                  title={item.title}
+                  className="flex min-w-0 flex-1 items-center gap-1.5"
                 >
                   <span className="shrink-0 text-base leading-none">{item.icon}</span>
-                  <span className="truncate">{item.title}</span>
+                  <span className="line-clamp-2 [overflow-wrap:anywhere]">{item.title}</span>
                 </Link>
 
-                {item.isPinned ? (
-                  <Pin className="h-3 w-3 shrink-0 text-accent" />
-                ) : null}
+                {item.isPinned ? <Pin className="h-3 w-3 shrink-0 text-accent" /> : null}
 
                 {onCreateSubpage ? (
                   <button

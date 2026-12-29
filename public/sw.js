@@ -2,21 +2,33 @@
 // LORN v3.0 — PWA Statik Önbellek ve Otomatik Güncelleme Service Worker
 // ============================================================================
 
-const CACHE_VERSION = "lorn-pwa-v3.0.0-alpha.10";
-const STATIC_PRECACHE_URLS = ["/icons/lorn-icon.svg", "/manifest.webmanifest"];
+const CACHE_VERSION = "lorn-pwa-v3-paper-1";
+const STATIC_PRECACHE_URLS = ["/icons/lorn-icon.svg?v=paper-1", "/manifest.webmanifest?v=paper-1"];
 
 const OFFLINE_FALLBACK_HTML = `<!doctype html>
-<html lang="tr" class="dark">
+<html lang="tr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>LORN — Bağlantı Bekleniyor</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0A092D; color: #F6F7FB; font-family: system-ui, sans-serif; padding: 24px; text-align: center; }
-    .card { max-width: 420px; background: #2E3856; border: 1px solid #3D4A6E; border-radius: 16px; padding: 28px; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F2EFE9; color: #292A28; font-family: system-ui, sans-serif; padding: 24px; text-align: center; }
+    .card { max-width: 420px; background: #FAF8F4; border: 1px solid #DDD8CF; border-radius: 16px; padding: 28px; }
     h1 { margin: 0 0 10px; font-size: 20px; }
-    p { margin: 0 0 18px; font-size: 14px; color: #939BB4; line-height: 1.5; }
-    button { background: #4255FF; color: #fff; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; cursor: pointer; }
+    p { margin: 0 0 18px; font-size: 14px; color: #656159; line-height: 1.5; }
+    button { background: #335750; color: #fff; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; cursor: pointer; }
+  </style>
+  <script>
+    try {
+      if (["paper-dark","slate","midnight"].includes(localStorage.getItem("lorn-theme")))
+        document.documentElement.classList.add("dark");
+    } catch {}
+  </script>
+  <style>
+    .dark body { background:#1D1E1C; color:#EEEAE0 }
+    .dark .card { background:#282A26; border-color:#474A42 }
+    .dark p { color:#BBB7AC }
+    .dark button { background:#A0C7B4; color:#172B23 }
   </style>
 </head>
 <body>
@@ -75,7 +87,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/manifest.webmanifest"
   ) {
     event.respondWith(
-      caches.match(req).then(
+      caches.match(req, { cacheName: CACHE_VERSION }).then(
         (cached) =>
           cached ||
           fetch(req).then((networkRes) => {

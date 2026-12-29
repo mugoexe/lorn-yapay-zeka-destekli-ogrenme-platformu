@@ -6,16 +6,15 @@ import { getSidebarPinnedFolders } from "@/features/library/service";
 import { getUnreadNotificationCount } from "@/features/social/notifications-service";
 import { ToastProvider } from "@/components/ui/toast";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
-import { AskLornFab } from "@/components/layout/ask-lorn-fab";
 import { PwaLifecycleManager } from "@/components/pwa/pwa-manager";
 
 export const metadata: Metadata = {
   title: `${tr.brand.name} V3 — ${tr.brand.tagline}`,
   description: tr.library.subtitle,
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.webmanifest?v=paper-1",
   icons: {
-    icon: "/icons/lorn-icon.svg",
-    apple: "/icons/lorn-icon.svg",
+    icon: "/icons/lorn-icon.svg?v=paper-1",
+    apple: "/icons/lorn-icon.svg?v=paper-1",
   },
   appleWebApp: {
     capable: true,
@@ -25,10 +24,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14161B",
+  themeColor: "#F2EFE9",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('lorn-theme')||'slate';if(['slate','sepia','light','midnight'].indexOf(t)===-1)t='slate';document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t!=='sepia'&&t!=='light');}catch(e){}})();`;
+// Resolve previous dark choices before first paint. Other values use warm paper.
+// Keep the stored value until the user explicitly selects a theme.
+const THEME_INIT_SCRIPT = `(function(){
+  try {
+    var t=localStorage.getItem("lorn-theme");
+    if(t==="paper-dark" || t==="slate" || t==="midnight"){
+      document.documentElement.dataset.theme="paper-dark";
+      document.documentElement.classList.add("dark");
+    }
+  } catch(e) {}
+})();`;
 
 export default async function RootLayout({
   children,
@@ -42,7 +51,7 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang="tr" data-theme="slate" className="dark" suppressHydrationWarning>
+    <html lang="tr" data-theme="paper" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
@@ -55,7 +64,6 @@ export default async function RootLayout({
           >
             {children}
           </SidebarShell>
-          <AskLornFab isAuthenticated={Boolean(actor)} />
           <PwaLifecycleManager />
         </ToastProvider>
       </body>

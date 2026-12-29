@@ -239,9 +239,13 @@ test.describe("Faz 9 — LORN Uçtan Uca Kullanıcı Akışları, Erişilebilirl
     await expect(page.getByText("Yerel Ollama (100% Çevrimdışı)")).toBeVisible();
     await page.getByText("Yerel Ollama (100% Çevrimdışı)").click();
     await page.getByRole("button", { name: /AI Tercihini Uygula/i }).click();
-    await expect(
-      page.getByText(/AI sağlayıcı ayarlarınız AES-256-GCM ile şifrelenerek kaydedildi/i),
-    ).toBeVisible();
+    await expect(page.getByText("Yapay zekâ tercihiniz kaydedildi.")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Yerel Ollama/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     // Tekrar yerleşik motora dön (çevrimdışı test ortamı için)
     await page.getByText("LORN Yerleşik Motor").click();

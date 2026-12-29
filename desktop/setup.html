@@ -5,37 +5,42 @@
 <title>LORN · Kurulum</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;color:#f4f6ff;background:#141822;font:15px/1.52 system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr auto}
+body{margin:0;color:#292A28;background:#F2EFE9;font:15px/1.52 system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr auto}
 header,footer,.brand,.row,label{display:flex;align-items:center;gap:12px}
 header,footer{padding:20px 34px;justify-content:space-between}
-header{border-bottom:1px solid #2e3446}
+header{border-bottom:1px solid #DDD8CF}
 .brand{font-size:20px;font-weight:800;letter-spacing:.04em}
-.logo{display:grid;place-items:center;width:37px;height:37px;background:#5977f7;border-radius:12px;color:white}
-.version,small{font-size:13px;color:#b6bfd5;font-weight:500}
+.logo{width:37px;height:37px}
+.version,small{font-size:13px;color:#656159;font-weight:500}
 main{display:flex;align-items:safe center;min-width:0;overflow:auto;min-height:0;padding:22px 36px}
 section{min-width:0;width:100%;max-width:630px;margin:auto}
 .intro{display:grid;grid-template-columns:1fr 184px;align-items:center;gap:24px}
 h1{line-height:1.18;letter-spacing:-.03em;font-size:32px;margin:10px 0 15px}
-p{color:#c0c9df;margin:0 0 12px}
-.kicker{color:#99b0ff;letter-spacing:.11em;font-size:12px;font-weight:750}
-footer{background:#191f2c;border-top:1px solid #2e3446}
-button{font:inherit;font-weight:650;cursor:pointer;border-radius:12px;padding:10px 19px;border:1px solid #434c63;background:transparent;color:#edf1ff;min-height:45px}
-button:hover{background:#303b54}
-button:focus-visible,input:focus-visible{outline:3px solid #99baff;outline-offset:3px}
-#next{background:#4864df;border-color:#657ff6;color:#fff;min-width:135px}
-#next:hover{background:#5876ec}
+p{color:#656159;margin:0 0 12px}
+.kicker{color:#335750;letter-spacing:.11em;font-size:12px;font-weight:750}
+footer{background:#FAF8F4;border-top:1px solid #DDD8CF}
+button{font:inherit;font-weight:650;cursor:pointer;border-radius:12px;padding:10px 19px;border:1px solid #DDD8CF;background:transparent;color:#292A28;min-height:45px}
+button:hover{background:#E7E2D9}
+button:focus-visible,input:focus-visible{outline:3px solid #335750;outline-offset:3px}
+#next{background:#335750;border-color:#335750;color:#fff;min-width:135px}
+#next:hover{background:#26443E}
 button:disabled{opacity:.65;cursor:wait}
-label,.detail{padding:15px 18px;background:#202839;border:1px solid #36415a;border-radius:15px;margin-top:14px}
+label,.detail{padding:15px 18px;background:#FAF8F4;border:1px solid #DDD8CF;border-radius:15px;margin-top:14px}
 label{cursor:pointer}
-input{accent-color:#6480ff;width:21px;height:21px;flex-shrink:0}
+input{accent-color:#335750;width:21px;height:21px;flex-shrink:0}
 small{display:block;margin-top:4px}
-progress{width:100%;accent-color:#819bff}
-#message{color:#ffbaac;font-size:14px;margin-top:9px}
-.done{color:#6ce5bb}
+progress{width:100%;accent-color:#335750}
+#message{color:#A63A2D;font-size:14px;margin-top:9px}
+.done{color:#335750}
 [hidden]{display:none!important}
-@media(max-width:670px){.intro{display:block}svg{display:none}main{padding:18px 24px}header,footer{padding:13px 22px}h1{font-size:26px}}
+@media(max-width:670px){.intro{display:block}.intro svg{display:none}main{padding:18px 24px}header,footer{padding:13px 22px}h1{font-size:26px}}
 </style>
-<header><div class="brand"><span class="logo">L</span>LORN <span class="version">3.4.0</span></div><span id="count" class="version">1 / 3</span></header>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo" aria-hidden="true">
+  <title>LORN</title>
+  <rect width="64" height="64" rx="16" fill="#1B242C"/>
+  <path d="M19 15V49H51" fill="none" stroke="#64D8C5" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="37" y="33" width="16" height="5" rx="2.5" fill="#64D8C5"/>
+</svg>LORN <span class="version">3.4.1</span></div><span id="count" class="version">1 / 3</span></header>
 <main>
 <section id="welcome">
 <div class="intro"><div>
@@ -43,9 +48,9 @@ progress{width:100%;accent-color:#819bff}
 <h1 tabindex="-1">LORN’a hoş geldin</h1>
 <p>Ders notların, kaynak defterlerin ve bilgi kartların için bu bilgisayarda bir çalışma alanı hazırlayalım.</p>
 </div>
-<svg width="184" height="184" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#1e294a"/>
-<g transform="rotate(14 110 90)"><rect x="65" y="36" width="104" height="129" rx="14" fill="#7892f8"/></g>
-<g transform="rotate(-9 87 99)"><rect x="29" y="37" width="114" height="139" rx="15" fill="#4a64e2"/><path d="M51 38v137" stroke="#94abff" stroke-width="2"/><path d="M68 69h54M68 84h39" stroke="#eef3ff" stroke-linecap="round" stroke-width="6"/></g><circle cx="140" cy="143" r="34" fill="#94ebcc"/><path d="m126 144 10 10 20-23" fill="none" stroke="#163347" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/></svg></div>
+<svg width="184" height="184" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#E7E2D9"/>
+<g transform="rotate(14 110 90)"><rect x="65" y="36" width="104" height="129" rx="14" fill="#93A69D"/></g>
+<g transform="rotate(-9 87 99)"><rect x="29" y="37" width="114" height="139" rx="15" fill="#335750"/><path d="M51 38v137" stroke="#BCD1C7" stroke-width="2"/><path d="M68 69h54M68 84h39" stroke="#FAF8F4" stroke-linecap="round" stroke-width="6"/></g><circle cx="140" cy="143" r="34" fill="#C4DCCB"/><path d="m126 144 10 10 20-23" fill="none" stroke="#163347" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/></svg></div>
 <div class="detail" id="data"></div>
 </section>
 <section id="options" hidden>

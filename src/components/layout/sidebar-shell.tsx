@@ -21,13 +21,14 @@ import {
   Plus,
   Settings,
   ShieldCheck,
-  Sparkles,
+  CalendarDays,
   Users,
   Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tr } from "@/lib/i18n/tr";
-import { Badge } from "@/components/ui/badge";
+import { AskLornFab } from "./ask-lorn-fab";
+import { LornMark } from "@/components/layout/lorn-mark";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -54,8 +55,7 @@ interface SidebarShellProps {
 
 const mainNav = [
   { href: "/library", label: tr.sidebar.home, icon: Home },
-  {href:"/today",label:"Bugün",icon:BookOpen},
-  {href:"/progress",label:"Gelişimim",icon:ChartNoAxesCombined},
+  { href: "/progress", label: "Gelişimim", icon: ChartNoAxesCombined },
   { href: "/groups", label: tr.sidebar.studyGroups, icon: Users },
   { href: "/games", label: tr.sidebar.games, icon: Gamepad2 },
   {
@@ -66,28 +66,14 @@ const mainNav = [
   },
 ];
 
+const studyNav = [
+  { href: "/today", label: "Bugün", icon: CalendarDays },
+  { href: "/notebooks", label: tr.sidebar.notebooks, icon: BookOpen },
+  { href: "/notes", label: tr.sidebar.notes, icon: FileText },
+  { href: "/library?tab=flashcards", label: tr.sidebar.flashcards, icon: Layers },
+];
+
 const libraryNav = [
-  {
-    href: "/library?tab=flashcards",
-    matchPath: "",
-    tabKey: "flashcards",
-    label: tr.sidebar.flashcards,
-    icon: Layers,
-  },
-  {
-    href: "/notebooks",
-    matchPath: "/notebooks",
-    tabKey: "",
-    label: tr.sidebar.notebooks,
-    icon: BookOpen,
-  },
-  {
-    href: "/notes",
-    matchPath: "/notes",
-    tabKey: "",
-    label: tr.sidebar.notes,
-    icon: FileText,
-  },
   {
     href: "/library?tab=activities",
     matchPath: "",
@@ -184,44 +170,42 @@ export function SidebarShell({
       <React.Suspense fallback={null}>
         <SearchParamTabWatcher onTab={setActiveQueryTab} />
       </React.Suspense>
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface/95 px-2 sm:px-4 backdrop-blur">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-1 border-b border-line bg-surface px-2 sm:gap-3 sm:px-4">
+        <div className="flex items-center justify-between gap-1 sm:gap-3 lg:w-[196px]">
           <button
             type="button"
             aria-label={tr.topbar.toggleSidebar}
             onClick={() => {
-              setCollapsed((prev) => !prev);
-              setMobileOpen((prev) => !prev);
+              if (window.matchMedia("(min-width: 1024px)").matches) setCollapsed((prev) => !prev);
+              else setMobileOpen((prev) => !prev);
             }}
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <Link href="/library" className="flex items-center gap-2.5 font-bold tracking-tight">
-            <span className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-ink-on shadow-glow">
-              L
-            </span>
-            <span className="text-lg font-extrabold tracking-wide">{tr.brand.name}</span>
-            <span className="hidden min-[380px]:inline rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-accent">
-              V3
+          <Link
+            href="/library"
+            aria-label={tr.brand.name}
+            className="flex items-center gap-2.5 lg:order-first"
+          >
+            <LornMark size={38} />
+            <span className="hidden text-xl font-extrabold tracking-tight min-[380px]:inline">
+              {tr.brand.name}
             </span>
           </Link>
         </div>
 
-        <div className="hidden max-w-xl flex-1 md:block">
+        <div className="hidden min-w-0 flex-1 md:block lg:pl-4">
           <GlobalSearchBox />
         </div>
 
-        <div className="flex items-center gap-2">
-          <Badge variant="accent" className="hidden xl:inline-flex">
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
-            {tr.topbar.studioModeBadge}
-          </Badge>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <AskLornFab isAuthenticated={Boolean(actor)} />
           <ThemeSwitcher />
           <Link
             href={actor ? "/sets/new" : "/login"}
             aria-label={tr.topbar.quickCreate}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-accent text-ink-on shadow-glow transition-colors hover:bg-accent-hover"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-line bg-card text-ink transition-colors hover:bg-card-hover"
           >
             <Plus className="h-5 w-5" />
           </Link>
@@ -262,51 +246,85 @@ export function SidebarShell({
         <aside
           aria-label="Ana navigasyon"
           className={cn(
-            "fixed inset-y-16 left-0 z-20 flex w-64 flex-col justify-between border-r border-line bg-surface p-3 transition-transform lg:static lg:translate-x-0",
+            "fixed bottom-0 left-0 top-16 z-20 flex w-56 shrink-0 flex-col justify-between border-r border-line bg-surface p-3 transition-transform lg:sticky lg:h-[calc(100dvh-4rem)] lg:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
             collapsed && "lg:w-20",
           )}
         >
-          <nav className="space-y-5 overflow-y-auto">
+          <nav className="min-h-0 space-y-4 overflow-y-auto">
+            <ul className="space-y-1 border-b border-line pb-4">
+              {studyNav
+                .filter((item) => actor || item.href !== "/today")
+                .map(({ href, label, icon: Icon }) => {
+                  const active = href.includes("?")
+                    ? pathname.startsWith("/sets/") ||
+                      (pathname === "/library" && activeQueryTab === "flashcards")
+                    : pathname === href || pathname.startsWith(href + "/");
+                  return (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        title={label}
+                        aria-label={label}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex min-h-[46px] items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium",
+                          active ? "bg-card text-accent" : "text-ink hover:bg-card-hover",
+                        )}
+                      >
+                        <Icon className="h-5 w-5 shrink-0" />
+                        <span className={cn(collapsed && "lg:hidden")}>{label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+            </ul>
             <ul className="space-y-1">
-              {mainNav.filter(item=>actor || !["/progress","/today"].includes(item.href)).map((item) => {
-                const Icon = item.icon;
-                const active =
-                  item.href === "/library"
-                    ? (pathname === "/" || pathname === "/library") && !activeQueryTab
-                    : pathname.startsWith(item.href);
-                const showUnread = item.badgeKey === "notifications" && unreadNotificationCount > 0;
-                return (
-                  <li key={item.label}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "flex min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-card text-accent"
-                          : "text-ink-muted hover:bg-surface-elevated/70 hover:text-ink",
-                      )}
-                    >
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-5 w-5 shrink-0 text-accent" />
-                        <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
-                      </span>
-                      {showUnread ? (
-                        <span
-                          aria-label={`${unreadNotificationCount} okunmamış bildirim`}
-                          className={cn(
-                            "inline-flex min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-ink-on",
-                            collapsed && "lg:hidden",
-                          )}
-                        >
-                          {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+              {mainNav
+                .filter((item) => actor || !["/progress", "/today"].includes(item.href))
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/library"
+                      ? (pathname === "/" || pathname === "/library") && !activeQueryTab
+                      : pathname.startsWith(item.href);
+                  const showUnread =
+                    item.badgeKey === "notifications" && unreadNotificationCount > 0;
+                  return (
+                    <li key={item.label}>
+                      <Link
+                        href={item.href}
+                        title={item.label}
+                        aria-label={item.label}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex min-h-[44px] items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                          active
+                            ? "bg-card text-accent"
+                            : "text-ink-muted hover:bg-surface-elevated/70 hover:text-ink",
+                        )}
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon className="h-5 w-5 shrink-0" />
+                          <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
                         </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
+                        {showUnread ? (
+                          <span
+                            aria-label={`${unreadNotificationCount} okunmamış bildirim`}
+                            className={cn(
+                              "inline-flex min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-ink-on",
+                              collapsed && "lg:hidden",
+                            )}
+                          >
+                            {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
             </ul>
 
             <div className="border-t border-line pt-4">
@@ -329,6 +347,9 @@ export function SidebarShell({
                     <li key={item.label}>
                       <Link
                         href={item.href}
+                        title={item.label}
+                        aria-label={item.label}
+                        aria-current={active ? "page" : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
                           "flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
@@ -376,7 +397,7 @@ export function SidebarShell({
                 onClick={() => setFolderDialogOpen(true)}
                 className="mt-1 flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
               >
-                <FolderPlus className="h-5 w-5 shrink-0 text-accent" />
+                <FolderPlus className="h-5 w-5 shrink-0" />
                 <span className={cn(collapsed && "lg:hidden")}>{tr.sidebar.newFolder}</span>
               </button>
             </div>
@@ -427,7 +448,7 @@ export function SidebarShell({
           />
         ) : null}
 
-        <main className="min-w-0 flex-1 px-4 pb-24 pt-8 sm:px-8 lg:px-12">{children}</main>
+        <main className="min-w-0 flex-1 p-3 sm:p-5 xl:p-6">{children}</main>
       </div>
 
       <Dialog

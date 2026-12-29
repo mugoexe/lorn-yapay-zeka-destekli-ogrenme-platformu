@@ -85,8 +85,20 @@ function AutoResizeTextarea({
   React.useLayoutEffect(() => {
     const el = localRef.current;
     if (!el) return;
-    el.style.height = "0px";
-    el.style.height = `${Math.max(28, el.scrollHeight)}px`;
+    const fit = () => {
+      el.style.height = "0px";
+      el.style.height = `${Math.max(28, el.scrollHeight)}px`;
+    };
+    fit();
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width !== el.clientWidth) {
+        width = el.clientWidth;
+        fit();
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [value]);
 
   function checkSelection(el: HTMLTextAreaElement) {
@@ -141,10 +153,7 @@ export interface NoteBlockRowProps {
   onFocusBlock: (blockId: string | null) => void;
   onRegisterRef: (blockId: string, el: HTMLTextAreaElement | null) => void;
   onContentInput: (block: NoteBlockItem, rawValue: string) => void;
-  onUpdateBlock: (
-    blockId: string,
-    updater: (b: NoteBlockItem) => NoteBlockItem,
-  ) => void;
+  onUpdateBlock: (blockId: string, updater: (b: NoteBlockItem) => NoteBlockItem) => void;
   onKeyDown: (
     e: React.KeyboardEvent<HTMLTextAreaElement>,
     block: NoteBlockItem,
@@ -228,10 +237,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
     window.setTimeout(() => {
       if (localInputRef.current) {
         localInputRef.current.focus();
-        localInputRef.current.setSelectionRange(
-          wrapped.nextStart,
-          wrapped.nextEnd,
-        );
+        localInputRef.current.setSelectionRange(wrapped.nextStart, wrapped.nextEnd);
       }
     }, 15);
   }
@@ -261,9 +267,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
     if (e.key === "Tab" && block.type !== "CODE") {
       e.preventDefault();
       const curIndent = block.props.indent ?? 0;
-      const nextIndent = e.shiftKey
-        ? Math.max(0, curIndent - 1)
-        : Math.min(4, curIndent + 1);
+      const nextIndent = e.shiftKey ? Math.max(0, curIndent - 1) : Math.min(4, curIndent + 1);
       if (nextIndent !== curIndent) {
         onUpdateBlock(block.id, (b) => ({
           ...b,
@@ -281,9 +285,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
   const wikiMatches = React.useMemo(() => {
     if (wikiQuery === null) return [];
     const q = wikiQuery.trim().toLocaleLowerCase("tr-TR");
-    return allPages
-      .filter((p) => !q || p.title.toLocaleLowerCase("tr-TR").includes(q))
-      .slice(0, 6);
+    return allPages.filter((p) => !q || p.title.toLocaleLowerCase("tr-TR").includes(q)).slice(0, 6);
   }, [allPages, wikiQuery]);
 
   function completeWikiLink(targetTitle: string) {
@@ -306,7 +308,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
     "transition-opacity",
     isFocused
       ? "opacity-100"
-      : "opacity-0 focus-within:opacity-100 group-hover:opacity-100",
+      : "max-sm:invisible opacity-0 focus-within:opacity-100 group-hover:opacity-100",
   );
 
   const indentPx = (block.props.indent ?? 0) * 24;
@@ -366,11 +368,11 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
     <div
       ref={rowContainerRef}
       id={`note-block-${block.id}`}
-      style={indentPx > 0 ? { marginLeft: `${indentPx}px` } : undefined}
+      style={indentPx > 0 ? { marginLeft: `min(${indentPx}px, 20%)` } : undefined}
       onDragOver={(e) => onDragOverBlock(e, index)}
       onDrop={(e) => onDropOnBlock(e, index)}
       className={cn(
-        "group relative flex items-start gap-1.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-surface/60",
+        "group relative flex items-start gap-1.5 rounded-xl py-1 sm:px-1.5 transition-colors hover:bg-surface/60",
         isFocused && "bg-surface/40",
         dropPosition === "before" && "border-t-2 border-accent",
         dropPosition === "after" && "border-b-2 border-accent",
@@ -379,7 +381,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
       {/* Sol: + Ekle, ⋮⋮ Sürükle-Bırak Tutamacı ve Mobil Ok Kontrolleri */}
       <div
         className={cn(
-          "mt-0.5 flex shrink-0 items-center gap-0.5",
+          "absolute left-0 top-0 z-10 flex shrink-0 items-center gap-0.5 sm:static sm:mt-0.5",
           controlsVisibility,
         )}
       >
@@ -403,7 +405,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
           onDragEnd={onDragEndBlock}
           title="Sürükleyip sırasını değiştir (⋮⋮)"
           aria-label="Bloğu sürükle"
-          className="flex h-7 w-6 cursor-grab items-center justify-center rounded-lg text-ink-muted hover:bg-card hover:text-ink active:cursor-grabbing"
+          className="hidden h-7 w-6 cursor-grab sm:flex items-center justify-center rounded-lg text-ink-muted hover:bg-card hover:text-ink active:cursor-grabbing"
         >
           <GripVertical className="h-3.5 w-3.5" />
         </div>
@@ -431,7 +433,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
       </div>
 
       {/* Blok İçeriği */}
-      <div className="relative min-w-0 flex-1">
+      <div className={cn("relative min-w-0 flex-1", isFocused && "pt-9 sm:pt-0")}>
         {/* Yüzen Seçim & Fosforlu Kalem Balon Menüsü (Bubble Menu) */}
         {isFocused && selection && RICH_INLINE_TYPES.has(block.type) ? (
           <SelectionBubbleMenu onApplyFormat={applyInlineWrap} />
@@ -459,7 +461,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
             <div className="min-w-0 flex-1">
               {renderEditableOrRich(
                 cn(
-                  "text-sm leading-relaxed text-ink",
+                  "text-base leading-7 text-ink",
                   block.props.checked && "line-through text-ink-muted",
                 ),
                 "Yapılacak görev...",
@@ -470,10 +472,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
           <div className="flex items-start gap-2.5">
             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
             <div className="min-w-0 flex-1">
-              {renderEditableOrRich(
-                "text-sm leading-relaxed text-ink",
-                "Liste maddesi...",
-              )}
+              {renderEditableOrRich("text-base leading-7 text-ink", "Liste maddesi...")}
             </div>
           </div>
         ) : block.type === "NUMBERED_ITEM" ? (
@@ -482,10 +481,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
               {numberedOrder}.
             </span>
             <div className="min-w-0 flex-1">
-              {renderEditableOrRich(
-                "text-sm leading-relaxed text-ink",
-                "Sıralı adım...",
-              )}
+              {renderEditableOrRich("text-base leading-7 text-ink", "Sıralı adım...")}
             </div>
           </div>
         ) : block.type === "TOGGLE" ? (
@@ -493,9 +489,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
             <div className="flex items-start gap-2">
               <button
                 type="button"
-                aria-label={
-                  block.props.collapsed ? "Cevabı göster" : "Cevabı gizle"
-                }
+                aria-label={block.props.collapsed ? "Cevabı göster" : "Cevabı gizle"}
                 onClick={() =>
                   onUpdateBlock(block.id, (b) => ({
                     ...b,
@@ -554,17 +548,8 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
               onClick={() =>
                 onUpdateBlock(block.id, (b) => {
                   const nextTone =
-                    b.props.tone === "info"
-                      ? "tip"
-                      : b.props.tone === "tip"
-                        ? "warn"
-                        : "info";
-                  const nextIcon =
-                    nextTone === "warn"
-                      ? "⚠️"
-                      : nextTone === "tip"
-                        ? "💡"
-                        : "📌";
+                    b.props.tone === "info" ? "tip" : b.props.tone === "tip" ? "warn" : "info";
+                  const nextIcon = nextTone === "warn" ? "⚠️" : nextTone === "tip" ? "💡" : "📌";
                   return {
                     ...b,
                     props: { ...b.props, tone: nextTone, icon: nextIcon },
@@ -576,18 +561,12 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
               {block.props.icon ?? "💡"}
             </button>
             <div className="min-w-0 flex-1">
-              {renderEditableOrRich(
-                "text-sm leading-relaxed text-ink",
-                "Önemli vurgu notu...",
-              )}
+              {renderEditableOrRich("text-base leading-7 text-ink", "Önemli vurgu notu...")}
             </div>
           </div>
         ) : block.type === "QUOTE" ? (
           <blockquote className="border-l-4 border-accent py-1 pl-4">
-            {renderEditableOrRich(
-              "text-sm italic text-ink-muted",
-              "Alıntı metni...",
-            )}
+            {renderEditableOrRich("text-sm italic text-ink-muted", "Alıntı metni...")}
             {block.props.sourceTitle ? (
               <p className="mt-1 text-xs font-semibold text-accent">
                 — {block.props.sourceTitle}
@@ -632,9 +611,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                       onClick={() =>
                         onUpdateBlock(block.id, (b) => ({
                           ...b,
-                          content: b.content
-                            ? `${b.content} ${sn.tex}`
-                            : sn.tex,
+                          content: b.content ? `${b.content} ${sn.tex}` : sn.tex,
                         }))
                       }
                       className="rounded-lg bg-card px-2 py-1 text-[11px] font-semibold text-ink-muted hover:text-accent"
@@ -688,9 +665,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                       content: e.target.value,
                     }))
                   }
-                  placeholder={
-                    "graph LR\n  A[Başla] --> B{Koşul}\n  B -->|Evet| C((Sonuç))"
-                  }
+                  placeholder={"graph LR\n  A[Başla] --> B{Koşul}\n  B -->|Evet| C((Sonuç))"}
                   className="rounded-xl border border-line bg-canvas p-2.5 font-mono text-xs text-ink"
                 />
               </div>
@@ -857,10 +832,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                     )}
                   >
                     {row.map((cell, cIdx) => (
-                      <td
-                        key={cIdx}
-                        className="border-r border-line p-1.5 last:border-r-0"
-                      >
+                      <td key={cIdx} className="border-r border-line p-1.5 last:border-r-0">
                         <input
                           type="text"
                           value={cell}
@@ -872,9 +844,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                             ];
                             const nextRows = baseRows.map((r, ri) =>
                               ri === rIdx
-                                ? r.map((val, ci) =>
-                                    ci === cIdx ? e.target.value : val,
-                                  )
+                                ? r.map((val, ci) => (ci === cIdx ? e.target.value : val))
                                 : r,
                             );
                             onUpdateBlock(block.id, (b) => ({
@@ -919,10 +889,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                     ...b,
                     props: {
                       ...b.props,
-                      rows: rows.map((r, ri) => [
-                        ...r,
-                        ri === 0 ? "Sütun" : "",
-                      ]),
+                      rows: rows.map((r, ri) => [...r, ri === 0 ? "Sütun" : ""]),
                     },
                   }));
                 }}
@@ -944,7 +911,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
           />
         ) : (
           renderEditableOrRich(
-            "text-sm leading-relaxed text-ink",
+            "text-base leading-7 text-ink",
             index === 0
               ? "Yazmaya başlayın, '/' ile blok ekleyin, '[[' ile sayfa bağlayın veya Ctrl+V ile görsel yapıştırın..."
               : "Komutlar için '/' yazın, metin seçip fosforlu kalem kullanın...",
@@ -977,9 +944,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                 className="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-line px-2.5 py-1.5 text-left text-xs font-bold text-accent hover:bg-card"
               >
                 <FilePlus2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  &ldquo;{wikiQuery.trim()}&rdquo; bağlantısı ekle
-                </span>
+                <span className="truncate">&ldquo;{wikiQuery.trim()}&rdquo; bağlantısı ekle</span>
               </button>
             ) : null}
           </div>
@@ -996,9 +961,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
               Blok Türü Seçin (↑/↓ + Enter)
             </p>
             {slashCommands.length === 0 ? (
-              <p className="px-2.5 py-2 text-xs text-ink-muted">
-                Eşleşen blok bulunamadı.
-              </p>
+              <p className="px-2.5 py-2 text-xs text-ink-muted">Eşleşen blok bulunamadı.</p>
             ) : (
               slashCommands.map((cmd, cmdIdx) => {
                 const IconComp = cmd.icon;
@@ -1021,9 +984,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-ink">{cmd.label}</p>
-                      <p className="truncate text-[11px] text-ink-muted">
-                        {cmd.hint}
-                      </p>
+                      <p className="truncate text-[11px] text-ink-muted">{cmd.hint}</p>
                     </div>
                   </button>
                 );
@@ -1040,7 +1001,7 @@ export const NoteBlockRow = React.memo(function NoteBlockRow({
         aria-label="Bloğu sil"
         onClick={() => onRemoveBlock(block.id, index)}
         className={cn(
-          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-card hover:text-status-repeat",
+          "absolute right-0 top-0 z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-card hover:text-status-repeat sm:static",
           controlsVisibility,
         )}
       >

@@ -36,7 +36,7 @@ function renderInlineSegments(
             type="button"
             title={found.sourceTitle + (found.pdf ? " — Sayfa " + found.pageNumber : "")}
             onClick={() => onSelectCitation({ ...found, claim: line })}
-            className="mx-0.5 inline-flex min-w-[22px] items-center justify-center rounded-md border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums text-accent transition-colors hover:bg-accent hover:text-ink-on"
+            className="mx-0.5 inline-flex min-w-[22px] items-center justify-center rounded-md border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-xs leading-4 font-bold tabular-nums text-accent transition-colors hover:bg-accent hover:text-ink-on"
           >
             {refNum}
           </button>
@@ -96,7 +96,7 @@ export function CitationRichText({ content, citations, onSelectCitation }: Citat
     }
   }
   return (
-    <div className="space-y-2.5 text-sm leading-relaxed text-ink/95">
+    <div className="space-y-3 text-base leading-7 text-ink">
       {lines.map((rawLine, idx) => {
         const trimmed = rawLine.trim();
         if (!trimmed) return null;
@@ -111,7 +111,7 @@ export function CitationRichText({ content, citations, onSelectCitation }: Citat
           return (
             <div key={idx} className="flex items-start gap-2.5 pl-1">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-              <p className="flex-1">
+              <p className="min-w-0 flex-1">
                 {renderInlineSegments(trimmed.slice(2), citationMap, onSelectCitation)}
               </p>
             </div>

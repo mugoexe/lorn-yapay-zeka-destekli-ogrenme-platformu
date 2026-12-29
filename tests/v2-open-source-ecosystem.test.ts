@@ -362,7 +362,7 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
     const webManifest = manifest();
     expect(webManifest.short_name).toBe("LORN V3");
     expect(webManifest.display).toBe("standalone");
-    expect(webManifest.background_color).toBe("#14161B");
+    expect(webManifest.background_color).toBe("#F2EFE9");
     expect(webManifest.icons?.length).toBeGreaterThanOrEqual(2);
 
     const root = process.cwd();
@@ -382,7 +382,7 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
     expect(swContent).toContain("SKIP_WAITING");
   });
 
-  it("v2.1 — Tam kitap Okapi BM25 + Türkçe kök eşleşmesi, çoklu kaynak dengesi ve 4 göz konforu teması çalışır", async () => {
+  it("v2.1 — Tam kitap Okapi BM25 + Türkçe kök eşleşmesi, çoklu kaynak dengesi ve iki kâğıt teması çalışır", async () => {
     // AI_PROVIDER='ollama' ortam şeması doğrulaması
     const parsedEnv = parseServerEnv({
       NODE_ENV: "test",
@@ -443,9 +443,9 @@ describe("LORN v2.0 — Açık Kaynak Ekosistem Yükseltmesi (BYOK/Ollama, YouTu
     });
     expect(ranked[0]?.sourceTitle).toBe("Kaynak-A-Optimizasyon.txt");
 
-    // 4 Göz konforu temasının tamamı globals.css içinde tanımlı olmalı
+    // Açık ve koyu kâğıt temaları globals.css içinde tanımlı olmalı
     const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
-    for (const themeId of ["slate", "sepia", "light", "midnight"]) {
+    for (const themeId of ["paper", "paper-dark"]) {
       expect(css).toContain(`data-theme="${themeId}"`);
     }
   });

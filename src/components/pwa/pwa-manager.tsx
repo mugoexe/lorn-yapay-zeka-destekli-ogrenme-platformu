@@ -151,11 +151,12 @@ export function PwaInstallButton({ collapsed = false }: { collapsed?: boolean })
     <>
       <button
         type="button"
+        aria-label="Uygulamayı Cihaza Yükle"
         onClick={handleInstallClick}
         className="flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
       >
         <Download className="h-4 w-4 shrink-0 text-status-easy" />
-        <span className={collapsed ? "lg:hidden" : undefined}>Uygulamayı Cihaza Yükle</span>
+        <span className={collapsed ? "lg:hidden" : undefined}>Uygulamayı yükle</span>
       </button>
 
       <Dialog
@@ -189,4 +190,3 @@ export function PwaInstallButton({ collapsed = false }: { collapsed?: boolean })
     </>
   );
 }
-

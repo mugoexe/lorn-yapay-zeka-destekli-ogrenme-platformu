@@ -4,9 +4,19 @@ import { streamQuestion, type Preview } from "./stream";
 import { AnalysisView } from "./analysis-view";
 import { Tutor } from "./tutor";
 import * as React from "react";
+import { LornMark } from "@/components/layout/lorn-mark";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Bookmark, Columns2, Copy, Loader2, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  Columns2,
+  Copy,
+  Loader2,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tr } from "@/lib/i18n/tr";
 import type { CitationItem } from "@/server/ai/provider";
@@ -34,9 +44,7 @@ import { useToast } from "@/components/ui/toast";
 
 const LazyNotebookSplitNotesDrawer = dynamic(
   () =>
-    import("@/features/notes/notebook-split-notes-drawer").then(
-      (m) => m.NotebookSplitNotesDrawer,
-    ),
+    import("@/features/notes/notebook-split-notes-drawer").then((m) => m.NotebookSplitNotesDrawer),
   { ssr: false },
 );
 
@@ -270,13 +278,13 @@ export function NotebookWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-ink sm:text-2xl">{title}</h1>
+    <div className="mx-auto flex max-w-[1720px] flex-col gap-4 lg:min-h-[680px] lg:h-[calc(100dvh-7rem)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="break-words text-2xl font-bold text-ink sm:text-3xl">{title}</h1>
           {description ? <p className="text-xs text-ink-muted">{description}</p> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-xl:[&_button]:px-2 lg:max-xl:[&_button]:gap-1">
           {isAuthenticated && (
             <AnalysisView
               key={sources
@@ -321,6 +329,8 @@ export function NotebookWorkspace({
             variant="primary"
             size="sm"
             disabled={busyMode !== null || selectedCount === 0}
+            aria-label={tr.notebook.summarizeSelectedBtn}
+            title={tr.notebook.summarizeSelectedBtn}
             onClick={handleGenerateSummary}
           >
             {busyMode === "SUMMARY" ? (
@@ -328,7 +338,7 @@ export function NotebookWorkspace({
             ) : (
               <Sparkles className="h-4 w-4" />
             )}
-            {tr.notebook.summarizeSelectedBtn}
+            Ders özeti çıkar
           </Button>
         </div>
       </div>
@@ -345,6 +355,7 @@ export function NotebookWorkspace({
           <button
             key={key}
             type="button"
+            aria-pressed={mobilePane === key}
             onClick={() => setMobilePane(key)}
             className={cn(
               "min-h-[40px] rounded-xl border text-xs font-bold",
@@ -358,9 +369,15 @@ export function NotebookWorkspace({
         ))}
       </div>
 
-      {/* 3 Sütunlu Google NotebookLM Çalışma Alanı (Referans Görsel 5) */}
-      <div className="grid min-h-[72vh] gap-4 lg:grid-cols-12">
-        <div className={cn("lg:col-span-3", mobilePane !== "sources" && "hidden lg:block")}>
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-rows-[minmax(510px,1fr)] xl:gap-4",
+          splitNotesOpen
+            ? "lg:grid-cols-[minmax(200px,22fr)_minmax(0,43fr)_minmax(252px,35fr)]"
+            : "lg:grid-cols-[minmax(204px,24fr)_minmax(0,50fr)_minmax(220px,26fr)]",
+        )}
+      >
+        <div className={cn("min-h-0 min-w-0", mobilePane !== "sources" && "hidden lg:block")}>
           <SourcesPanel
             notebookId={notebookId}
             canEdit={canEdit}
@@ -376,12 +393,17 @@ export function NotebookWorkspace({
         <section
           aria-label="Atıflı özet ve sohbet alanı"
           className={cn(
-            "flex flex-col justify-between rounded-2xl border border-line bg-studio p-4 sm:p-6",
-            splitNotesOpen ? "lg:col-span-5" : "lg:col-span-6",
+            "flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-studio p-3 sm:p-4 xl:p-5 [overflow-wrap:anywhere]",
             mobilePane !== "chat" && "hidden lg:flex",
           )}
         >
-          <div ref={conversation} className="max-h-[58vh] flex-1 space-y-5 overflow-y-auto pr-1">
+          <h2 className="mb-4 text-xl font-bold">Sohbet</h2>
+          <div
+            ref={conversation}
+            tabIndex={0}
+            aria-label="Sohbet geçmişi"
+            className="min-h-48 max-h-[55dvh] flex-1 space-y-4 overflow-y-auto pr-1 lg:max-h-none"
+          >
             {messages.length === 0 ? (
               <div className="py-16 text-center">
                 <Sparkles className="mx-auto h-10 w-10 text-accent" />
@@ -397,16 +419,17 @@ export function NotebookWorkspace({
               messages.map((msg) =>
                 msg.role === "USER" ? (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl bg-accent px-4 py-2.5 text-sm font-medium text-ink-on">
+                    <div className="max-w-[90%] rounded-2xl rounded-br-md bg-card-hover px-4 py-2.5 text-[15px] font-medium text-ink">
                       {msg.content}
                     </div>
                   </div>
                 ) : (
                   <article
                     key={msg.id}
-                    className="space-y-3 rounded-2xl border border-line bg-studio-tile p-4 sm:p-5"
+                    className="space-y-3 rounded-2xl border border-line bg-studio-tile p-3 xl:p-4"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <LornMark size={26} label="LORN" />
                       <Badge variant={msg.role === "SUMMARY" ? "accent" : "default"}>
                         {msg.role === "SUMMARY" ||
                         /^### (Ana fikir|Ders özeti|Çalışma sırası|Kısa özet|Akademik özet|Sınava hazırlık)/.test(
@@ -593,16 +616,16 @@ export function NotebookWorkspace({
             </div>
           )}
           {isAuthenticated && topics.length > 0 && (
-            <div className="mt-2 space-y-2 text-xs">
-              <label className="block font-semibold text-ink-muted">
-                Sohbet hafızası
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <label className="min-w-0 flex-1 font-semibold text-ink-muted">
+                <span className="sr-only">Sohbet hafızası</span>
                 <select
-                  className="mt-1 w-full min-w-0 rounded-lg border border-line bg-card p-2 text-ink"
+                  className="w-full min-w-0 rounded-lg border border-line bg-card p-2 text-ink"
                   value={topicId}
                   disabled={resetContext || !!busyMode}
                   onChange={(e) => selectTopic(e.target.value)}
                 >
-                  <option value="">Otomatik · Konuya göre</option>
+                  <option value="">Sohbet hafızası · Otomatik</option>
                   {topics.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.topic}
@@ -647,8 +670,8 @@ export function NotebookWorkspace({
               )}
             </div>
           )}
-          <form onSubmit={handleAskQuestion} className="mt-4 pt-2">
-            <div className="flex items-center gap-2 rounded-full border border-line bg-studio-tile px-4 py-2">
+          <form onSubmit={handleAskQuestion} className="mt-3">
+            <div className="flex items-center gap-2 rounded-xl border border-line bg-studio-tile py-1.5 pl-3 pr-1.5 focus-within:border-accent">
               <input
                 type="text"
                 value={question}
@@ -657,19 +680,19 @@ export function NotebookWorkspace({
                 aria-label={tr.notebook.askPlaceholder}
                 className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
               />
-              <span className="shrink-0 text-xs font-semibold tabular-nums text-ink-muted">
+              <span className="hidden shrink-0 text-xs font-semibold tabular-nums text-ink-muted xl:inline">
                 {selectedCount} {tr.notebook.activeSourcesSuffix}
               </span>
               <button
                 type="submit"
                 disabled={busyMode !== null || question.trim().length < 3 || selectedCount === 0}
                 aria-label="Soruyu gönder"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-accent text-ink-on transition-opacity disabled:opacity-40"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-ink-on transition-colors enabled:hover:bg-accent-hover disabled:cursor-not-allowed"
               >
                 {busyMode === "QA" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <ArrowUp className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
                 )}
               </button>
             </div>
@@ -679,7 +702,8 @@ export function NotebookWorkspace({
         {/* Sağ Sütun: 8 Araçlı Studio Paneli veya Bölünmüş Not Çekmecesi (Split-View) */}
         <div
           className={cn(
-            splitNotesOpen ? "lg:col-span-4" : "lg:col-span-3",
+            "min-h-0 min-w-0",
+            splitNotesOpen && "overflow-y-auto",
             mobilePane !== "studio" && "hidden lg:block",
           )}
         >
@@ -690,7 +714,7 @@ export function NotebookWorkspace({
               onClose={() => setSplitNotesOpen(false)}
             />
           ) : null}
-          <div className={cn(splitNotesOpen && isAuthenticated && "hidden")}>
+          <div className={cn("h-full", splitNotesOpen && isAuthenticated && "hidden")}>
             <StudioPanel
               notebookId={notebookId}
               isAuthenticated={isAuthenticated}

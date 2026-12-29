@@ -27,11 +27,14 @@ const iconDir = path.join(xdgData, "icons", "hicolor", "scalable", "apps");
 const binDir = path.join(home, ".local", "bin");
 
 const desktopFilePath = path.join(appsDir, "lorn.desktop");
+// Wayland resolves the GTK app ID to a desktop entry. Keep the original
+// launcher for pinned shortcuts and hide the secondary entry in menus.
+const gtkEntry = path.join(appsDir, "com.lorn.desktop.desktop");
 const iconDestPath = path.join(iconDir, "lorn.svg");
 const binWrapperPath = path.join(binDir, "lorn");
 
 if (isUninstall) {
-  for (const p of [desktopFilePath, iconDestPath, binWrapperPath]) {
+  for (const p of [desktopFilePath, gtkEntry, iconDestPath, binWrapperPath]) {
     if (fs.existsSync(p)) fs.unlinkSync(p);
   }
   spawnSync("update-desktop-database", [appsDir], { stdio: "ignore" });
@@ -102,6 +105,7 @@ Exec="${binWrapperPath}" --route=/settings
 `;
 
 fs.writeFileSync(desktopFilePath, desktopEntry, { mode: 0o755 });
+fs.writeFileSync(gtkEntry, desktopEntry.replace("[Desktop Entry]", "[Desktop Entry]\nNoDisplay=true"));
 spawnSync("update-desktop-database", [appsDir], { stdio: "ignore" });
 
 console.log(`[LORN] ✅ LORN masaüstü uygulaması bilgisayarınıza kuruldu!

@@ -7,9 +7,9 @@ import { Clock3, ArrowRight, NotebookPen, CheckCircle2 } from "lucide-react";
 import { rateStudyCardAction } from "@/features/study/actions";
 import type { TodayData } from "@/features/study/today";
 
-const panel = "rounded-3xl border border-line bg-surface-elevated p-5 sm:p-7";
+const panel = "rounded-2xl border border-line bg-surface-elevated p-5 sm:p-7";
 const button =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-bold transition hover:brightness-110 disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-bold transition-colors disabled:opacity-60";
 const kinds: Record<string, string> = {
   WRITTEN: "Yazılı",
   MATCHING: "Eşleştirme",
@@ -71,11 +71,10 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
     }
   }
   return (
-    <main className="mx-auto max-w-4xl space-y-6 pb-24">
+    <main className="mx-auto max-w-4xl space-y-5 pb-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold tracking-widest text-accent">LORN V3</p>
-          <h1 className="text-3xl font-extrabold">Bugün</h1>
+          <h1 className="text-3xl font-bold sm:text-4xl">Bugün</h1>
         </div>
         <Link className="text-sm font-semibold text-accent" href="/progress">
           Gelişimimi gör →
@@ -83,16 +82,16 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
       </header>
       {!queue && <Checks data={data.checks} />}
       {!queue ? (
-        <section className="rounded-3xl bg-gradient-to-br from-[#102641] via-[#203d6f] to-[#3b438d] p-6 text-white sm:p-9">
-          <div className="flex items-center gap-2 text-sm text-blue-100">
+        <section className={panel}>
+          <div className="flex items-center gap-2 text-sm text-ink-muted">
             <Clock3 size={18} /> Günlük çalışma planı
           </div>
-          <h2 className="mt-4 text-3xl font-bold">
+          <h2 className="mt-4 text-2xl font-bold">
             {plan.length ? plan.length + " kartlık tur" : "Bugünkü planın boş"}
           </h2>
           {plan.length ? (
             <>
-              <p className="mt-2 text-blue-100">
+              <p className="mt-2 text-ink-muted">
                 {new Set(plan.map((c) => c.setId)).size} set ·{" "}
                 {plan.filter((c) => c.reason.includes("Yanlış")).length} yanlış defterinden ·{" "}
                 {plan.filter((c) => c.reason === "Yeni kart").length} yeni kart
@@ -103,7 +102,10 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
                     key={m}
                     aria-pressed={minutes === m}
                     className={
-                      button + (m === minutes ? " bg-white text-blue-950" : " bg-white/10")
+                      button +
+                      (m === minutes
+                        ? " border border-accent bg-accent-subtle text-accent"
+                        : " border border-line hover:bg-card-hover")
                     }
                     onClick={() => setMinutes(m)}
                   >
@@ -114,7 +116,7 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
               <div className="flex flex-wrap gap-3">
                 {resume.length > 0 && (
                   <button
-                    className={button + " bg-white text-blue-950"}
+                    className={button + " border border-line hover:bg-card-hover"}
                     onClick={() =>
                       save(resume.flatMap((id) => data.queue.filter((c) => c.id === id)))
                     }
@@ -124,7 +126,7 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
                 )}
                 <button
                   onClick={() => save(plan)}
-                  className={button + " bg-[#adf1d6] text-[#112d34]"}
+                  className={button + " bg-accent text-ink-on hover:bg-accent-hover"}
                 >
                   {resume.length ? "Yeni tur" : "Tura başla"}
                   <ArrowRight size={18} />
@@ -133,11 +135,11 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
             </>
           ) : (
             <>
-              <p className="my-4 text-blue-100">
+              <p className="my-4 text-ink-muted">
                 Yeni kart ekle veya bir test çöz. Yanlışların burada çalışabileceğin kartlara
                 dönüşür.
               </p>
-              <Link href="/library" className={button + " bg-white text-blue-950"}>
+              <Link href="/library" className={button + " border border-line hover:bg-card-hover"}>
                 Kütüphaneye git
               </Link>
             </>
@@ -181,7 +183,7 @@ export function Today({ data, user }: { data: TodayData; user: string }) {
               ))}
             </div>
           ) : (
-            <button className={button + " w-full bg-accent text-white"} onClick={() => flip(true)}>
+            <button className={button + " w-full bg-accent text-ink-on"} onClick={() => flip(true)}>
               Cevabı göster
             </button>
           )}

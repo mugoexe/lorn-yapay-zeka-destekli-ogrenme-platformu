@@ -10,19 +10,19 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#14161B",
-    theme_color: "#14161B",
+    background_color: "#F2EFE9",
+    theme_color: "#F2EFE9",
     lang: "tr",
     categories: ["education", "productivity"],
     icons: [
       {
-        src: "/icons/lorn-icon.svg",
+        src: "/icons/lorn-icon.svg?v=paper-1",
         sizes: "any",
         type: "image/svg+xml",
         purpose: "any",
       },
       {
-        src: "/icons/lorn-icon.svg",
+        src: "/icons/lorn-icon.svg?v=paper-1",
         sizes: "512x512",
         type: "image/svg+xml",
         purpose: "maskable",
@@ -30,4 +30,3 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
   };
 }
-

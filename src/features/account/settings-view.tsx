@@ -4,18 +4,11 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Download, Eye, Save, Settings, Trash2 } from "lucide-react";
 import { tr } from "@/lib/i18n/tr";
-import {
-  deleteUserAccountKvkkAction,
-  updateUserProfileAction,
-} from "@/features/account/actions";
+import { deleteUserAccountKvkkAction, updateUserProfileAction } from "@/features/account/actions";
 import { AiProviderSettingsCard } from "@/features/account/ai-provider-settings-card";
 import { DesktopManagerCard } from "@/features/desktop/desktop-manager-card";
 import type { DesktopManagerStatus } from "@/features/desktop/service";
-import {
-  applyLornTheme,
-  LORN_THEMES,
-  type LornThemeId,
-} from "@/components/layout/theme-switcher";
+import { applyLornTheme, LORN_THEMES, useLornTheme } from "@/components/layout/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,15 +46,7 @@ export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
 
   const [name, setName] = React.useState(profile.name);
   const [saving, setSaving] = React.useState(false);
-  const [activeTheme, setActiveTheme] = React.useState<LornThemeId>("slate");
-
-  React.useEffect(() => {
-    if (typeof document === "undefined") return;
-    const current = document.documentElement.dataset.theme as LornThemeId | undefined;
-    if (current && LORN_THEMES.some((t) => t.id === current)) {
-      setActiveTheme(current);
-    }
-  }, []);
+  const activeTheme = useLornTheme();
 
   const [confirmText, setConfirmText] = React.useState("");
   const [deleting, setDeleting] = React.useState(false);
@@ -102,9 +87,7 @@ export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
       <div className="space-y-1">
         <div className="flex items-center gap-2.5">
           <Settings className="h-7 w-7 text-accent" />
-          <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
-            {tr.settings.heading}
-          </h1>
+          <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">{tr.settings.heading}</h1>
         </div>
         <p className="text-sm text-ink-muted">{tr.settings.subtitle}</p>
       </div>
@@ -163,11 +146,7 @@ export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
           </div>
 
           <div className="flex justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={saving || name.trim().length < 2}
-            >
+            <Button type="submit" variant="primary" disabled={saving || name.trim().length < 2}>
               <Save className="h-4 w-4" />
               {saving ? "Kaydediliyor..." : tr.common.save}
             </Button>
@@ -182,23 +161,21 @@ export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
               <Eye className="h-5 w-5 text-accent" />
               <h2 className="text-lg font-bold text-ink">Görünüm ve Göz Konforu Teması</h2>
             </div>
-            <Badge variant="default">Göz Yormayan Okuma Modları</Badge>
+            <Badge variant="default">Açık ve koyu</Badge>
           </div>
           <p className="text-xs text-ink-muted">
-            Uzun çalışma seanslarında göz yorgunluğunu önlemek için düşük mavi ışıklı{" "}
-            <strong>Yumuşak Gece</strong>, kâğıt dokulu <strong>Sıcak Sepya</strong> veya{" "}
-            <strong>Ferah Gündüz</strong> temaları arasında geçiş yapabilirsiniz (üst çubuktan da her
-            an değiştirebilirsiniz).
+            Kâğıt rengini buradan veya üst çubuktan değiştirebilirsiniz. Seçiminiz bu cihazda
+            saklanır.
           </p>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {LORN_THEMES.map((opt) => {
               const selected = activeTheme === opt.id;
               return (
                 <button
                   key={opt.id}
+                  aria-pressed={selected}
                   type="button"
                   onClick={() => {
-                    setActiveTheme(opt.id);
                     applyLornTheme(opt.id);
                     notify(`"${opt.name}" teması uygulandı.`, "info");
                   }}
@@ -227,9 +204,7 @@ export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
         initialKeyHint={profile.aiKeyHint}
       />
 
-      {desktopStatus ? (
-        <DesktopManagerCard initialStatus={desktopStatus} />
-      ) : null}
+      {desktopStatus ? <DesktopManagerCard initialStatus={desktopStatus} /> : null}
 
       <Card className="p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -282,4 +257,3 @@ export function SettingsView({ profile, desktopStatus }: SettingsViewProps) {
     </div>
   );
 }
-

@@ -766,13 +766,13 @@ function NoteEditor({
           compact
             ? "grid-cols-1"
             : tocHeadings.length > 0
-              ? "lg:grid-cols-[240px_1fr] xl:grid-cols-[240px_1fr_220px]"
-              : "lg:grid-cols-[250px_1fr]",
+              ? "lg:grid-cols-[210px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)_180px]"
+              : "lg:grid-cols-[216px_minmax(0,1fr)]",
         )}
       >
         {/* Sol: Alt Sayfa Ağacı (Split-View modunda gizli) */}
         {!compact ? (
-          <aside className="space-y-3">
+          <aside className="min-w-0 space-y-3">
             <div className="flex items-center justify-between lg:hidden">
               <Button variant="secondary" size="sm" onClick={() => setMobileTreeOpen((v) => !v)}>
                 Sayfa Ağacı ({allPages.length})
@@ -782,7 +782,12 @@ function NoteEditor({
               </Link>
             </div>
 
-            <Card className={cn("p-3.5 lg:block", mobileTreeOpen ? "block" : "hidden")}>
+            <Card
+              className={cn(
+                "p-3.5 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto",
+                mobileTreeOpen ? "block" : "hidden",
+              )}
+            >
               <div className="mb-2.5 flex items-center justify-between">
                 <Link
                   href="/notes"
@@ -817,7 +822,11 @@ function NoteEditor({
               />
             ) : null}
 
-            <div className={cn(compact ? "p-4" : "p-5 sm:p-8")}>
+            <div
+              className={cn(
+                compact ? "p-4" : "mx-auto min-h-[70vh] max-w-[850px] px-4 py-5 sm:p-7",
+              )}
+            >
               {/* Üst Çubuk */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-xs text-ink-muted">
                 {!compact ? (
@@ -1042,7 +1051,7 @@ function NoteEditor({
               </div>
 
               {/* Bloklar Listesi */}
-              <div className="mt-6 space-y-2">
+              <div className="mt-6 space-y-2.5">
                 {blocks.map((block, index) => {
                   if (block.type === "NUMBERED_ITEM") {
                     numberedCounter += 1;
@@ -1214,7 +1223,7 @@ function NoteEditor({
         {/* Sağ: Otomatik İçindekiler (Table of Contents — TOC) */}
         {!compact && tocHeadings.length > 0 ? (
           <aside className="hidden xl:block">
-            <Card className="sticky top-20 p-3.5">
+            <Card className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto p-3.5">
               <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
                 <ListTree className="h-3.5 w-3.5 text-accent" />
                 İçindekiler ({tocHeadings.length})
@@ -1256,7 +1265,7 @@ function NoteEditor({
             type="button"
             disabled={deletingPage}
             onClick={() => void handleConfirmDeletePage()}
-            className="bg-status-repeat text-white hover:bg-status-repeat/90"
+            className="bg-status-repeat text-ink-on hover:bg-status-repeat/90"
           >
             {deletingPage ? "Siliniyor..." : "Evet, Kalıcı Olarak Sil"}
           </Button>

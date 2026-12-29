@@ -46,52 +46,31 @@ export default async function ProgressPage() {
       </header>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-5">
-          <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#17285a] via-[#32439a] to-[#514ccb] p-6 text-white sm:p-8">
-            <svg
-              viewBox="0 0 240 200"
-              aria-hidden="true"
-              className="absolute -right-6 -top-4 -z-10 h-52 opacity-30"
-              fill="none"
-              stroke="#a4d3ff"
-            >
-              {Array.from({ length: 12 }, (_, i) => (
-                <ellipse
-                  key={i}
-                  cx="120"
-                  cy="100"
-                  rx="106"
-                  ry="44"
-                  transform={`rotate(${i * 15} 120 100)`}
-                />
-              ))}
-            </svg>
+          <section className={panel}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="flex items-center gap-2 text-sm font-semibold text-[#adffe8]">
+                <p className="flex items-center gap-2 text-sm font-semibold text-accent">
                   <Zap size={17} fill="currentColor" />
                   {xp} XP
                 </p>
                 <h2 className="mt-2 text-4xl font-black tracking-tight">Seviye {level}</h2>
-                <p className="mt-2 text-sm text-blue-100">
+                <p className="mt-2 text-sm text-ink-muted">
                   {data.reviews} tekrar · Her tekrar 5 XP
                 </p>
               </div>
-              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10 shadow-xl backdrop-blur-sm">
-                <Trophy size={40} strokeWidth={1.6} className="text-[#ffe4a8]" />
+              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full border border-line bg-accent-subtle">
+                <Trophy size={40} strokeWidth={1.6} className="text-accent" />
               </div>
             </div>
             <div
-              className="mt-6 h-2 overflow-hidden rounded-full bg-black/20"
+              className="mt-6 h-2 overflow-hidden rounded-full bg-line"
               role="progressbar"
               aria-label="Seviye ilerlemesi"
               aria-valuenow={xp % 100}
             >
-              <div
-                className="h-full rounded-full bg-[#84f2cc]"
-                style={{ width: (xp % 100) + "%" }}
-              />
+              <div className="h-full rounded-full bg-accent" style={{ width: (xp % 100) + "%" }} />
             </div>
-            <div className="mt-2 flex justify-between text-xs font-medium text-blue-100">
+            <div className="mt-2 flex justify-between text-xs font-medium text-ink-muted">
               <span>Sonraki seviyeye {remaining} XP</span>
               <span>{xp % 100} / 100</span>
             </div>

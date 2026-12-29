@@ -157,36 +157,41 @@ export function StudioPanel({
     <>
       <aside
         aria-label="Studio dönüşüm paneli"
-        className="flex h-full flex-col gap-4 rounded-2xl border border-line bg-studio p-4"
+        className="flex h-full flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-studio p-3 xl:p-4"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-ink">Studio</h2>
+          <h2 className="text-xl font-bold text-ink">Stüdyo</h2>
           <Badge variant="accent">8 Araç</Badge>
         </div>
 
-        {/* Aralıklı Tekrar Bilgi Kartı Tanıtım Bandı (Referans Görsel 5 Sağ Üst) */}
-        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-accent/35 bg-surface-elevated p-3">
-          <div className="flex items-start gap-2">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-status-warn" />
-            <p className="text-[11px] leading-snug text-ink">
-              Bilgi kartları artık <strong>SM-2 aralıklı tekrar</strong> ile çalışma sürenizi
-              optimize ediyor.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={pendingType !== null}
-            onClick={() => void handleGenerate("FLASHCARDS")}
-            className="shrink-0 rounded-full bg-card px-3 py-1 text-xs font-bold text-ink hover:bg-card-hover"
-          >
-            Dene
-          </button>
+        {/* 2 Sütunlu 8 Studio Üretim Kutucuğu */}
+        <div className="grid grid-cols-2 gap-2">
+          {STUDIO_TILES.map((tile) => {
+            const Icon = tile.icon;
+            const isRunning = pendingType === tile.type;
+            return (
+              <button
+                key={tile.type}
+                type="button"
+                disabled={pendingType !== null}
+                onClick={() => void handleGenerate(tile.type)}
+                className="flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-xl border border-line bg-studio-tile px-1 py-2 text-center text-xs font-medium text-ink transition-colors hover:border-accent hover:bg-accent-subtle xl:min-h-[90px] xl:text-sm disabled:opacity-50"
+              >
+                {isRunning ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
+                ) : (
+                  <Icon className="h-7 w-7 shrink-0 stroke-[1.6]" />
+                )}
+                <span className="[overflow-wrap:anywhere]">{tile.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="rounded-xl border border-line bg-card p-3 text-xs">
           <h3 className="mb-2 font-bold">Test ayarları</h3>
           <div className="flex flex-wrap gap-2">
-            <label className="flex-1">
+            <label className="min-w-0 flex-1">
               Zorluk
               <select
                 className="mt-1 block w-full rounded-lg border border-line bg-surface p-2"
@@ -198,7 +203,7 @@ export function StudioPanel({
                 <option value="hard">Zor</option>
               </select>
             </label>
-            <label className="flex-1">
+            <label className="min-w-0 flex-1">
               Soru hedefi
               <select
                 className="mt-1 block w-full rounded-lg border border-line bg-surface p-2"
@@ -215,32 +220,8 @@ export function StudioPanel({
             Test düğmesiyle başla. Soru sayısı doğrulanabilen içerikle sınırlı.
           </p>
         </div>
-        {/* 2 Sütunlu 8 Studio Üretim Kutucuğu */}
-        <div className="grid grid-cols-2 gap-2">
-          {STUDIO_TILES.map((tile) => {
-            const Icon = tile.icon;
-            const isRunning = pendingType === tile.type;
-            return (
-              <button
-                key={tile.type}
-                type="button"
-                disabled={pendingType !== null}
-                onClick={() => void handleGenerate(tile.type)}
-                className="flex min-h-[54px] items-center gap-2.5 rounded-xl border border-line bg-studio-tile px-3 py-2.5 text-left text-xs font-bold text-ink transition-colors hover:border-accent hover:bg-card disabled:opacity-50"
-              >
-                {isRunning ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
-                ) : (
-                  <Icon className={`h-4 w-4 shrink-0 ${tile.accentClass}`} />
-                )}
-                <span className="truncate">{tile.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
         {/* Üretilen Studio Materyalleri Geçmişi */}
-        <div className="flex-1 space-y-2 overflow-y-auto border-t border-line pt-3">
+        <div className="space-y-2 border-t border-line pt-3">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
             Üretilen Materyaller ({artifacts.length})
           </h3>
@@ -338,6 +319,14 @@ export function StudioPanel({
             </div>
           ) : null}
         </div>
+        <button
+          type="button"
+          disabled={pendingType !== null}
+          onClick={() => void handleGenerate("FLASHCARDS")}
+          className="flex items-center gap-2 rounded-xl border border-line p-3 text-left text-xs text-accent hover:bg-card-hover"
+        >
+          <Sparkles className="h-4 w-4 shrink-0" /> SM-2 ile aralıklı tekrar dene
+        </button>
       </aside>
 
       {openArtifact &&

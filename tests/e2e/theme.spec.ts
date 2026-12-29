@@ -5,6 +5,7 @@ test("Bugün · tema penceresi ekranı kaplar ve küçük ekranlarda da kapatıl
 }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.goto("/login");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
   await page.getByRole("button", { name: /Öğrenci:/ }).click();
   await page.locator('form button[type="submit"]').click();
   await expect(page).toHaveURL(/library/);
@@ -21,6 +22,7 @@ test("Bugün · tema penceresi ekranı kaplar ve küçük ekranlarda da kapatıl
     [844, 390],
   ] as const) {
     await page.setViewportSize({ width, height });
+    await expect(dialog.locator("button[aria-pressed]")).toHaveCount(2);
     await expect
       .poll(() => dialog.boundingBox(), { timeout: 3000 })
       .toEqual({ x: 0, y: 0, width, height });
@@ -32,10 +34,8 @@ test("Bugün · tema penceresi ekranı kaplar ve küçük ekranlarda da kapatıl
     expect(Math.abs(rect.x * 2 + rect.width - width)).toBeLessThan(2);
     expect(rect.y).toBeGreaterThanOrEqual(0);
     for (const [name, value] of [
-      ["Yumuşak Gece", "slate"],
-      ["Sıcak Okuma", "sepia"],
-      ["Ferah Gündüz", "light"],
-      ["Klasik Lacivert", "midnight"],
+      ["Sıcak Kâğıt", "paper"],
+      ["Koyu Kâğıt", "paper-dark"],
     ] as const) {
       const option = dialog.getByRole("button", { name: new RegExp(name) });
       await option.click();
@@ -54,5 +54,5 @@ test("Bugün · tema penceresi ekranı kaplar ve küçük ekranlarda da kapatıl
   await page.mouse.click(5, 5);
   await expect(dialog).toBeHidden();
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "midnight");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "paper-dark");
 });

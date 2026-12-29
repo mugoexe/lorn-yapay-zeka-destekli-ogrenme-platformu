@@ -51,7 +51,7 @@ export function Coach({ topic }: { topic: Topic | null }) {
                   choose(n);
                   setPlan(undefined);
                 }}
-                className={`rounded-xl border px-3 py-2 text-sm font-semibold ${minutes === n ? "border-accent bg-accent text-white" : "border-line bg-card"}`}
+                className={`rounded-xl border px-3 py-2 text-sm font-semibold ${minutes === n ? "border-accent bg-accent text-ink-on" : "border-line bg-card"}`}
               >
                 {n} dk
               </button>
@@ -93,7 +93,7 @@ export function Coach({ topic }: { topic: Topic | null }) {
       )}
       <Link
         href={topic ? practicePath(topic) : "/sets/new"}
-        className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white hover:bg-accent-hover"
+        className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-bold text-ink-on hover:bg-accent-hover"
       >
         {!topic ? "İlk setini oluştur" : topic.weak ? "Zor kartları çalış" : "Çalışmaya başla"}
         <ArrowUpRight size={17} />
