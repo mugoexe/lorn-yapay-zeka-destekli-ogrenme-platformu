@@ -1,6 +1,8 @@
 # LORN V3 · Resimli kullanım kılavuzu
 
-> **[LORN V3.3.0’ı indir · Linux x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/LORN-3.3.0-linux-x64.run)** · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/SHA256SUMS) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.3.0)
+> **[V3.4.0 · Fedora ve Ubuntu için grafik kurulum ve testler](../V3.4.0-KURULUM.md)**
+>
+> Önceki sürüm · **[LORN V3.3.0’ı indir · Linux x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/LORN-3.3.0-linux-x64.run)** · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/SHA256SUMS) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.3.0)
 >
 > [Tauri kurulumu, V3.2.0’dan geçiş ve test sonuçları](../V3.3.0-TAURI.md) · [İlk dersi deneyin](#ders)
 

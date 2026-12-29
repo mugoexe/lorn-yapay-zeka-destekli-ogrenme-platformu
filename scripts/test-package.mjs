@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
-const archive = path.resolve(process.argv[2] || "dist/LORN-3.3.0-linux-x64.run");
+const archive = path.resolve(process.argv[2] || "dist/LORN-3.4.0-linux-x64.run");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lorn-package-"));
 const data = path.join(dir, ".local/share/LORN");
 const env = {
@@ -72,7 +72,7 @@ async function stop() {
 }
 try {
   run("bash", [archive]);
-  assert.equal(run(binary, ["version"]).trim(), "3.3.0");
+  assert.equal(run(binary, ["version"]).trim(), "3.4.0");
   run("desktop-file-validate", [path.dirname(data) + "/applications/lorn.desktop"]);
   for (const file of [
     "browser",

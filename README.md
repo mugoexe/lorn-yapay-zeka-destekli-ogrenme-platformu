@@ -5,13 +5,13 @@
 
 ---
 
-# LORN V3 `3.3.0`
+# LORN V3 `3.4.0`
 ### Yapay Zekâ Destekli Açık Kaynak Öğrenme, Yerel Blok Notları ve Kanıt Doğrulamalı Kaynak Sentez Platformu
 
 *Quizlet Aktif Öğrenme Ekosistemi, Google NotebookLM Kaynak Sentez Stüdyosu ve Notion Tarzı Yerel Blok Çalışma Alanını Tek Masaüstü Uygulamasında Birleştiren Açık Kaynak Eğitim Platformu*
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-mugoexe%2Florn--yapay--zeka--destekli--ogrenme--platformu-4255FF?style=for-the-badge&logo=github)](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu)
-[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.3.0-38BDF8?style=for-the-badge)](./V3.3.0-TAURI.md)
+[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v3.4.0-38BDF8?style=for-the-badge)](./V3.4.0-KURULUM.md)
 [![Alfa Raporları](https://img.shields.io/badge/Deney%20Raporlar%C4%B1-Alfa%201..17-A855F7?style=for-the-badge)](./docs/alfa-raporlari/README.md)
 [![Lisans](https://img.shields.io/badge/Lisans-MIT-18AE79?style=for-the-badge)](./LICENSE)
 [![Proje Makalesi](https://img.shields.io/badge/Dok%C3%BCman-PROJE__MAKALESI.md-18AE79?style=for-the-badge)](./PROJE_MAKALESI.md)
@@ -19,7 +19,9 @@
 
 </div>
 
-> **[LORN V3.3.0’ı indir · Linux x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/LORN-3.3.0-linux-x64.run)** · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/SHA256SUMS) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.3.0)
+> **[V3.4.0 · Fedora ve Ubuntu için grafik kurulum ve testler](./V3.4.0-KURULUM.md)**
+>
+> Önceki sürüm · **[LORN V3.3.0’ı indir · Linux x86-64](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/LORN-3.3.0-linux-x64.run)** · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.3.0/SHA256SUMS) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.3.0)
 >
 > **[V3.3.0 Tauri kurulumu ve V3.2.0’dan geçiş](./V3.3.0-TAURI.md)**
 >
@@ -55,7 +57,7 @@ Platform iki güçlü paradigmayı tek bir modern arayüzde sentezler:
 
 ---
 
-## 2.1. LORN v3.3.0 Yerel Not Çalışma Alanı, Masaüstü Uygulaması & Kanıt Doğrulamalı RAG
+## 2.1. LORN v3.4.0 Yerel Not Çalışma Alanı, Masaüstü Uygulaması & Kanıt Doğrulamalı RAG
 
 > **Sürüm Geçmişi:** Önceki kararlı sürümler Git geçmişinde `v1.0.0-stable` (`backup/v1-stable`), `v2.0.0` ve `v2.1.0` etiketleriyle korunmaktadır. V3 geliştirme süreci boyunca yürütülen 17 deneysel iterasyonun tamamı [`docs/alfa-raporlari/`](./docs/alfa-raporlari/README.md) altında belgelenmiştir.
 

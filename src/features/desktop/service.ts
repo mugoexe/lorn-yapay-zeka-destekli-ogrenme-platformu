@@ -105,9 +105,9 @@ async function readAppVersion(): Promise<string> {
   try {
     const raw = await fs.readFile(path.join(getAppRootDir(), "package.json"), "utf8");
     const parsed = JSON.parse(raw) as { version?: string };
-    return parsed.version ?? "3.3.0";
+    return parsed.version ?? "3.4.0";
   } catch {
-    return "3.3.0";
+    return "3.4.0";
   }
 }
 

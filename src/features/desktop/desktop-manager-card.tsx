@@ -238,8 +238,8 @@ export function DesktopManagerCard({ initialStatus }: { initialStatus: DesktopMa
 
           {status.packaged ? (
             <p className="text-xs text-ink-muted">
-              Bağımsız Linux paketi · Yeni sürüm için indirilen paketin install.sh dosyasını
-              çalıştırın. Önceki sürüm korunur.
+              Yeni sürüm için LORN’u kapatın. Fedora’da RPM, Ubuntu’da DEB dosyasını
+              çift tıklayıp sistemin paket yöneticisinde güncelleyin.
             </p>
           ) : (
             <>

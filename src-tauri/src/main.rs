@@ -37,6 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let start = local_url(&input)?;
     let profile = PathBuf::from(args.next().ok_or("Profil eksik")?);
+    let setup = args.next().as_deref() == Some("--setup");
     let origin = start.clone();
     let documents = start.clone();
     let downloads = start.clone();
@@ -46,8 +47,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let handle = app.handle().clone();
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start.clone()))
-                    .title("LORN")
-                    .inner_size(1360.0, 860.0)
+                    .title(if setup { "LORN · Kurulum" } else { "LORN" })
+                    .inner_size(
+                        if setup { 820.0 } else { 1360.0 },
+                        if setup { 592.0 } else { 860.0 },
+                    )
                     .min_inner_size(540.0, 420.0)
                     .data_directory(profile)
                     .disable_drag_drop_handler()

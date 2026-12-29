@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import runtime from "./runtime.cjs";
 import snapshots from "./snapshots.cjs";
 import { warmSearch } from "./warmup.mjs";
+import { readSetup, showSetup } from "./setup.mjs";
 import tauri from "./tauri.cjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -126,6 +127,15 @@ async function main() {
   if (fs.existsSync(portFile) && (await healthy(Number(fs.readFileSync(portFile, "utf8")))))
     throw Error("Önce çalışan eski LORN sürümünü kapatın.");
   const shell = tauri.tauriCommand(root);
+  if (packaged && JSON.parse(fs.readFileSync(path.join(root, "release.json"), "utf8")).format) {
+    let state = readSetup(data);
+    if (!state || process.argv.includes("--setup")) {
+      const launch = await showSetup(root, data, shell, state?.ollama ?? true);
+      if (!launch) return shutdown();
+      state = readSetup(data);
+    }
+    process.env.LORN_NOTEBOOK_AI ??= state?.ollama ? "1" : "0";
+  }
   snapshots.applyRestore(data);
   let persistent = runtime.preparePersistentUserData(root);
   port = await freePort(3300);

@@ -7,6 +7,8 @@ const data = resolveLornUserDataDir();
 const cmd = process.argv[2];
 if (cmd === "version" || cmd === "--version") console.log(require("../release.json").version);
 else if (cmd === "rollback") {
+  if (require("../release.json").format)
+    throw Error("Önceki paketi sistemin paket yöneticisiyle kurun.");
   const previous = fs.realpathSync(path.join(base, "previous"));
   if (path.dirname(previous) !== path.join(base, "releases")) throw Error("Geçersiz sürüm.");
   const migrations = (dir) => fs.readdirSync(path.join(dir, "prisma/migrations")).sort().join("|");
@@ -21,7 +23,7 @@ else if (cmd === "rollback") {
   swap("previous", root);
   console.log("Önceki paket sonraki açılışta etkinleşecek.");
 } else if (cmd === "upgrade") {
-  console.log("Yeni Linux .run kurulum paketini çalıştırın.");
+  console.log("Yeni Linux paketini açıp sistemin paket yöneticisiyle güncelleyin.");
 } else if (cmd === "first-admin") {
   if (fs.existsSync(path.join(data, "active-desktop.port")))
     throw Error("Önce uygulamayı kapatın.");
