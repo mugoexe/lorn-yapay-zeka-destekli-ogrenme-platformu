@@ -40,3 +40,28 @@ jobs:
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml
       - run: npm ci
       - run: npm run build
+      - run: node scripts/package-installer.mjs
+      - run: npx playwright install chromium
+      - run: node --test tests/desktop-setup.test.mjs tests/desktop-warmup.test.mjs
+      - name: Install and launch Inno Setup package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem dist/v*/*.exe).FullName
+          $install = Start-Process -FilePath $exe -ArgumentList '/SILENT','/SP-','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Inno Setup exit $($install.ExitCode)" }
+          node scripts/test-installer.mjs "$env:LOCALAPPDATA\Programs\LORN"
+      - name: Install and launch macOS package
+        if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg dist/v*/*.pkg -target /
+          codesign --verify --strict /Applications/LORN.app
+          node scripts/test-installer.mjs /Applications/LORN.app/Contents/Resources/app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LORN-${{ matrix.os }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/v*/*.exe
+            dist/v*/*.pkg

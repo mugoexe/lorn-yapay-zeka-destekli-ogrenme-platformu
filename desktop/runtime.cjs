@@ -171,6 +171,7 @@ function preparePersistentUserData(rootDir, explicitUserDataDir) {
       [prismaCli, "migrate", "deploy", "--schema", path.join(rootDir, "prisma", "schema.prisma")],
       {
         cwd: rootDir,
+        windowsHide: true,
         env: {
           ...process.env,
           DATABASE_URL: `file:${dbPath}`,

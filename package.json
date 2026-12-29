@@ -25,6 +25,7 @@
     "smoke:verify": "node scripts/smoke-verify.mjs",
     "desktop:build": "cargo build --release --locked --manifest-path src-tauri/Cargo.toml",
     "desktop:package": "npm run desktop:build && node scripts/package-linux.mjs",
+    "desktop:installer": "npm run desktop:build && node scripts/package-installer.mjs",
     "desktop:native": "npm run desktop:build && node scripts/package-linux.mjs --native",
     "desktop:test": "node scripts/test-package.mjs",
     "desktop:start": "node desktop/lorn-app.mjs",

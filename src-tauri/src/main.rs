@@ -1,3 +1,5 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 use std::io::{self, BufRead};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -28,7 +30,46 @@ fn route(base: &Url, input: &str) -> Option<Url> {
     base.join(input).ok().filter(|url| same_server(base, url))
 }
 
+// Windows shortcuts and macOS Finder launch this executable without a URL.
+// Node starts a second instance with an explicit loopback URL for each webview.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn launch(setup: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let exe = std::env::current_exe()?;
+    let dir = exe.parent().ok_or("Uygulama klasörü eksik")?;
+    #[cfg(target_os = "windows")]
+    let root = dir.parent().ok_or("Paket eksik")?.to_path_buf();
+    #[cfg(target_os = "macos")]
+    let root = dir.parent().ok_or("Paket eksik")?.join("Resources/app");
+    let mut node = std::process::Command::new(root.join("bin").join(if cfg!(windows) {
+        "node.exe"
+    } else {
+        "node"
+    }));
+    node.current_dir(&root).arg(root.join("desktop/start.cjs"));
+    if setup {
+        node.arg("--setup");
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        node.creation_flags(0x08000000).spawn()?; // CREATE_NO_WINDOW
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::process::CommandExt;
+        Err(node.exec().into())
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    match std::env::args().nth(1).as_deref() {
+        None => return launch(false),
+        Some("--setup") => return launch(true),
+        Some(arg) if arg.starts_with("-psn_") => return launch(false),
+        _ => {}
+    }
     let mut args = std::env::args().skip(1);
     let input = args.next().ok_or("Yerel adres eksik")?;
     if input == "--version" {

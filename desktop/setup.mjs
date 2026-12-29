@@ -104,6 +104,7 @@ export async function showSetup(root, data, shell, enabled) {
   const profile = fs.mkdtempSync(path.join(data, ".setup-window-"));
   try {
     child = spawn(shell.file, [...shell.args, wizard.url, profile, "--setup"], {
+      windowsHide: true,
       stdio: ["pipe", "inherit", "inherit"],
     });
     child.stdin.on("error", () => {});

@@ -2,6 +2,7 @@
 // Node owns the local server. Tauri owns the windows and the WebKit cookie store.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,9 @@ const packaged = fs.existsSync(path.join(root, "release.json"));
 const data = runtime.resolveLornUserDataDir();
 const profile = path.join(data, "tauri-profile");
 const portFile = path.join(data, "active-desktop.port");
-const socket = path.join(data, "window.sock");
+const key = createHash("sha256").update(data).digest("hex").slice(0, 32);
+const socket =
+  process.platform === "win32" ? "\\\\.\\pipe\\lorn-" + key : path.join(data, "window.sock");
 const arg = process.argv.find((a) => a.startsWith("--route="));
 const route = runtime.sanitizeInternalRoute(arg?.slice(8) || "/library");
 let server,
@@ -65,7 +68,7 @@ async function listen() {
   });
   controller.listen(socket);
   await once(controller, "listening");
-  fs.chmodSync(socket, 0o600);
+  if (process.platform !== "win32") fs.chmodSync(socket, 0o600);
 }
 async function freePort(preferred) {
   const probe = net.createServer();
@@ -149,6 +152,7 @@ async function main() {
       if (!r.ok) console.warn("[LORN] Ollama kullanılamıyor.");
     } catch {
       model = spawn("ollama", ["serve"], {
+        windowsHide: true,
         stdio: "ignore",
         env: {
           ...process.env,
@@ -178,6 +182,7 @@ async function main() {
   async function startServer() {
     const { standaloneDir, serverEntry } = runtime.syncStandaloneAssets(root);
     const child = (server = spawn(process.execPath, [serverEntry], {
+      windowsHide: true,
       cwd: standaloneDir,
       stdio: "inherit",
       env: {
@@ -209,7 +214,7 @@ async function main() {
         }
       } else failed(Error("Yerel sunucu durdu."));
     });
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < (process.platform === "win32" ? 240 : 80); i++) {
       if (stopping || server !== child) return;
       if (await healthy(port)) {
         fs.writeFileSync(portFile, String(port), { mode: 0o600 });
@@ -222,6 +227,7 @@ async function main() {
   await startServer();
   if (stopping) return;
   windowProcess = spawn(shell.file, [...shell.args, base + route, profile], {
+    windowsHide: true,
     stdio: ["pipe", "inherit", "inherit"],
   });
   windowProcess.on("error", failed);
