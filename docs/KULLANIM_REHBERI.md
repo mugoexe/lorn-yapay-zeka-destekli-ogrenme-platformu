@@ -1,4 +1,4 @@
-# LORN 3.4.0 kullanım rehberi
+# LORN 3.4.1 kullanım rehberi
 
 İlk dersinizde bir biyoloji notu ekleyecek, yanıtı kaynakta doğrulayacak ve üç kartla tekrar yapacaksınız. Bu örnek için PDF, API anahtarı veya dil modeli gerekmez.
 
@@ -8,12 +8,12 @@
 | [İlk ders](#ders) | [Notlar](#notlar) | [Yedekleme](#yedek) |
 | [Üç bilgi kartı](#kartlar) | [Test ve tekrar](#tekrar) | [Sorun giderme](#yardim) |
 
-[Sınıflar ve gruplar](#siniflar) · [Proje ana sayfası](../README.md)
+[Görünüm](#gorunum) · [Sınıflar ve gruplar](#siniflar) · [Proje ana sayfası](../README.md)
 
 <a id="kurulum"></a>
 ## Kurulum ve ilk hesap
 
-1. [İşletim sisteminize uygun paketi indirin](../README.md#indir) ve dosyaya çift tıklayın. M serisi Mac’lerde **Apple Silicon**, Intel işlemcili Mac’lerde **Intel** sürümünü seçin. Yayıncı imzası ve sistem gereksinimleri için [kurulum rehberine](../V3.4.0-KURULUM.md) bakın.
+1. [İşletim sisteminize uygun paketi indirin](../README.md#indir) ve dosyaya çift tıklayın. M serisi Mac’lerde **Apple Silicon**, Intel işlemcili Mac’lerde **Intel** sürümünü seçin. Yayıncı imzası ve sistem gereksinimleri için [kurulum rehberine](../V3.4.1-KURULUM.md) bakın.
 2. LORN’u açın. **Devam et** ile ilerleyin. Bilgisayarınızda Ollama kurulu değilse kutuyu kaldırabilirsiniz. Sihirbaz model indirmez.
 3. **Kurulumu tamamla → LORN’u aç** adımlarını izleyin. Sihirbaz mevcut bir veritabanı bulursa onayınızla yedekler.
 4. İlk kullanımda **Kayıt Ol**’u seçin. Adınızı, e-posta adresinizi ve en az sekiz karakterli, harf ve rakam içeren parolanızı girin. **Hesap Oluştur**’a basın. Aynı kurulumda zaten bir hesabınız varsa **Giriş Yap**’ı kullanın.
@@ -24,6 +24,17 @@
 ![Sihirbazın ikinci adımında yerel Ollama tercihi](resimler/v340/tercihler.png)
 
 </details>
+
+<a id="gorunum"></a>
+## Açık ve koyu görünüm
+
+Üst çubukta güneş veya ay simgesine basın. **Sıcak Kâğıt** açık renkli varsayılan temadır. **Koyu Kâğıt** grafit zemin, krem yazı ve açık yeşil düğmeler kullanır. Seçiminiz anında uygulanır ve bu cihazda saklanır. Dar pencerede ikinci seçeneğe ulaşmak için tema listesini aşağı kaydırabilirsiniz.
+
+| Sıcak Kâğıt | Koyu Kâğıt |
+| --- | --- |
+| ![Açık temada Kaynak Defteri](resimler/v341/defter-acik.png) | ![Koyu temada Kaynak Defteri](resimler/v341/defter-koyu.png) |
+
+Önceki açık temalar Sıcak Kâğıt ile, koyu temalar Koyu Kâğıt ile açılır. Aşağıdaki ders örneklerinde ve kurulum adımlarında önceki sürümden görseller de bulunur.
 
 <a id="ders"></a>
 ## İlk dersinizi oluşturun
@@ -176,7 +187,7 @@ Bulut sağlayıcısı seçerseniz isteğiniz ve işlenen kaynak parçaları ilgi
 - **Hesap verilerini dışa aktarmak için** **Ayarlar ve KVKK → Tüm Verilerimi JSON İndir**’i kullanın. Bu dosya kişisel verilerinizi incelemenizi sağlar.
 - **Masaüstünde veritabanı yedeği almak için** yönetici hesabıyla **Ayarlar ve KVKK → Anlık Veritabanı Yedeği Al**’ı seçin. Yedek cihazdaki diğer hesapların verilerini de içerir. Güvenli bir konumda saklayın.
 - **Geri yükleme tüm hesapları etkiler.** Önce güncel bir yedek alın. Tarihi kontrol edip **Geri yükle**’yi onaylayın. LORN’u kapatıp yeniden açtığınızda yedek geri yüklenir. Bu aşamaya kadar **Geri yüklemeyi iptal et**’i kullanabilirsiniz.
-- **Bilgisayar değiştirirken** uygulamayı tamamen kapatın. PDF’leri, görselleri ve anahtarları da korumak için [işletim sisteminize ait LORN veri dizinini](../V3.4.0-KURULUM.md) bütünüyle güvenli bir konuma kopyalayın. Tek başına veritabanı yedeği medya dosyalarını kapsamaz.
+- **Bilgisayar değiştirirken** uygulamayı tamamen kapatın. PDF’leri, görselleri ve anahtarları da korumak için [işletim sisteminize ait LORN veri dizinini](../V3.4.1-KURULUM.md) bütünüyle güvenli bir konuma kopyalayın. Tek başına veritabanı yedeği medya dosyalarını kapsamaz.
 
 <a id="yardim"></a>
 ## Sorun giderme

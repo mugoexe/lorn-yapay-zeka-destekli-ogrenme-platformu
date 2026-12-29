@@ -7,18 +7,23 @@
 
 LORN, PDF’lerinizi ve ders notlarınızı aynı defterde toplar. Yanıtın yanındaki numaraya tıklayarak ilgili bölümü okuyabilir, ardından o bölümden sorular hazırlayıp bilgi kartlarıyla çalışabilirsiniz. İlk dersi denemek için API anahtarı veya dil modeli gerekmez.
 
-[![LORN’da seçili fotosentez notu, kaynağa bağlı yanıt ve Studio araçları](docs/resimler/v340/defter.png)](docs/KULLANIM_REHBERI.md#ders)
+<a href="docs/KULLANIM_REHBERI.md#gorunum">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/resimler/v341/defter-koyu.png">
+    <img src="docs/resimler/v341/defter-acik.png" alt="Hücre ve Enerji defterinde kaynaklar, atıflı yanıt ve Stüdyo">
+  </picture>
+</a>
 
 <a id="indir"></a>
-## LORN 3.4.0 indir
+## LORN 3.4.1 indir
 
 | Windows | macOS | Linux |
 | :---: | :---: | :---: |
-| [x64 · EXE](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-windows-x64-setup.exe) | [Apple Silicon · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-macos-arm64.pkg) &nbsp; [Intel · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-macos-x64.pkg) | [Fedora · RPM](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/lorn-3.4.0-2.x86_64.rpm) &nbsp; [Ubuntu · DEB](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/lorn_3.4.0-2_amd64.deb) |
+| [x64 · EXE](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/LORN-3.4.1-windows-x64-setup.exe) | [Apple Silicon · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/LORN-3.4.1-macos-arm64.pkg) &nbsp; [Intel · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/LORN-3.4.1-macos-x64.pkg) | [Fedora · RPM](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/lorn-3.4.1-2.x86_64.rpm) &nbsp; [Ubuntu · DEB](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/lorn_3.4.1-2_amd64.deb) |
 
 Mac’inizde M serisi çip varsa **Apple Silicon** paketini seçin. Paketlerde doğrulanmış yayıncı imzası bulunmuyor. İşletim sisteminiz kurulumu engelleyebilir.
 
-[Resimli kurulum](V3.4.0-KURULUM.md) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.4.0) · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/SHA256SUMS)
+[Resimli kurulum](V3.4.1-KURULUM.md) · [Sürüm notları](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.4.1) · [SHA256SUMS](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/SHA256SUMS)
 
 ## İlk dersiniz
 
@@ -55,7 +60,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-[Mimari](docs/ARCHITECTURE_OVERVIEW.md) · [Masaüstü paketleme](V3.4.0-KURULUM.md) · [Sunucu kurulumu](docs/CANLI_DAGITIM_REHBERI.md) · [Katkı rehberi](CONTRIBUTING.md)
+[Mimari](docs/ARCHITECTURE_OVERVIEW.md) · [Masaüstü paketleme](V3.4.1-KURULUM.md) · [Sunucu kurulumu](docs/CANLI_DAGITIM_REHBERI.md) · [Katkı rehberi](CONTRIBUTING.md)
 
 </details>
 

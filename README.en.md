@@ -2,20 +2,25 @@
   <img src="public/icons/lorn-icon.svg" width="72" alt="">
   <h1>LORN</h1>
   <p><strong>Ask your notes a question, check the source, then practise what you missed.</strong></p>
-  <p><a href="README.md">Türkçe</a> · <a href="https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.4.0">Release notes</a> · <a href="#try-it">Try a lesson</a></p>
+  <p><a href="README.md">Türkçe</a> · <a href="https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/tag/v3.4.1">Release notes</a> · <a href="#try-it">Try a lesson</a></p>
 </div>
 
 LORN is an open-source study app with a **Turkish interface**. Collect lecture PDFs and notes in a notebook, open the passage behind an answer and turn it into flashcards or a quiz. Spaced repetition brings difficult cards back for review.
 
-![A Turkish biology notebook with a cited answer and study tools](docs/resimler/v340/defter.png)
+<a href="#try-it">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/resimler/v341/defter-koyu.png">
+    <img src="docs/resimler/v341/defter-acik.png" alt="The same biology notebook with sources, a cited answer and study tools">
+  </picture>
+</a>
 
-## Download 3.4.0
+## Download 3.4.1
 
 | Windows | macOS | Linux |
 | :---: | :---: | :---: |
-| [x64 · EXE](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-windows-x64-setup.exe) | [Apple Silicon · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-macos-arm64.pkg) &nbsp; [Intel · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/LORN-3.4.0-macos-x64.pkg) | [Fedora · RPM](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/lorn-3.4.0-2.x86_64.rpm) &nbsp; [Ubuntu · DEB](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/lorn_3.4.0-2_amd64.deb) |
+| [x64 · EXE](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/LORN-3.4.1-windows-x64-setup.exe) | [Apple Silicon · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/LORN-3.4.1-macos-arm64.pkg) &nbsp; [Intel · PKG](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/LORN-3.4.1-macos-x64.pkg) | [Fedora · RPM](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/lorn-3.4.1-2.x86_64.rpm) &nbsp; [Ubuntu · DEB](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/lorn_3.4.1-2_amd64.deb) |
 
-Choose Apple Silicon for an M-series Mac. The installers lack verified publisher signatures. Windows or macOS may block installation. [Checksums](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.0/SHA256SUMS) · [Illustrated installation guide in Turkish](V3.4.0-KURULUM.md)
+Choose Apple Silicon for an M-series Mac. The installers lack verified publisher signatures. Windows or macOS may block installation. [Checksums](https://github.com/mugoexe/lorn-yapay-zeka-destekli-ogrenme-platformu/releases/download/v3.4.1/SHA256SUMS) · [Illustrated installation guide in Turkish](V3.4.1-KURULUM.md)
 
 <a id="try-it"></a>
 ## Try a lesson without an API key
