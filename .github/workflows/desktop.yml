@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15, macos-15-intel]
+        os: ${{ fromJSON(github.event_name == 'push' && '["windows-2022"]' || '["windows-2022","macos-15","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -29,13 +29,21 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-        if: runner.os != 'Windows'
-      - name: Build in a private Windows profile
+      - uses: actions/cache/restore@v4
+        id: restore
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: desktop-${{ matrix.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - name: Compile Tauri in parallel on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $rust = Start-Process cargo -ArgumentList 'build --locked --release --manifest-path src-tauri/Cargo.toml' -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/cargo.out" -RedirectStandardError "$env:RUNNER_TEMP/cargo.err"
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npx prisma generate
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $profileDir = Join-Path $env:RUNNER_TEMP 'lorn-build'
@@ -44,16 +52,24 @@ jobs:
           $env:LOCALAPPDATA = Join-Path $profileDir 'AppData\Local'
           New-Item -ItemType Directory -Force -Path $env:APPDATA, $env:LOCALAPPDATA | Out-Null
           node node_modules/next/dist/bin/next build
-      - uses: actions/cache@v4
-        id: rust-cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rust.WaitForExit()
+          Get-Content "$env:RUNNER_TEMP/cargo.err" -Tail 20
+          if ($rust.ExitCode -ne 0) { throw "Tauri build failed" }
+      - run: npm ci --no-audit --no-fund
+        if: runner.os != 'Windows'
+      - run: npm run build
+        if: runner.os != 'Windows'
+      - run: npm run desktop:build
+      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml
+      - uses: actions/cache/save@v4
+        if: steps.restore.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
           key: desktop-${{ matrix.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-      - run: npm run desktop:build
-      - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml
       - name: Check Inno Setup
         if: runner.os == 'Windows'
         shell: pwsh

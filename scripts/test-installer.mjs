@@ -33,7 +33,8 @@ const { default: snapshots } = await import(
 const env = {
   ...process.env,
   LORN_USER_DATA_DIR: data,
-  NODE_OPTIONS: '--require="' + path.resolve("tests/installer-observer.cjs") + '"',
+  NODE_OPTIONS:
+    '--require="' + path.resolve("tests/installer-observer.cjs").split(path.sep).join("/") + '"',
 };
 for (const key of ["AUTH_SECRET", "DATABASE_URL", "LORN_NOTEBOOK_AI"]) delete env[key];
 const browser = await chromium.launch();
