@@ -29,7 +29,10 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
       - uses: actions/cache@v4
+        id: rust-cache
         with:
           path: |
             ~/.cargo/registry
@@ -38,8 +41,13 @@ jobs:
           key: desktop-${{ matrix.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
       - run: npm run desktop:build
       - run: cargo test --locked --release --manifest-path src-tauri/Cargo.toml
-      - run: npm ci
-      - run: npm run build
+      - name: Check Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup --yes --no-progress
+          }
       - run: node scripts/package-installer.mjs
       - run: npx playwright install chromium
       - run: node --test tests/desktop-setup.test.mjs tests/desktop-warmup.test.mjs

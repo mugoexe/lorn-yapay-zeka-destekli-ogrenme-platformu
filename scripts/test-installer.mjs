@@ -6,18 +6,22 @@ import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 
+const linux = process.platform === "linux";
 const windows = process.platform === "win32";
 const root = path.resolve(process.argv[2]);
 const release = JSON.parse(fs.readFileSync(path.join(root, "release.json")));
 assert.equal(release.platform, process.platform + "-" + process.arch);
 assert.equal(release.version, JSON.parse(fs.readFileSync("package.json")).version);
-assert.equal(release.format, windows ? "exe" : "pkg");
+if (linux) assert(["rpm", "deb"].includes(release.format));
+else assert.equal(release.format, windows ? "exe" : "pkg");
 for (const name of [".env", "prisma/v3.db", ".next/standalone/.env", "storage", ".git"])
   assert(!fs.existsSync(path.join(root, name)));
 const data = fs.mkdtempSync(windows ? path.join(process.env.TEMP, "Lorn QA ") : "/tmp/lorn QA ");
 const shell = windows
   ? path.join(root, "bin/lorn-desktop.exe")
-  : path.resolve(root, "../../MacOS/LORN");
+  : linux
+    ? path.join(root, "bin/lorn-desktop")
+    : path.resolve(root, "../../MacOS/LORN");
 const runNode = path.join(root, "bin", windows ? "node.exe" : "node");
 assert.equal(
   execFileSync(shell, ["--version"], { encoding: "utf8" }).trim(),
@@ -50,7 +54,11 @@ try {
     }).trim(),
     release.version,
   );
-  const proc = spawn(shell, [], { cwd: root, env, stdio: "inherit" });
+  const proc = spawn(linux ? runNode : shell, linux ? ["desktop/start.cjs"] : [], {
+    cwd: root,
+    env,
+    stdio: "inherit",
+  });
   proc.unref();
   proc.on("exit", (code) => console.log("Launcher exit", code));
   const url = new URL(await marker("wizard"));
