@@ -88,6 +88,18 @@ export async function setupServer({ html, existing, enabled, prepare, close }) {
   };
 }
 
+// WebView2 helper processes can still hold profile files after the window exits.
+// Reuse one dedicated directory, separate from the signed-in application profile.
+export function setupProfile(data, platform = process.platform) {
+  if (platform === "win32") {
+    const dir = path.join(data, "setup-webview2");
+    fs.mkdirSync(dir, { recursive: true });
+    return { dir, dispose() {} };
+  }
+  const dir = fs.mkdtempSync(path.join(data, ".setup-window-"));
+  return { dir, dispose: () => fs.rmSync(dir, { force: true, recursive: true }) };
+}
+
 export async function showSetup(root, data, shell, enabled) {
   let launch = false,
     child;
@@ -101,9 +113,9 @@ export async function showSetup(root, data, shell, enabled) {
       if (child?.stdin.writable) child.stdin.end("quit\n");
     },
   });
-  const profile = fs.mkdtempSync(path.join(data, ".setup-window-"));
+  const profile = setupProfile(data);
   try {
-    child = spawn(shell.file, [...shell.args, wizard.url, profile, "--setup"], {
+    child = spawn(shell.file, [...shell.args, wizard.url, profile.dir, "--setup"], {
       windowsHide: true,
       stdio: ["pipe", "inherit", "inherit"],
     });
@@ -113,6 +125,6 @@ export async function showSetup(root, data, shell, enabled) {
     return launch;
   } finally {
     wizard.stop();
-    fs.rmSync(profile, { force: true, recursive: true });
+    profile.dispose();
   }
 }

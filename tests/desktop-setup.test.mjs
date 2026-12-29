@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { setupServer, readSetup } from "../desktop/setup.mjs";
+import { setupServer, readSetup, setupProfile } from "../desktop/setup.mjs";
 
 async function fixture(t, prepare = () => {}) {
   const closed = [];
@@ -93,4 +93,22 @@ test("Küçük pencere, geri dönme, hata sonrası tekrar deneme ve açılış",
   await page.waitForLoadState("networkidle");
   assert.deepEqual(options, [true, true]);
   assert.deepEqual(closed, [true]);
+});
+
+test("WebView2 kapanırken kilitli profil korunur ve sonraki kurulum aynı dizini kullanır", (t) => {
+  const data = mkdtempSync(join(tmpdir(), "lorn-profile-"));
+  t.after(() => rmSync(data, { recursive: true, force: true }));
+  const win = setupProfile(data, "win32");
+  const file = join(win.dir, "DIPS");
+  writeFileSync(file, "locked");
+  win.dispose();
+  assert.equal(readFileSync(file, "utf8"), "locked");
+  assert.equal(setupProfile(data, "win32").dir, win.dir);
+  assert.notEqual(win.dir, join(data, "tauri-profile"));
+  for (const os of ["darwin", "linux"]) {
+    const tmp = setupProfile(data, os);
+    assert(existsSync(tmp.dir));
+    tmp.dispose();
+    assert(!existsSync(tmp.dir));
+  }
 });
